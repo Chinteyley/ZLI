@@ -168,5 +168,9 @@ describe("matchesMimeType", () => {
     expect(matchesMimeType(Buffer.from("plain words"), "text/plain")).toBe(true);
     expect(matchesMimeType(Buffer.from([0x66, 0x00, 0x6f]), "text/plain")).toBe(false);
     expect(matchesMimeType(Buffer.from([0xc3, 0x28]), "text/plain")).toBe(false);
+    expect(matchesMimeType(Buffer.from('<?xml version="1.0"?>\n<svg viewBox="0 0 1 1"></svg>'), "image/svg+xml")).toBe(
+      true,
+    );
+    expect(matchesMimeType(Buffer.from("<html><body></body></html>"), "image/svg+xml")).toBe(false);
   });
 });

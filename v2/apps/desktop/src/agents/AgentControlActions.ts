@@ -40,6 +40,7 @@ import {
   resolveBrowserControlWorktree,
 } from "../browser/BrowserControlActions.js";
 import { createBuddyActions } from "./buddyActions.js";
+import { createShowActions } from "./showActions.js";
 
 const MAX_MESSAGE_CHARS = 4_000;
 const STRICTEST_FIRST: readonly PermissionMode[] = ["read-only", "supervised", "full-access"];
@@ -886,8 +887,18 @@ export function createAgentControlActions(host: AgentControlHost): BrowserContro
     run: (command) => run(command),
     newId,
   });
+  const showActions = createShowActions({
+    projection,
+    caller: (input, state) => {
+      const found = caller(input as AgentControlTarget, state);
+      return { worktreeId: found.worktree.worktreeId, path: found.worktree.path };
+    },
+    run: (command) => run(command),
+    newId,
+  });
   const handlers: Record<AgentControlAction, (input: unknown, settings: AgentSettings) => Promise<unknown>> = {
     ...buddyActions,
+    ...showActions,
     agentaccess: async (_input, settings) => settings,
     agentlist: list,
     agentread: read,

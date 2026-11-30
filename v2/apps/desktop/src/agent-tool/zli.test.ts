@@ -114,6 +114,8 @@ describe("zli MCP server", () => {
       "find_tools",
       "use_tool",
       "connect_service",
+      "show_html",
+      "show_image",
       "task_done",
       "ask_person",
       "remember",
@@ -135,6 +137,8 @@ describe("zli MCP server", () => {
       "find_tools",
       "use_tool",
       "connect_service",
+      "show_html",
+      "show_image",
       "task_done",
       "ask_person",
       "remember",
@@ -164,6 +168,22 @@ describe("zli MCP server", () => {
     expect(called.result.isError).toBeUndefined();
     expect(calls[0]?.[0]).toBe("tooluse");
     expect(calls[0]?.[1]).toMatchObject({ service: "vercel", tool: "deploy", arguments: { project: "web" } });
+  });
+
+  it("answers a shown page or image with plain text", async () => {
+    const calls: [string, unknown][] = [];
+    const server = createAgentMcpServer(async (action, input) => {
+      calls.push([action, input]);
+      return { output: "Shown in the chat." };
+    });
+    const called = (await server.handleMessage({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "show_html", arguments: { html: "<p>hi</p>", title: "Card", height: 200 } },
+    })) as { result: { content: unknown[] } };
+    expect(called.result.content).toEqual([{ type: "text", text: "Shown in the chat." }]);
+    expect(calls[0]).toEqual(["showhtml", { html: "<p>hi</p>", title: "Card", height: 200 }]);
   });
 
   it("lists every tool when ZLI cannot be reached, so calls explain the problem", async () => {
