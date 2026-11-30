@@ -540,6 +540,25 @@ describe("TerminalDrawer", () => {
     expect(creates[0]?.command).toMatchObject({ worktreeId, cwd: "C:/repo", title: "Terminal 1" });
   });
 
+  it("still starts a shell when the worktree only has a command's output, such as its setup script", async () => {
+    const { bridge, dispatched } = makeBridge();
+    await render(bridge, [
+      { terminalId: firstId, worktreeId, title: "pnpm install", status: "running", lastSequence: 0 },
+    ]);
+    const creates = dispatched.filter((request) => request.command.type === "terminal.create");
+    expect(creates).toHaveLength(1);
+    expect(creates[0]?.command).toMatchObject({ worktreeId, title: "Terminal 1" });
+  });
+
+  it("starts no second shell when the worktree already has one", async () => {
+    const { bridge, dispatched } = makeBridge();
+    await render(bridge, [
+      { terminalId: firstId, worktreeId, title: "pnpm install", status: "exited", lastSequence: 0 },
+      { terminalId: secondId, worktreeId, title: "Terminal 1", status: "running", lastSequence: 0 },
+    ]);
+    expect(dispatched.filter((request) => request.command.type === "terminal.create")).toHaveLength(0);
+  });
+
   it("offers to start a shell when something else opened it on a worktree with none", async () => {
     const { bridge, dispatched } = makeBridge();
     const container = await render(bridge, [], undefined, undefined, { autoStart: false });

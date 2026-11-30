@@ -10,6 +10,7 @@ import { MIN_DRAWER_HEIGHT } from "../sessions/workbench.js";
 import { useShortcut } from "../shell/keybindings.js";
 import { Button, IconButton } from "../ui/Button.js";
 import { Icon } from "../ui/Icon.js";
+import { shortcutText } from "../ui/shortcuts.js";
 import { LazyTerminalView } from "./LazyTerminalView.js";
 import { markPanelTerminal, usePanelTerminals } from "./panelTerminals.js";
 import "./terminal.css";
@@ -33,6 +34,12 @@ export function drawerTerminals(
       terminal.worktreeId === worktreeId &&
       !(terminal.status === "exited" && SHELL_TITLE.test(terminal.title)),
   );
+}
+
+/** The shell's short name for the strip, for example "pwsh" or "bash". */
+export function shellName(shell: string): string {
+  const name = (shell.split(/[\\/]/u).at(-1) ?? shell).replace(/\.exe$/iu, "");
+  return name === "powershell" ? "pwsh" : name;
 }
 
 /** A plain shell from New terminal, as opposed to one that runs a command. */
@@ -145,11 +152,12 @@ export function TerminalDrawer({
   // stays open, so closing the last shell leaves the drawer empty instead of starting another.
   const autoStarted = useRef<string | undefined>(undefined);
   const placeKey = worktree?.worktreeId ? `${worktree.worktreeId}:${side ? "" : (sessionId ?? "")}` : undefined;
-  const hasPanes = panes.length > 0;
+  // A command's output (a setup script, a finished run) is not a shell to type in, so it does not count.
+  const hasPanes = panes.some((pane) => SHELL_TITLE.test(pane.title));
   // biome-ignore lint/correctness/useExhaustiveDependencies: createTerminal reads the latest worktree and chat on purpose.
   useEffect(() => {
     if (!placeKey || autoStarted.current === placeKey) return;
-    // A place that already shows shells counts as started, so closing its last one does not open another.
+    // A place that already shows a shell counts as started, so closing its last one does not open another.
     if (hasPanes) {
       autoStarted.current = placeKey;
       return;
@@ -226,7 +234,7 @@ export function TerminalDrawer({
     </p>
   ) : null;
 
-  // Without a running shell the drawer is one row, so opening it does not take space from the agents.
+  // Without a running shell the drawer is one quiet strip, so opening it does not take space from the agents.
   if (panes.length === 0) {
     return (
       <section
@@ -238,17 +246,19 @@ export function TerminalDrawer({
           <h2>Terminal</h2>
           <span className="drawer-note">
             {worktree ? (
-              <>
-                No shell in <span className="drawer-detail">{worktree.branch}</span>
-              </>
+              <span className="drawer-detail" title={`No shell open in ${worktree.branch}`}>
+                {shellName(shellForPlatform())} · {worktree.branch}
+              </span>
             ) : (
               "Select an agent or worktree to open a terminal in it."
             )}
           </span>
           <span className="drawer-spacer" />
+          {drawerShortcut && !side ? <kbd className="drawer-kbd">{shortcutText(drawerShortcut)}</kbd> : null}
           {worktree ? (
             <Button
-              size="sm"
+              size="xs"
+              variant="ghost"
               icon="terminal"
               loading={busy}
               tooltip="Open a shell in this worktree."
@@ -286,6 +296,7 @@ export function TerminalDrawer({
                     if (event.button === 1) void closePane(terminal);
                   }}
                 >
+                  <Icon name="terminal" size={14} />
                   <span className={`status-dot status-terminal-${terminal.status}`} aria-hidden="true" />
                   <span className="panel-strip-label">{terminal.title}</span>
                 </button>
