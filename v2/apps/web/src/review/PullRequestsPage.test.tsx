@@ -89,6 +89,18 @@ describe("PullRequestsPage", () => {
 
     await act(async () => document.querySelectorAll<HTMLButtonElement>(".pr-list-row")[2]?.click());
     expect(onSelect).toHaveBeenCalledWith(merged.worktreeId);
+
+    // The filter tabs narrow the list to one state; a state with none says so.
+    const filterButton = (label: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>(".pr-filter > button")].find((button) =>
+        button.textContent?.startsWith(label),
+      );
+    await act(async () => filterButton("Merged")?.click());
+    expect(names()).toEqual(["Receipt OCR totals"]);
+    await act(async () => filterButton("Closed")?.click());
+    expect(document.querySelector(".pr-list-empty")?.textContent).toBe("No closed pull requests.");
+    await act(async () => filterButton("All")?.click());
+    expect(document.querySelectorAll(".pr-list-row")).toHaveLength(3);
   });
 
   it("says where pull requests come from when there are none", async () => {

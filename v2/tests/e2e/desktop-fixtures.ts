@@ -100,6 +100,23 @@ export async function clickProjectAction(row: Locator, button: Locator): Promise
 }
 
 /** Opens the Create worktree dialog from the command palette, where New worktree lives since the project menu was trimmed. */
+/**
+ * Waits for a worktree made from the Create worktree dialog to finish setting up. The app opens a new worktree
+ * as soon as it is made, and the sidebar lists chats rather than branches, so this asks the runtime.
+ */
+export async function waitForWorktreeReady(page: Page, branch: string): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async (name) => {
+          const projection = await window.zli?.runtime.getProjection();
+          return projection?.worktrees.find((worktree) => worktree.branch === name)?.status;
+        }, branch),
+      { timeout: 30_000 },
+    )
+    .toBe("ready");
+}
+
 export async function openCreateWorktree(page: Page): Promise<void> {
   const dialog = page.getByRole("dialog", { name: "Create worktree" });
   await expect(async () => {

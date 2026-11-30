@@ -12,6 +12,7 @@ import {
   openNewAgentOptions,
   sendChatMessage,
   togglePanel,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("comments on diff lines and sends them to a chat agent", async () => {
@@ -26,9 +27,7 @@ test("comments on diff lines and sends them to a chat agent", async () => {
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("comments");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /comments/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "comments");
 
     await openNewAgentOptions(page);
     const newAgent = page.getByRole("dialog", { name: "New agent" });

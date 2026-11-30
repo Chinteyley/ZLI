@@ -19,7 +19,7 @@ const PROVIDERS = [
     displayName: "Claude Code",
     status: "found",
     path: "claude",
-    login: { status: "signed-in" },
+    login: { status: "signed-in", method: "subscription", plan: "max" },
     models: [
       { id: "claude-opus-5-5", label: "Opus 5.5" },
       { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
@@ -49,8 +49,9 @@ const option = (label: string) =>
 describe("BuddyModelPicker", () => {
   it("opens on Auto at the team's level, with its three levels", () => {
     const { trigger } = open({ mode: "auto" });
-    expect(trigger?.textContent).toContain("Auto");
-    expect(trigger?.textContent).toContain("Balanced");
+    // Auto's mark and the level it runs at; no agent name on the trigger.
+    expect(trigger?.textContent?.trim()).toBe("Balanced");
+    expect(trigger?.getAttribute("aria-label")).toBe("Model: Balanced");
     expect(
       [...document.querySelectorAll<HTMLElement>('.agent-model-models [role="option"]')].map(
         (entry) => entry.dataset.label,

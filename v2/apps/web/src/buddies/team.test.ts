@@ -1,7 +1,7 @@
 import { guessProject } from "@zli-v2/contracts";
 import { describe, expect, it } from "vitest";
 
-import { moveBuddy } from "./team.js";
+import { moveBuddy, triggerParts } from "./team.js";
 
 describe("moveBuddy", () => {
   const team = [
@@ -54,5 +54,18 @@ describe("guessProject", () => {
       why: "habit",
     });
     expect(guessProject("make it faster", projects, [], "b1", "p-shop")).toEqual({ projectId: "p-shop", why: "focus" });
+  });
+});
+
+describe("triggerParts", () => {
+  it("cuts a schedule to a tag and a time", () => {
+    expect(triggerParts({ kind: "schedule", cron: "0 9 * * 1-5" })).toEqual({ tag: "Weekdays", time: "9:00" });
+    expect(triggerParts({ kind: "schedule", cron: "0 9 * * *" })).toEqual({ tag: "Daily", time: "9:00" });
+    expect(triggerParts({ kind: "schedule", cron: "0 16 * * 5" })).toEqual({ tag: "Fri", time: "16:00" });
+    expect(triggerParts({ kind: "schedule", cron: "0 * * * *" })).toEqual({ tag: "Hourly" });
+    expect(triggerParts({ kind: "schedule", cron: "30 8 1 * *" })).toEqual({ tag: "Custom", time: "8:30" });
+  });
+  it("names events without a time", () => {
+    expect(triggerParts({ kind: "ci_failed", branch: "main" })).toEqual({ tag: "CI fails" });
   });
 });

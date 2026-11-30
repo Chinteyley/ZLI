@@ -95,6 +95,32 @@ test("starts a team, gives Builder a job, and gets a result card that Tester che
     await pane.getByRole("button", { name: "Library", exact: true }).click();
     await shot("nova-library");
     await shot("nova-settings-rules");
+
+    // A group: a few buddies who work together. Its lead answers when nobody is named.
+    await sidebar.getByRole("button", { name: "New group" }).click();
+    const groupDialog = page.getByRole("dialog", { name: "New group" });
+    await groupDialog.getByRole("textbox").first().fill("Checkout revamp");
+    await groupDialog.locator(".group-pick-row", { hasText: "Builder" }).click();
+    await groupDialog.locator(".group-pick-row", { hasText: "Tester" }).click();
+    await shot("group-new");
+    await groupDialog.getByRole("button", { name: "Create group" }).click();
+    await expect(pane.locator(".buddy-view-name")).toHaveText("Checkout revamp");
+    await expect(sidebar.locator(".buddy-list-group-name")).toHaveText(["Checkout revamp"]);
+    const groupBox = pane.getByLabel("Message Checkout revamp");
+    await groupBox.fill("hello team");
+    await expect(pane.locator(".group-chat-to")).toContainText("Goes to Builder");
+    await groupBox.press("Enter");
+    await expect(pane.locator(".team-chat-line.is-buddy").first()).toContainText("hello team", { timeout: 60_000 });
+    await shot("group-chat");
+    // The mock agent repeats what it is sent, so this comes back as a goal the group works on as a team.
+    await groupBox.fill("[[goal]]Add a coupon field to checkout[[/goal]]");
+    await groupBox.press("Enter");
+    const workCard = pane.locator(".buddy-chat-log .group-work-card").first();
+    await expect(workCard).toContainText("Add a coupon field to checkout", { timeout: 60_000 });
+    await shot("group-work");
+    await workCard.click();
+    await expect(pane.locator(".team-view")).toBeVisible();
+    await shot("group-team-page");
   } finally {
     await closeDesktop(fixture);
   }

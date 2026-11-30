@@ -1,12 +1,14 @@
 /*
  * Theme editor: a panel that floats over the top right of the app, so every change shows on the real
- * interface while it is made. It is drawn in the draft theme like everything else.
+ * interface while it is made. It is drawn in the draft theme like everything else, on the same frosted
+ * glass as menus and popovers.
  */
 .theme-editor {
   position: fixed; z-index: var(--zli-z-editor); top: calc(var(--zli-bar-height) + var(--zli-space-2)); right: var(--zli-space-3);
   display: flex; width: 380px; max-height: calc(100vh - var(--zli-bar-height) - var(--zli-space-5)); flex-direction: column;
-  border: 1px solid var(--zli-border-strong); border-radius: var(--zli-radius-xl); background: var(--zli-raised);
-  box-shadow: var(--zli-highlight), var(--zli-shadow-dialog); color: var(--zli-text);
+  border: 0; border-radius: var(--zli-radius-xl); background: var(--zli-glass-strong);
+  -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4);
+  box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge); color: var(--zli-text);
   animation: theme-editor-in var(--zli-duration-enter) var(--zli-ease);
 }
 .theme-editor.is-minimized { width: 280px; }
@@ -17,11 +19,11 @@
   padding: 0 var(--zli-space-2) 0 var(--zli-space-4); border-bottom: 1px solid var(--zli-border);
 }
 .theme-editor.is-minimized .theme-editor-header { border-bottom: 0; }
-.theme-editor-title { flex: 0 0 auto; margin: 0; color: var(--zli-text); font-size: var(--zli-text-md); font-weight: 600; white-space: nowrap; }
-.theme-editor-subtitle { min-width: 0; flex: 1; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.theme-editor-title { flex: 0 0 auto; margin: 0; color: var(--zli-text); font-size: var(--zli-text-md); font-weight: 500; white-space: nowrap; }
+.theme-editor-subtitle { min-width: 0; flex: 1; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
 .theme-editor-header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; margin-left: auto; }
 /* Lit while picking, like the element picker in browser developer tools. */
-.theme-inspect-button[aria-pressed="true"] { background: var(--zli-accent-soft); color: var(--zli-accent); }
+.theme-inspect-button[aria-pressed="true"] { background: var(--zli-working-soft); color: var(--zli-working); }
 
 .theme-editor-body { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: var(--zli-space-3); overflow-y: auto; padding: var(--zli-space-4); }
 .theme-editor-footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--zli-space-2); padding: var(--zli-space-3) var(--zli-space-4); border-top: 1px solid var(--zli-border); }
@@ -38,7 +40,7 @@
 
 /* One area of the app, such as Text or Buttons. */
 .theme-group { display: flex; flex-direction: column; gap: 2px; }
-.theme-group-title { margin: var(--zli-space-2) 0 var(--zli-space-1); color: var(--zli-text); font-size: var(--zli-text-base); font-weight: 600; }
+.theme-group-title { margin: var(--zli-space-2) var(--zli-space-2) var(--zli-space-1); color: var(--zli-dim); font-size: 11.5px; font-weight: 500; }
 .theme-group-note { margin: var(--zli-space-2) var(--zli-space-2) 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
 .theme-no-match { margin: 0; padding: var(--zli-space-4) 0; color: var(--zli-dim); font-size: var(--zli-text-sm); text-align: center; }
 
@@ -49,7 +51,7 @@
   transition: border-color var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease);
 }
 .theme-row:hover { background: var(--zli-hover); }
-.theme-row.is-selected { border-color: var(--zli-accent-line); background: var(--zli-hover); }
+.theme-row.is-selected { border-color: transparent; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
 .theme-row.is-picked { border-color: var(--zli-border-hover); }
 .theme-row-name {
   min-width: 0; flex: 1; overflow: hidden; padding: var(--zli-space-2) 0; border: 0; background: none;
@@ -72,8 +74,9 @@
 /* The picker card, beside the row that opened it. */
 .color-popover {
   position: fixed; z-index: var(--zli-z-popover); width: 296px; overflow: hidden;
-  border: 1px solid var(--zli-border-strong); border-radius: var(--zli-radius-lg); background: var(--zli-raised);
-  box-shadow: var(--zli-highlight), var(--zli-shadow-pop);
+  border: 0; border-radius: var(--zli-radius-lg); background: var(--zli-glass-strong);
+  -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4);
+  box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge);
   animation: theme-editor-in var(--zli-duration-enter) var(--zli-ease);
 }
 .color-popover-header { display: flex; flex-direction: column; gap: 2px; padding: var(--zli-space-3) var(--zli-space-3) var(--zli-space-2-5); border-bottom: 1px solid var(--zli-border); }
@@ -89,7 +92,7 @@
   transition: transform var(--zli-duration-fast) var(--zli-ease);
 }
 .color-picker-swatch:hover { transform: scale(1.1); }
-.color-picker-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--zli-raised), 0 0 0 3.5px var(--zli-accent); }
+.color-picker-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--zli-card), 0 0 0 3.5px var(--zli-text); }
 .color-picker-swatch:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
 .color-picker-area {
   position: relative; height: 128px; border-radius: var(--zli-radius-md); cursor: crosshair; touch-action: none;
@@ -127,8 +130,9 @@
 /* Light enough that a large element, such as a terminal, stays readable underneath. */
 .inspect-content { border: 0; background: rgba(111, 168, 220, .32); }
 .inspect-label {
-  position: fixed; width: 240px; padding: var(--zli-space-2) var(--zli-space-2-5); border: 1px solid var(--zli-border-strong);
-  border-radius: var(--zli-radius-md); background: var(--zli-overlay); box-shadow: var(--zli-shadow-pop);
+  position: fixed; width: 240px; padding: var(--zli-space-2) var(--zli-space-2-5); border: 0;
+  border-radius: var(--zli-radius-md); background: var(--zli-glass-strong); -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4);
+  box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge);
   color: var(--zli-text); font-size: var(--zli-text-xs); pointer-events: none;
 }
 .inspect-label-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--zli-space-2); font-family: var(--zli-mono); }

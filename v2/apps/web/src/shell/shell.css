@@ -1,24 +1,24 @@
 /* ---------- Shell ---------- */
 /*
- * The window is one canvas. Sidebar and top bar sit on it without borders; every work region is an
- * island of --zli-surface separated by a gutter, so tone, not lines, tells regions apart.
+ * The window is one gray canvas. The sidebar sits on it with no edge of its own; the work area beside it
+ * (chats, the drawer, the right panel) is one white card inset from the window, and the regions inside the
+ * card meet at hairlines. Tone and the card's shadow tell the two apart, not borders.
  */
-.app-shell { display: flex; width: 100%; height: 100%; background: var(--zli-canvas); }
+.app-shell { --shell-inset: 8px; display: flex; width: 100%; height: 100%; background: var(--zli-canvas); }
 .main-workspace { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
-.workspace-body { display: flex; min-height: 0; flex: 1; padding: 0 var(--zli-gutter) var(--zli-gutter) 0; }
-.app-shell.is-sidebar-hidden .workspace-body { padding-left: var(--zli-gutter); }
+.workspace-body { display: flex; min-height: 0; flex: 1; }
 /*
  * AppShell sizes the side panel and the drawer so the agent grid keeps MIN_GRID_WIDTH by MIN_GRID_HEIGHT
  * (workbench.ts). These floors and the shrinkable panel and drawer hold the grid open if a size is ever stale.
  */
 .workbench-column { display: flex; min-width: min(320px, 50%); min-height: 0; flex: 1; flex-direction: column; }
-.tool-panel { display: flex; min-width: 0; min-height: 0; flex: 0 1 auto; flex-direction: column; overflow: hidden; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-surface); }
+.tool-panel { display: flex; min-width: 0; min-height: 0; flex: 0 1 auto; flex-direction: column; overflow: hidden; background: var(--zli-card); }
 .tool-pane { display: flex; height: 100%; min-height: 0; flex-direction: column; }
 
-/* The resizer is the gutter itself; its line only appears while it is in use. */
-.panel-resizer { position: relative; z-index: 1; flex: 0 0 var(--zli-gutter); cursor: col-resize; touch-action: none; }
-.panel-resizer::after { position: absolute; top: var(--zli-space-3); bottom: var(--zli-space-3); left: calc(50% - 1px); width: 2px; border-radius: 1px; background: transparent; content: ""; transition: background-color var(--zli-duration-fast) var(--zli-ease); }
-.panel-resizer:hover::after, .panel-resizer:focus-visible::after, .panel-resizer.is-dragging::after { background: var(--zli-accent); }
+/* The resizer keeps a 7px grip but draws as the 1px seam between the chat and the panel; in use, the seam lights up. */
+.panel-resizer { position: relative; z-index: 1; flex: 0 0 7px; margin: 0 -3px; cursor: col-resize; touch-action: none; }
+.panel-resizer::after { position: absolute; top: 0; bottom: 0; left: 3px; width: 1px; background: var(--zli-border); content: ""; transition: background-color var(--zli-duration-fast) var(--zli-ease); }
+.panel-resizer:hover::after, .panel-resizer:focus-visible::after, .panel-resizer.is-dragging::after { left: 2px; width: 3px; background: var(--zli-border-hover); }
 .panel-resizer:focus-visible { outline: none; }
 
 /* ---------- Top bar ---------- */
@@ -42,22 +42,26 @@
 .topbar-branch > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-spacer { flex: 1; align-self: stretch; }
 .topbar-tools { display: flex; min-width: 0; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; }
-.topbar-tools .tool-toggle { color: var(--zli-dim); }
-.topbar-tools .tool-toggle:hover { color: var(--zli-text); }
+/* Icon-only tools as quiet square ghost buttons; the one that is open keeps a soft fill. */
+.topbar-tools .tool-toggle { width: 28px; height: 28px; padding: 0; border-radius: 8px; color: var(--zli-muted); }
+.topbar-tools .tool-toggle:hover { background: var(--zli-hover); color: var(--zli-text); }
 .topbar-tools .tool-toggle.is-active { background: var(--zli-active); color: var(--zli-text); }
-.topbar-tools .toolbar-divider { height: 14px; margin: 0 var(--zli-space-1); }
+.topbar-tools .toolbar-divider { height: 14px; margin: 0 var(--zli-space-1-5); }
+.topbar > .btn-icon { width: 28px; height: 28px; border-radius: 8px; }
 
 /* ---------- Notices ---------- */
-/* Notices take the island shape so they read as part of the workbench, not a strip across the window. */
-.main-workspace > .banner { margin: 0 var(--zli-gutter) var(--zli-gutter) 0; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); }
-.app-shell.is-sidebar-hidden .main-workspace > .banner { margin-left: var(--zli-gutter); }
+/* A notice is a small card of its own above the work card, on the same inset, lifted by shadow rather than a line. */
+.main-workspace > .banner { margin: 0 var(--shell-inset) 0 0; border: 0; border-radius: 12px; box-shadow: var(--zli-shadow-card); }
+.app-shell.is-sidebar-hidden .main-workspace > .banner { margin-left: var(--shell-inset); }
 
 /* ---------- Attention ---------- */
 
 /* ---------- Status dots ---------- */
 .status-dot, .connection-dot { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--zli-disabled); }
 .status-ready, .is-connected, .status-idle, .status-terminal-running, .status-session-ready { background: var(--zli-green); }
-.status-fetching, .status-creating, .status-bootstrapping, .status-queued, .status-cancelling, .status-starting, .status-working, .status-waiting, .status-terminal-starting { background: var(--zli-amber); }
+.status-queued, .status-cancelling, .status-waiting { background: var(--zli-amber); }
+/* Orange is the app's one color for work in motion. */
+.status-fetching, .status-creating, .status-bootstrapping, .status-starting, .status-working, .status-terminal-starting { background: var(--zli-working); }
 .status-failed, .status-cancelled, .status-terminal-failed { background: var(--zli-red); }
 .status-stopped, .status-none, .status-terminal-exited, .status-session-ended { background: var(--zli-disabled); }
 
@@ -157,21 +161,32 @@
 @keyframes panel-menu-in { from { opacity: 0; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .panel-tabs .menu.panel-menu { animation: none; } }
 /* The empty panel: a short list, one row per panel with its key, so nothing opens by itself. */
-.panel-start { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow-y: auto; padding: 12vh var(--zli-space-4) var(--zli-space-4); }
-.panel-start-title { margin: 0 auto var(--zli-space-2); width: 100%; max-width: 300px; padding: 0 var(--zli-space-2); color: var(--zli-dim); font-size: var(--zli-text-xs); font-weight: 500; }
-.panel-start-grid { display: flex; width: 100%; max-width: 300px; flex-direction: column; gap: 1px; margin: 0 auto; padding: 0; list-style: none; }
-.panel-start-item { display: flex; width: 100%; min-height: 32px; flex-direction: column; justify-content: center; gap: 1px; padding: var(--zli-space-1-5) var(--zli-space-2); border: 0; border-radius: var(--zli-radius-md); background: transparent; color: var(--zli-muted); cursor: default; font: inherit; text-align: left; transition: background-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease); }
-.panel-start-item:hover, .panel-start-item:focus-visible { background: var(--zli-hover); color: var(--zli-text); outline: none; }
-.panel-start-head { display: flex; min-width: 0; align-items: center; gap: var(--zli-space-2-5); }
-.panel-start-icon { position: relative; display: inline-grid; width: 16px; flex: 0 0 auto; place-items: center; color: var(--zli-dim); }
-.panel-start-item:hover .panel-start-icon { color: var(--zli-muted); }
-.panel-start-item:is(.is-accent, .is-green, .is-red) .panel-start-icon::after { position: absolute; top: -3px; right: -4px; width: 6px; height: 6px; border: 1.5px solid var(--zli-surface); border-radius: 50%; background: var(--dot); content: ""; }
-.panel-start-name { min-width: 0; flex: 1; overflow: hidden; font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
-.panel-start-key { flex: 0 0 auto; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; }
-.panel-start-detail { padding-left: calc(16px + var(--zli-space-2-5)); overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.panel-start-item:not(:is(.is-accent, .is-green, .is-red)) .panel-start-detail { display: none; }
+.panel-start { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow-y: auto; padding: 10vh var(--zli-space-4) var(--zli-space-4); }
+.panel-start-top { width: 100%; max-width: 380px; margin: 0 auto var(--zli-space-3); padding: 0 var(--zli-space-0-5); }
+.panel-start-title { margin: 0; color: var(--zli-text); font-size: var(--zli-text-md); font-weight: 600; letter-spacing: -0.01em; }
+.panel-start-hint { margin: 2px 0 0; color: var(--zli-dim); font-size: var(--zli-text-xs); }
+.panel-start-grid { display: grid; width: 100%; max-width: 380px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--zli-space-2); margin: 0 auto; padding: 0; list-style: none; }
+.panel-start-grid > li { display: flex; min-width: 0; }
+.panel-start-grid > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.panel-start-item { position: relative; display: flex; width: 100%; min-height: 104px; flex-direction: column; gap: 2px; padding: var(--zli-space-3); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-card); background: var(--zli-card); box-shadow: var(--zli-shadow-card); color: var(--zli-text); cursor: default; font: inherit; text-align: left; transition: border-color var(--zli-duration-fast) var(--zli-ease), box-shadow var(--zli-duration-fast) var(--zli-ease), transform var(--zli-duration-fast) var(--zli-ease); }
+.panel-start-item:hover { border-color: var(--zli-border-hover); box-shadow: var(--zli-shadow-lift); transform: translateY(-1px); }
+.panel-start-item:focus-visible { border-color: var(--zli-accent-line); outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+.panel-start-item:active { transform: translateY(0); }
+.panel-start-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: auto; padding-bottom: var(--zli-space-2-5); }
+.panel-start-icon { position: relative; display: inline-grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; border-radius: 9px; background: var(--zli-well); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-muted); transition: color var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease); }
+.panel-start-item:hover .panel-start-icon { background: var(--zli-accent-soft); box-shadow: inset 0 0 0 1px var(--zli-accent-line); color: var(--zli-accent); }
+.panel-start-key { display: inline-grid; min-width: 20px; height: 20px; place-items: center; padding: 0 5px; border: 1px solid var(--zli-border); border-bottom-width: 2px; border-radius: 6px; background: var(--zli-surface); color: var(--zli-muted); font-family: var(--zli-mono); font-size: 10.5px; line-height: 1; }
+.panel-start-name { overflow: hidden; font-size: var(--zli-text-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.panel-start-detail { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: 1.4; }
+.panel-start-dot { display: inline-block; width: 6px; height: 6px; margin: 0 6px 1px 0; border-radius: 50%; background: var(--dot); vertical-align: middle; }
+.panel-start-item.is-accent .panel-start-detail { color: var(--zli-accent); }
 .panel-start-item.is-green .panel-start-detail { color: var(--zli-green); }
 .panel-start-item.is-red .panel-start-detail { color: var(--zli-red); }
+.panel-start-grid > li:last-child:nth-child(odd) .panel-start-item { display: grid; min-height: 0; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--zli-space-3); row-gap: 1px; }
+.panel-start-grid > li:last-child:nth-child(odd) .panel-start-head { display: contents; }
+.panel-start-grid > li:last-child:nth-child(odd) .panel-start-icon { grid-column: 1; grid-row: 1 / span 2; }
+.panel-start-grid > li:last-child:nth-child(odd) .panel-start-key { grid-column: 3; grid-row: 1 / span 2; }
+.panel-start-grid > li:last-child:nth-child(odd) :is(.panel-start-name, .panel-start-detail) { grid-column: 2; }
 /* A live line's numbers: the file count plain, lines added green, lines removed red. */
 .panel-launcher-count { color: var(--zli-text); font-weight: 500; }
 .panel-launcher-add { color: var(--zli-green); font-family: var(--zli-mono); font-variant-numeric: tabular-nums; }
@@ -190,11 +205,12 @@
 .tool-panel .pane-header .pane-title > svg { display: none; }
 .tool-panel .pane-header .pane-title > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* ---------- Columns layout ---------- */
+/* ---------- Inside the work area ---------- */
 /*
- * Settings > Appearance > Layout. No top bar row and no floating panels: the sidebar, the chats and the
- * right panel sit flush on one surface, split by hairlines, and each column's header shares the first row.
- * The top bar's tools float over the top-right corner, and the header under them keeps their width clear.
+ * Both layouts (Settings > Appearance > Layout) have no top bar row: the chats and the right panel sit flush,
+ * split by hairlines, and each column's header shares the first row. The top bar's tools float over the
+ * top-right corner, and the header under them keeps their width clear. Classic puts all of it in one white
+ * card on the canvas; Columns lays it flush against the sidebar.
  */
 .main-workspace { position: relative; }
 .app-shell .topbar { position: absolute; top: 0; right: 0; z-index: 5; padding-left: 0; background: transparent; }
@@ -203,12 +219,14 @@
 /* The project and branch already show on the message box; the dev server chip stays with the tools. */
 .app-shell :is(.topbar-project, .topbar-separator, .topbar-branch, .topbar-spacer) { display: none; }
 .app-shell.is-columns .sidebar { border-right: 1px solid var(--zli-border-strong); }
-.app-shell.is-columns .workspace-body, .app-shell.is-columns.is-sidebar-hidden .workspace-body { padding: 0; }
-.app-shell.is-columns .main-workspace > .banner { margin: 0; padding-right: calc(var(--zli-topbar-width, 0px) + var(--zli-space-2)); border-width: 0 0 1px; border-radius: 0; }
+.app-shell.is-columns .main-workspace > .banner { margin: 0; padding-right: calc(var(--zli-topbar-width, 0px) + var(--zli-space-2)); border-width: 0 0 1px; border-style: solid; border-color: var(--zli-border); border-radius: 0; box-shadow: none; }
 /* Chats on a board meet at hairlines: the grid shows its border color through a 1px gap. */
-.app-shell.is-columns .agent-grid { gap: 1px; background: var(--zli-border-strong); }
-.app-shell.is-columns .agent-tile, .app-shell.is-columns .tool-panel, .app-shell.is-columns .agent-grid-region:has(> :is(.empty-state, .start-chat)) { border: 0; border-radius: 0; }
-.app-shell.is-columns .agent-grid:has(> .agent-tile + .agent-tile) .agent-tile.is-active .tile-header { box-shadow: inset 0 2px 0 var(--zli-accent-edge); }
+.app-shell .agent-grid { gap: 1px; background: var(--zli-border); }
+.app-shell :is(.agent-tile, .tool-panel), .app-shell .agent-grid-region:has(> :is(.empty-state, .start-chat)) { border: 0; border-radius: 0; background: var(--zli-card); }
+.app-shell .agent-grid:has(> .agent-tile + .agent-tile) .agent-tile.is-active .tile-header { box-shadow: inset 0 2px 0 var(--zli-working); }
+/* The drawer and a project's notice are bands of the card, not boxes inside it. */
+.app-shell .workbench-column > .terminal-drawer { margin: 0; border: 0; border-top: 1px solid var(--zli-border); border-radius: 0; }
+.app-shell .board-project-notice { margin: 0; border: 0; border-bottom: 1px solid var(--zli-border); border-radius: 0; }
 .app-shell :is(.tile-header, .panel-tabs) { height: var(--zli-bar-height); border-bottom: 1px solid var(--zli-border); -webkit-app-region: drag; }
 .app-shell :is(.tile-header, .panel-tabs) :is(button, a, input, select, [role="menu"], [role="tab"]) { -webkit-app-region: no-drag; }
 /*
@@ -220,30 +238,43 @@
 .app-shell .agent-grid-region::before { position: absolute; top: 0; right: 0; left: 0; height: var(--zli-bar-height); content: ""; pointer-events: none; -webkit-app-region: drag; }
 .app-shell .agent-grid-region :is(button, a, input, select, textarea, [role="menu"], [role="tab"]) { -webkit-app-region: no-drag; }
 .app-shell:not(.has-panel) .tile-header { padding-right: calc(var(--zli-topbar-width, 0px) + 2px); }
-/* Classic: the chat sits one gutter in from the window edge, which the switches already cover. */
-.app-shell:not(.has-panel):not(.is-columns) .tile-header { padding-right: calc(var(--zli-topbar-width, 0px) - var(--zli-gutter) + 2px); }
 .app-shell .panel-tabs { padding-right: calc(var(--zli-topbar-width, 0px) + var(--zli-space-1-5)); }
-/* The resizer keeps a 7px grip but draws as the 1px seam between the chat and the panel. */
-.app-shell.is-columns .panel-resizer { flex-basis: 7px; margin: 0 -3px; border-inline: 3px solid transparent; background: var(--zli-border-strong); background-clip: padding-box; }
 /* With the sidebar hidden, Show sidebar sits at the left end of the header row, before the chat's title. */
 .columns-lead { position: absolute; top: 0; left: 0; z-index: 5; display: flex; align-items: center; height: var(--zli-bar-height); padding-left: max(var(--zli-space-2), env(titlebar-area-x, 0px)); gap: 2px; -webkit-app-region: no-drag; }
 .app-shell.is-sidebar-hidden .tile-header { padding-left: calc(max(var(--zli-space-2), env(titlebar-area-x, 0px)) + 64px); }
 /*
- * Classic: the rounded panels start a gutter from the top of the window, and the floating bar sits inside the top-right
- * panel's corner, beside the window's own buttons. The canvas strip above the panels drags the window.
+ * Classic: the work area is one white card, inset from the window on three sides and flush with the sidebar on the
+ * fourth. The floating bar sits inside the card's top-right corner, beside the window's own buttons, and the canvas
+ * strip above the card drags the window.
  */
-.app-shell:not(.is-columns) .workspace-body { padding-top: var(--zli-gutter); }
-.app-shell:not(.is-columns) .main-workspace::before { position: absolute; top: 0; right: 0; left: 0; height: var(--zli-gutter); content: ""; -webkit-app-region: drag; }
-.app-shell:not(.is-columns) .topbar { top: var(--zli-gutter); right: calc(var(--zli-gutter) + 1px); height: var(--zli-bar-height); }
-.app-shell:not(.is-columns) .columns-lead { top: var(--zli-gutter); left: calc(var(--zli-gutter) + 1px); }
-.app-shell:not(.is-columns) .main-workspace > .banner { margin-top: var(--zli-gutter); }
+.app-shell:not(.is-columns) .workspace-body {
+  margin: var(--shell-inset) var(--shell-inset) var(--shell-inset) 0; overflow: hidden;
+  border-radius: var(--zli-radius-card); background: var(--zli-card); box-shadow: var(--zli-shadow-card);
+}
+.app-shell:not(.is-columns).is-sidebar-hidden .workspace-body { margin-left: var(--shell-inset); }
+.app-shell:not(.is-columns) .main-workspace::before { position: absolute; top: 0; right: 0; left: 0; height: var(--shell-inset); content: ""; -webkit-app-region: drag; }
+.app-shell:not(.is-columns) .topbar { top: var(--shell-inset); right: var(--shell-inset); height: var(--zli-bar-height); }
+.app-shell:not(.is-columns) .columns-lead { top: var(--shell-inset); }
+.app-shell:not(.is-columns).is-sidebar-hidden .columns-lead { left: var(--shell-inset); }
+.app-shell:not(.is-columns) .main-workspace > .banner { margin-top: var(--shell-inset); }
+/* Before the runtime answers, its message sits in the same card the work will fill. */
+.app-shell:not(.is-columns) .main-workspace > .empty-state {
+  flex: 1; margin: var(--shell-inset) var(--shell-inset) var(--shell-inset) 0;
+  border-radius: var(--zli-radius-card); background: var(--zli-card); box-shadow: var(--zli-shadow-card);
+}
+.app-shell:not(.is-columns).is-sidebar-hidden .main-workspace > .empty-state { margin-left: var(--shell-inset); }
 
 /* ---------- The empty screen ---------- */
 /* One question and the message box under it, a little above the middle, where the eye lands. */
 .start-chat { display: flex; width: min(680px, calc(100% - 2 * var(--zli-space-6))); flex-direction: column; align-items: stretch; gap: var(--zli-space-5); margin: auto; padding-bottom: 8vh; }
-.start-chat-title { margin: 0; color: var(--zli-text); font-size: clamp(24px, 3vw, 34px); font-weight: 600; letter-spacing: -.025em; text-align: center; }
-.start-chat-box { display: flex; flex-direction: column; gap: var(--zli-space-2); padding: 14px var(--zli-space-3) 10px var(--zli-space-4); border: 1px solid color-mix(in srgb, var(--zli-border-strong) 85%, transparent); border-radius: 20px; background: color-mix(in srgb, var(--zli-raised) 45%, var(--zli-surface)); box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent), var(--zli-shadow-lift); transition: border-color var(--zli-duration-fast) var(--zli-ease); }
-.start-chat-box:focus-within { border-color: var(--zli-border-hover); }
+.start-chat-title { margin: 0; color: var(--zli-text); font-size: clamp(24px, 3vw, 30px); font-weight: 500; letter-spacing: -.025em; line-height: 1.15; text-align: center; }
+/* The message box: a white block set in a light well, the well drawn as a 4px ring so the box keeps one element. */
+.start-chat-box {
+  display: flex; flex-direction: column; gap: var(--zli-space-2); margin: 4px; padding: 11px 10px 8px 14px; border: 0; border-radius: 12px;
+  background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border), 0 0 0 4px var(--zli-raised), 0 0 0 5px var(--zli-border);
+  transition: box-shadow var(--zli-duration-fast) var(--zli-ease);
+}
+.start-chat-box:focus-within { box-shadow: 0 0 0 1px var(--zli-border-hover), 0 0 0 4px var(--zli-raised), 0 0 0 5px var(--zli-border); }
 .start-chat-input { width: 100%; min-height: 48px; max-height: 240px; resize: none; padding: 2px 0 0; border: 0; outline: none; background: transparent; color: var(--zli-text); font: inherit; font-size: var(--zli-text-chat); line-height: var(--zli-leading-normal); field-sizing: content; }
 .start-chat-input::placeholder { color: var(--zli-dim); }
 .start-chat-row { display: flex; align-items: center; justify-content: space-between; gap: var(--zli-space-3); }
@@ -261,8 +292,7 @@
 /* ---------- Pages in the main panel ---------- */
 /* Buddies and Pull requests sit in the same rounded panel as a chat, and their heads match a chat's head:
    the bar's height, a hairline under it, and the same title size. */
-.buddies-main, .pr-page { overflow: hidden; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); }
-.app-shell.is-columns :is(.buddies-main, .pr-page) { border: 0; border-radius: 0; }
+.buddies-main, .pr-page { overflow: hidden; }
 :is(.buddy-list-head, .pr-list-head, .buddies-main.is-split .buddies-home-head) {
   height: var(--zli-bar-height); flex: 0 0 auto; border-bottom: 1px solid var(--zli-border);
 }
@@ -279,7 +309,7 @@
 .pr-page-head-title { color: var(--zli-text); font-size: var(--zli-text-base); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pr-page-head-branch { min-width: 0; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .pr-page-detail > .pr-page-head { max-width: none; }
-.pr-page-head { position: sticky; top: 0; z-index: 1; background: var(--zli-surface); }
+.pr-page-head { position: sticky; top: 0; z-index: 1; background: var(--zli-card); }
 /* Arrows at the strip's ends while tabs sit past them; a click scrolls most of a strip's width. */
 .panel-strip-arrow { display: inline-grid; width: 20px; height: 26px; flex: 0 0 auto; place-items: center; padding: 0; border: 0; border-radius: var(--zli-radius-sm); background: transparent; color: var(--zli-dim); cursor: default; -webkit-app-region: no-drag; }
 .panel-strip-arrow:hover { background: var(--zli-hover); color: var(--zli-text); }
@@ -291,3 +321,37 @@
 .start-chat-chip { max-width: 220px; color: var(--zli-muted); }
 .start-chat-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .start-chat > .start-chat-note { margin: calc(-1 * var(--zli-space-2)) 0 0; text-align: center; }
+
+/* ---------- Panel tabs: with three or more, the ones you are not on fold to their icon ---------- */
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) > .panel-strip-tab:not(.is-active) { min-width: 0; flex: 0 0 auto; }
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) > .panel-strip-tab:not(.is-active) .panel-strip-pick { padding: 0 7px; }
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) > .panel-strip-tab:not(.is-active) .panel-strip-label { display: none; }
+/* Folded, the close button waits for the pointer so the icon stays the whole tab. */
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) > .panel-strip-tab:not(.is-active) .panel-strip-close { display: none; }
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) > .panel-strip-tab:not(.is-active):hover .panel-strip-close { display: inline-grid; }
+/* The active tab and open files keep their names. */
+.panel-strip > .panel-strip-tab.is-active { min-width: max-content; }
+.panel-strip-slot .file-tab { min-width: 84px; }
+
+/* ---------- The + menu: under the panel's right edge, each panel with its state on a line of its own ---------- */
+.panel-tabs { position: relative; }
+.panel-strip-add { position: static; }
+.panel-tabs .menu.panel-menu { top: calc(100% + 4px); right: 8px; left: auto; width: 288px; padding: 4px; }
+.panel-menu .panel-menu-item {
+  display: grid; height: auto; min-height: 34px; grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-areas: "icon label key" "icon live key";
+  align-items: center; column-gap: 10px; row-gap: 1px; padding: 7px 10px;
+}
+.panel-menu-item > .panel-menu-icon { grid-area: icon; align-self: center; }
+.panel-menu-item > .menu-item-label { grid-area: label; font-size: 13px; }
+.panel-menu-item > .panel-menu-live { grid-area: live; max-width: none; font-size: 11.5px; }
+.panel-menu-item > .panel-menu-key { grid-area: key; align-self: center; padding: 1px 5px; border-radius: 5px; background: var(--zli-hover); }
+/* Shells live in their panel's slot; when crowded, the ones you are not on fold to their icon and status dot, and
+   files you are not on keep a short name. */
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) .panel-strip-slot .panel-strip-tab.is-shell:not(:is(.panel-strip-slot.is-active .is-active)) { min-width: 0; flex: 0 0 auto; }
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) .panel-strip-slot .panel-strip-tab.is-shell:not(:is(.panel-strip-slot.is-active .is-active)) .panel-strip-label { display: none; }
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) .panel-strip-slot .panel-strip-tab.is-shell:not(:is(.panel-strip-slot.is-active .is-active)) .panel-strip-pick { gap: 4px; padding: 0 7px; }
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) .panel-strip-slot .panel-strip-tab.is-shell:not(:is(.panel-strip-slot.is-active .is-active)) .panel-strip-close { display: none; }
+.panel-strip:has(> .panel-strip-tab ~ .panel-strip-tab ~ .panel-strip-tab) .panel-strip-slot:not(.is-active) .file-tab { min-width: 64px; max-width: 96px; }
+/* A shell's status dot sits on its icon's corner. */
+.panel-strip-tab.is-shell .panel-strip-pick > svg { flex: 0 0 auto; }
+.panel-strip-tab.is-shell .panel-strip-pick > svg + .status-dot { margin-left: -9px; margin-top: -10px; box-shadow: 0 0 0 1.5px var(--zli-card); }

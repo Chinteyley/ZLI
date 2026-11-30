@@ -304,6 +304,8 @@ export const BuddyMessage = z.object({
   progress: z.literal(true).optional(),
   /** Set when it belongs to the team chat: the id of the person's message there that it came from or answers. */
   team: Id.optional(),
+  /** On a "you" message sent in a group: the group it was sent in. */
+  group: Id.optional(),
   /** On a "buddy" message: it asks what the buddy should focus on, so the chat offers focus answers under it. */
   asks: z.literal("focus").optional(),
 });
@@ -554,6 +556,42 @@ export const TeamDefaults = z.object({
 export type TeamDefaults = z.infer<typeof TeamDefaults>;
 export const DEFAULT_TEAM_DEFAULTS: TeamDefaults = { autoStart: false, maxParallel: 3, reviewRounds: 1 };
 
+export const MAX_GROUPS = 24;
+export const GroupName = z.string().trim().min(1, "Name the group.").max(60, "Keep the name under 60 characters.");
+
+/**
+ * A group the person made: some buddies who work together, usually on one project. Its chat reaches the
+ * buddies it @mentions, or its lead; work started there runs as a team of its members.
+ */
+export const BuddyGroup = z.object({
+  groupId: Id,
+  name: GroupName,
+  /** Its members, in the order the person added them. Removing a buddy takes it out. */
+  buddyIds: z.array(Id).max(MAX_BUDDIES),
+  /** The member who answers when nobody is @mentioned, and leads the group's work. */
+  leadId: Id,
+  /** Where its work goes when a message does not say. */
+  projectId: Id.optional(),
+  createdAt: Time,
+  updatedAt: Time,
+});
+export type BuddyGroup = z.infer<typeof BuddyGroup>;
+
+const NewGroup = BuddyGroup.omit({ createdAt: true, updatedAt: true }).extend({
+  buddyIds: z.array(Id).min(1, "Add at least one buddy.").max(MAX_BUDDIES),
+});
+
+export const GroupChanges = z
+  .object({
+    name: GroupName,
+    buddyIds: z.array(Id).min(1, "Add at least one buddy.").max(MAX_BUDDIES),
+    leadId: Id,
+    /** Null takes the project off. */
+    projectId: Id.nullable(),
+  })
+  .partial();
+export type GroupChanges = z.infer<typeof GroupChanges>;
+
 /** A goal's lead plans this many times at most before it asks the person how to go on. */
 export const MAX_GOAL_ROUNDS = 8;
 export const MAX_GOALS_KEPT = 100;
@@ -580,6 +618,8 @@ export const GoalProjection = z.object({
   summary: z.string().min(1).max(2_000).optional(),
   /** Set on a team: the lead plans once, the person checks the plan, and the work is combined on one branch. */
   team: TeamState.optional(),
+  /** The group it was started in. */
+  groupId: Id.optional(),
   endedAt: Time.optional(),
   createdAt: Time,
   updatedAt: Time,
@@ -762,6 +802,8 @@ const NewGoal = z.object({
   text: z.string().trim().min(1, "Say what the goal is.").max(MAX_GOAL),
   /** Where the lead plans from. Left out: the web, from the lead's home. */
   projectId: Id.optional(),
+  /** The group it was started in. */
+  groupId: Id.optional(),
   /** Run it as a team. Settings left out come from the team defaults. */
   team: z
     .object({
@@ -813,7 +855,12 @@ export const BuddyCommand = z.discriminatedUnion("type", [
     type: z.literal("buddies.team.send"),
     messageId: Id,
     text: z.string().trim().min(1, "Say something.").max(MAX_GOAL),
+    /** Sent in this group: it reaches the members it @mentions, or the group's lead. */
+    groupId: Id.optional(),
   }),
+  z.object({ type: z.literal("buddies.group.create"), group: NewGroup }),
+  z.object({ type: z.literal("buddies.group.update"), groupId: Id, changes: GroupChanges }),
+  z.object({ type: z.literal("buddies.group.remove"), groupId: Id }),
   z.object({
     type: z.literal("buddy.chat.reply"),
     buddyId: Id,
@@ -990,6 +1037,7 @@ export const BuddyEvent = z.discriminatedUnion("type", [
     text: z.string().min(1).max(MAX_GOAL),
     from: Id.optional(),
     team: Id.optional(),
+    group: Id.optional(),
   }),
   z.object({
     type: z.literal("buddy.chat.replied"),
@@ -1114,6 +1162,9 @@ export const BuddyEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("goal.combined"), goalId: Id, diff: TeamDiff }),
   z.object({ type: z.literal("goal.pr.set"), goalId: Id, prUrl: z.string().url().max(2_000) }),
   z.object({ type: z.literal("buddies.team.changed"), team: TeamDefaults }),
+  z.object({ type: z.literal("buddies.group.created"), group: NewGroup }),
+  z.object({ type: z.literal("buddies.group.updated"), groupId: Id, changes: GroupChanges }),
+  z.object({ type: z.literal("buddies.group.removed"), groupId: Id }),
 ]);
 export type BuddyEvent = z.infer<typeof BuddyEvent>;
 export const BUDDY_EVENT_TYPES: ReadonlySet<string> = new Set(
@@ -1130,6 +1181,7 @@ export type BuddyState = {
   buddySettings?: BuddySettings | undefined;
   buddyMessages?: BuddyMessage[] | undefined;
   goals?: GoalProjection[] | undefined;
+  buddyGroups?: BuddyGroup[] | undefined;
 };
 
 /** The jobs that belong to a goal: the lead's planning turns and every job it gave out. */
@@ -1181,6 +1233,35 @@ export function teamTargets(state: Pick<BuddyState, "buddies">, text: string): B
   if (named.length > 0) return named;
   const primary = primaryBuddy(state);
   return primary ? [primary] : [];
+}
+
+/** The groups in the order they were made. */
+export function groupsOf(state: Pick<BuddyState, "buddyGroups">): BuddyGroup[] {
+  return state.buddyGroups ?? [];
+}
+
+/** A group's members still on the team, in the order they were added. */
+export function groupMembers(
+  state: Pick<BuddyState, "buddies">,
+  group: Pick<BuddyGroup, "buddyIds">,
+): BuddyProjection[] {
+  const live = new Map((state.buddies ?? []).filter((buddy) => !buddy.archived).map((buddy) => [buddy.buddyId, buddy]));
+  return group.buddyIds.flatMap((id) => live.get(id) ?? []);
+}
+
+/** Who a group message reaches: the members it @mentions, or the group's lead when it names none. */
+export function groupTargets(
+  state: Pick<BuddyState, "buddies">,
+  group: Pick<BuddyGroup, "buddyIds" | "leadId">,
+  text: string,
+): BuddyProjection[] {
+  const members = groupMembers(state, group);
+  // Without a Primary among them, teamTargets returns only the names it found.
+  const named = teamTargets({ buddies: members.map((buddy) => ({ ...buddy, role: "buddy" as const })) }, text);
+  const picked = members.filter((buddy) => named.some((entry) => entry.buddyId === buddy.buddyId));
+  if (picked.length > 0) return picked;
+  const lead = members.find((buddy) => buddy.buddyId === group.leadId) ?? members[0];
+  return lead ? [lead] : [];
 }
 
 export function primaryBuddy(state: Pick<BuddyState, "buddies">): BuddyProjection | undefined {
@@ -1289,6 +1370,7 @@ export function applyBuddyEvent(state: BuddyState, event: BuddyEvent, at: string
   let buddySettings = state.buddySettings ?? DEFAULT_BUDDY_SETTINGS;
   let buddyMessages = state.buddyMessages ?? [];
   let goals = state.goals ?? [];
+  let buddyGroups = state.buddyGroups ?? [];
   const updateGoal = (goalId: string, change: (goal: GoalProjection) => GoalProjection) => {
     goals = goals.map((goal) => (goal.goalId === goalId ? { ...change(goal), updatedAt: at } : goal));
   };
@@ -1305,6 +1387,7 @@ export function applyBuddyEvent(state: BuddyState, event: BuddyEvent, at: string
     progress?: boolean,
     team?: string,
     asks?: "focus",
+    group?: string,
   ) => {
     if (buddyMessages.some((message) => message.messageId === messageId)) return;
     const next = [
@@ -1321,6 +1404,7 @@ export function applyBuddyEvent(state: BuddyState, event: BuddyEvent, at: string
         ...(progress ? { progress: true as const } : {}),
         ...(team ? { team } : {}),
         ...(asks ? { asks } : {}),
+        ...(group ? { group } : {}),
       },
     ];
     const own = next.filter((message) => message.buddyId === buddyId);
@@ -1391,6 +1475,13 @@ export function applyBuddyEvent(state: BuddyState, event: BuddyEvent, at: string
     case "buddy.archived":
       updateBuddy(event.buddyId, (buddy) => ({ ...buddy, archived: true, role: "buddy" }));
       routines = routines.filter((routine) => routine.buddyId !== event.buddyId);
+      // It leaves its groups; a group it led goes to the next member.
+      buddyGroups = buddyGroups.map((group) => {
+        if (!group.buddyIds.includes(event.buddyId)) return group;
+        const buddyIds = group.buddyIds.filter((id) => id !== event.buddyId);
+        const leadId = group.leadId === event.buddyId ? (buddyIds[0] ?? group.leadId) : group.leadId;
+        return { ...group, buddyIds, leadId, updatedAt: at };
+      });
       break;
     case "buddy.primary.changed":
       buddies = buddies.map((buddy) => {
@@ -1653,7 +1744,19 @@ export function applyBuddyEvent(state: BuddyState, event: BuddyEvent, at: string
       }));
       break;
     case "buddy.chat.sent":
-      say(event.buddyId, event.messageId, "you", event.text, event.from, undefined, undefined, undefined, event.team);
+      say(
+        event.buddyId,
+        event.messageId,
+        "you",
+        event.text,
+        event.from,
+        undefined,
+        undefined,
+        undefined,
+        event.team,
+        undefined,
+        event.group,
+      );
       break;
     case "buddy.chat.replied":
       say(
@@ -1840,6 +1943,25 @@ export function applyBuddyEvent(state: BuddyState, event: BuddyEvent, at: string
     case "buddies.team.changed":
       buddySettings = { ...buddySettings, team: event.team };
       break;
+    case "buddies.group.created":
+      buddyGroups = [
+        ...buddyGroups.filter((group) => group.groupId !== event.group.groupId),
+        { ...event.group, createdAt: at, updatedAt: at },
+      ];
+      break;
+    case "buddies.group.updated":
+      buddyGroups = buddyGroups.map((group) => {
+        if (group.groupId !== event.groupId) return group;
+        const { projectId, ...rest } = event.changes;
+        const next: BuddyGroup = { ...group, ...defined(rest), updatedAt: at };
+        if (projectId === null) delete next.projectId;
+        else if (projectId !== undefined) next.projectId = projectId;
+        return next;
+      });
+      break;
+    case "buddies.group.removed":
+      buddyGroups = buddyGroups.filter((group) => group.groupId !== event.groupId);
+      break;
   }
 
   // A routine's run that failed counts toward pausing it; one that worked starts the count again.
@@ -1857,7 +1979,7 @@ export function applyBuddyEvent(state: BuddyState, event: BuddyEvent, at: string
       });
     }
   }
-  return { buddies, tasks, routines, buddySettings, buddyMessages, goals };
+  return { buddies, tasks, routines, buddySettings, buddyMessages, goals, buddyGroups };
 }
 
 /* ---------- Which project a message is about ---------- */

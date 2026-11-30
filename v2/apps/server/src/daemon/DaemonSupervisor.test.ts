@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { createConnection, createServer, type Server } from "node:net";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createConnection, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { DaemonConnection, DaemonSupervisor, type DaemonEndpoint } from "./DaemonSupervisor.js";
+import { DaemonConnection, type DaemonEndpoint, DaemonSupervisor } from "./DaemonSupervisor.js";
 
 const servers: Server[] = [];
 const directories: string[] = [];

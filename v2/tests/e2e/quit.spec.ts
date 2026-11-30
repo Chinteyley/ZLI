@@ -11,6 +11,7 @@ import {
   launchDesktop,
   openCreateWorktree,
   startTerminal,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("leaves no ZLI process running after it quits with a terminal open", async () => {
@@ -25,9 +26,7 @@ test("leaves no ZLI process running after it quits with a terminal open", async 
     const dialog = page.getByRole("dialog", { name: "Create worktree" });
     await dialog.getByLabel("Branch").fill("quit");
     await dialog.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /quit/iu });
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "quit");
     const terminalToggle = page.getByRole("button", { name: "Terminal", exact: true });
     if ((await terminalToggle.getAttribute("aria-pressed")) !== "true") await terminalToggle.click();
     await startTerminal(page);

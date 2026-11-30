@@ -16,6 +16,7 @@ import {
   openNewAgentOptions,
   startTerminal,
   togglePanel,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("completes the workspace, provider, browser, review, and restoration journey", async () => {
@@ -33,9 +34,7 @@ test("completes the workspace, provider, browser, review, and restoration journe
     const dialog = page.getByRole("dialog", { name: "Create worktree" });
     await dialog.getByLabel("Branch").fill("e2e");
     await dialog.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /e2e/iu });
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "e2e");
     const worktreeId = await page.evaluate(async () => {
       const projection = await window.zli?.runtime.getProjection();
       return projection?.worktrees.find((candidate) => candidate.path.replaceAll("\\", "/").endsWith("/e2e"))

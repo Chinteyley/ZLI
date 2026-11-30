@@ -115,6 +115,8 @@ export const RuntimeEvent = z.discriminatedUnion("type", [
     context: z.string().min(1).max(200_000).optional(),
     /** Joins the agent's running turn instead of starting one. Only for agents whose steering is native. */
     steer: z.literal(true).optional(),
+    /** The person steered it: it joins the running turn, or goes next after cutting that turn short. */
+    steered: z.literal(true).optional(),
   }),
   z.object({ type: z.literal("thread.queued"), message: ThreadQueuedMessage }),
   z.object({ type: z.literal("thread.usage.recorded"), record: ThreadUsageRecord }),

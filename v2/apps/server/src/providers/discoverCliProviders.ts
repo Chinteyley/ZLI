@@ -62,6 +62,8 @@ const MODEL_CACHE_MS = 10 * 60_000;
 const MODEL_FAILURE_CACHE_MS = 60_000;
 const MAX_MODELS = 400;
 const MAX_MODEL_OUTPUT_CHARS = 256_000;
+/** `opencode models --verbose` prints a JSON block per model, several hundred kilobytes for every provider. */
+const MAX_VERBOSE_MODEL_OUTPUT_CHARS = 2_000_000;
 
 /** Claude Code's --effort levels. Haiku takes none. */
 const CLAUDE_CODE_REASONING = ["low", "medium", "high", "xhigh", "max"];
@@ -270,8 +272,17 @@ export async function readCliModels(
         }),
       );
     case "opencode":
-      return parseOpenCodeModels(
-        await readCliOutput(command, ["models"], { timeoutMs: MODEL_TIMEOUT_MS, maxChars: MAX_MODEL_OUTPUT_CHARS }),
+      // The verbose list names each model's reasoning variants; the plain one stands in when it cannot be read.
+      return (
+        parseOpenCodeVerboseModels(
+          await readCliOutput(command, ["models", "--verbose"], {
+            timeoutMs: MODEL_TIMEOUT_MS,
+            maxChars: MAX_VERBOSE_MODEL_OUTPUT_CHARS,
+          }).catch(() => undefined),
+        ) ??
+        parseOpenCodeModels(
+          await readCliOutput(command, ["models"], { timeoutMs: MODEL_TIMEOUT_MS, maxChars: MAX_MODEL_OUTPUT_CHARS }),
+        )
       );
     case "grok":
       return parseGrokModels(
@@ -557,6 +568,51 @@ function providerReasoningEfforts(
   }
 }
 
+/**
+ * `opencode models --verbose` prints each "provider/model" id on a line of its own, then the model as a JSON block.
+ * Its `variants` are the reasoning levels the model takes ("default" is the model's own, offered as sending none);
+ * a model without variants takes none. A block cut off at the end is skipped.
+ */
+export function parseOpenCodeVerboseModels(output: string | undefined): ProviderModelOption[] | undefined {
+  if (!output) return undefined;
+  const models: ProviderModelOption[] = [];
+  const lines = output.replace(/\r/gu, "").split("\n");
+  let id: string | undefined;
+  let block: string[] = [];
+  const finish = () => {
+    if (!id || block.length === 0) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(block.join("\n"));
+    } catch {
+      return;
+    }
+    const variants = (parsed as { variants?: unknown } | null)?.variants;
+    const levels =
+      variants && typeof variants === "object"
+        ? Object.keys(variants)
+            .filter((level) => level !== "default" && ReasoningEffort.safeParse(level).success)
+            .slice(0, 20)
+        : [];
+    const before = models.length;
+    pushModel(models, id, id);
+    const added = models.length > before ? models[before] : undefined;
+    if (added) added.reasoningEfforts = levels;
+  };
+  for (const raw of lines) {
+    const line = stripInvisible(raw);
+    if (!line.startsWith(" ") && !line.startsWith("{") && !line.startsWith("}") && line.includes("/")) {
+      finish();
+      id = LAUNCHABLE_MODEL_ID.test(line.trim()) ? line.trim() : undefined;
+      block = [];
+      continue;
+    }
+    if (id) block.push(line);
+  }
+  finish();
+  return models.length > 0 ? models : undefined;
+}
+
 /** `opencode models` prints one "provider/model" id per line. */
 export function parseOpenCodeModels(output: string | undefined): ProviderModelOption[] | undefined {
   if (!output) return undefined;
@@ -697,9 +753,19 @@ async function readFoundModels(
 
 function firstExisting(spec: ListedSpec, probe: CliProbe): string | undefined {
   for (const candidate of candidatePaths(spec, probe)) {
+    if (isStandIn(spec, candidate)) continue;
     if (exists(probe, candidate)) return candidate;
   }
   return undefined;
+}
+
+/**
+ * A command on PATH that is not the agent's CLI. VS Code puts a `copilot` shim in bin\copilot-shim that only
+ * says the Copilot CLI is missing ("GitHub Copilot CLI was not found", exit code 127), so it must not count as
+ * the CLI being installed.
+ */
+function isStandIn(spec: ListedSpec, candidate: string): boolean {
+  return spec.provider === "copilot" && /[\\/]copilot-shim[\\/]/iu.test(candidate);
 }
 
 function candidatePaths(spec: ListedSpec, probe: CliProbe): readonly string[] {

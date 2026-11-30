@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupRuntimeRenders, renderWithRuntime } from "../review/testRuntime.js";
 import { BuddiesPane } from "./BuddiesPane.js";
-import { SidebarBuddies } from "./SidebarBuddies.js";
 import { teamPageId } from "./TeamView.js";
 import { buttonNamed, typeInput } from "./testDom.js";
 
@@ -228,38 +227,5 @@ describe("Team page", () => {
     await act(async () => buttonNamed("src/theme.css+12−0").click());
     expect(commands).toContainEqual({ type: "review.diff", worktreeId: "w-team", path: "src/theme.css" });
     expect(buttonNamed("Create PR")).toBeTruthy();
-  });
-
-  it("starts a new team with picked buddies, led by Primary", async () => {
-    const state = projection({});
-    const { commands, onSelect } = await render(state, teamPageId("new"));
-    await typeInput(document.querySelector('[aria-label="Goal"]') as HTMLTextAreaElement, "Add dark mode");
-    await act(async () => buttonNamed("Tester").click());
-    await act(async () => buttonNamed("Start team").click());
-    const create = commands.find((command) => command.type === "goal.create") as {
-      goal: { goalId: string; buddyId: string; text: string; projectId: string; team: unknown };
-    };
-    expect(create.goal).toMatchObject({
-      buddyId: "lead",
-      text: "Add dark mode",
-      projectId: "p1",
-      team: { autoStart: false, buddyIds: ["b3"] },
-    });
-    expect(onSelect).toHaveBeenCalledWith(teamPageId(create.goal.goalId));
-  });
-
-  it("lists teams going now under Buddies in the sidebar, each opening its page", async () => {
-    const onOpen = vi.fn();
-    const state = projection({
-      goals: [team({ phase: "working" }), team({}, { goalId: "g2", text: "Old work", status: "done" })],
-    });
-    await renderWithRuntime(<SidebarBuddies projection={state} onOpen={onOpen} active={teamPageId("g1")} />, () => ({
-      result: {},
-    }));
-    const rows = [...document.querySelectorAll(".sidebar-team-row")];
-    expect(rows.map((row) => row.textContent)).toEqual(["Add dark mode"]);
-    expect(rows[0]?.getAttribute("aria-current")).toBe("page");
-    await act(async () => (rows[0] as HTMLButtonElement).click());
-    expect(onOpen).toHaveBeenCalledWith(teamPageId("g1"));
   });
 });

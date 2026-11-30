@@ -16,6 +16,7 @@ const EXTENSIONS: Record<AttachmentMimeType, string> = {
   "image/jpeg": "jpg",
   "image/gif": "gif",
   "image/webp": "webp",
+  "image/svg+xml": "svg",
   "text/plain": "txt",
 };
 
@@ -117,7 +118,7 @@ async function adoptStoredFile(
   if (!inside || inside.startsWith("..") || isAbsolute(inside)) throw rejected;
   const info = await stat(resolvedPath);
   if (!info.isFile() || info.size === 0 || info.size > MAX_ATTACHMENT_BYTES) throw rejected;
-  const bytes = mimeType === "text/plain" ? await readFile(resolvedPath) : await readHead(resolvedPath);
+  const bytes = isTextFormat(mimeType) ? await readFile(resolvedPath) : await readHead(resolvedPath);
   if (!matchesMimeType(bytes, mimeType)) throw new AttachmentError(mismatch(name, mimeType));
   return { name, mimeType, path: resolvedPath };
 }
@@ -140,9 +141,16 @@ export function matchesMimeType(bytes: Uint8Array, mimeType: AttachmentMimeType)
       return startsWith([0x47, 0x49, 0x46, 0x38]);
     case "image/webp":
       return startsWith([0x52, 0x49, 0x46, 0x46]) && startsWith([0x57, 0x45, 0x42, 0x50], 8);
+    case "image/svg+xml":
+      return isPlainText(bytes) && /<svg[\s>]/iu.test(new TextDecoder().decode(bytes.subarray(0, 65_536)));
     case "text/plain":
       return isPlainText(bytes);
   }
+}
+
+/** Formats checked by reading the whole file rather than its first bytes. */
+function isTextFormat(mimeType: AttachmentMimeType): boolean {
+  return mimeType === "text/plain" || mimeType === "image/svg+xml";
 }
 
 function isPlainText(bytes: Uint8Array): boolean {

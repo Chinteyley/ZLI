@@ -17,8 +17,11 @@
   position: absolute; inset: 0;
   background: var(--veil-top), var(--veil-bottom), var(--veil-column);
 }
-/* The soft and dot looks stay at the edges, away from the reading column, so it needs no middle wash. */
-.chat-backdrop:is([data-style="glow"], [data-style="dots"]) .chat-backdrop-veil { background: var(--veil-top), var(--veil-bottom); }
+/*
+ * The drawn looks clear the reading column themselves and keep their marks to the edges, many of them
+ * along the bottom, so they keep only the wash under the header.
+ */
+.chat-backdrop:not([data-style="image"]) .chat-backdrop-veil { background: var(--veil-top); }
 /*
  * A photo or blur has detail everywhere, so it is dimmed all over as well. Dither and halftone are already
  * mostly empty surface between their marks, so they keep only the top and bottom washes and a light

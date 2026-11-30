@@ -100,7 +100,7 @@ function runViews(projection: RuntimeProjection, group: RunGroup, sessions: read
       worktree: projection.worktrees.find((entry) => entry.worktreeId === session?.worktreeId),
       name: session ? providerDisplayName(session.provider, projection.providers) : "Deleted",
       model,
-      modelLabel: model ? (listed?.find((entry) => entry.id === model)?.label ?? model) : "Default model",
+      modelLabel: model ? (listed?.find((entry) => entry.id === model)?.label ?? model) : "Auto",
       reply: finalReply(projection.messages, threadId),
       tokens: runTokens(projection.usage, threadId),
     };

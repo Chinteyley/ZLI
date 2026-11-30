@@ -21,6 +21,7 @@ import type { AppsCall, AppsRunResult, AppsVerdict } from "../mcp/AppsProxy.js";
 import { appsCallEmail, describeAppsCall, withEmailEdits } from "../mcp/appsPolicy.js";
 import { CONNECTED_APPS_SERVER } from "../mcp/ConnectedApps.js";
 import type { Engine } from "../orchestration/Engine.js";
+import { storeThreadAttachments } from "../rpc/attachments.js";
 import { trustedProject } from "../terminal/agentTrust.js";
 import { approvalAllowed } from "./ClaudeCodeProviderAdapter.js";
 import type {
@@ -166,6 +167,8 @@ export class ProviderReactor {
       maxWarmAgents?: number;
       /** Off leaves a turn cut off by a crash or restart for the person to pick up. On unless set. */
       autoResume?: boolean;
+      /** Where chat attachments are kept, for images the mock agent shows. */
+      attachmentsDir?: string;
     } = {},
   ) {
     this.idleStopMs = options.idleStopMs ?? DEFAULT_IDLE_STOP_MS;
@@ -317,6 +320,19 @@ export class ProviderReactor {
       ...(account ? { account } : {}),
       ...(trustedProjectPath ? { trustedProjectPath } : {}),
       ...(thread.name ? { title: thread.name } : {}),
+    };
+  }
+
+  /**
+   * The thread's capabilities with the reasoning levels its session takes now, for agents that report them per
+   * session (ACP): a turn that switched models can change them. Undefined for every other agent.
+   */
+  private liveCapabilities(threadId: string): NonNullable<StatusDetail["capabilities"]> | undefined {
+    const live = this.service.liveReasoning?.(threadId);
+    if (!live) return undefined;
+    return {
+      ...this.service.getCapabilities(live.provider),
+      ...(live.state.levels.length > 0 ? { reasoningEfforts: [...live.state.levels] } : {}),
     };
   }
 
@@ -538,7 +554,8 @@ export class ProviderReactor {
     }
     const { threadId, text } = intent;
     const attachments = intent.attachments ?? [];
-    if (options.record !== false) await this.message(threadId, "user", text, undefined, attachments);
+    if (options.record !== false)
+      await this.message(threadId, "user", text, undefined, attachments, intent.steered === true);
     if (this.parked.has(threadId)) {
       try {
         await this.wake(threadId);
@@ -583,7 +600,7 @@ ${prompt}`
           ...(attachments.length > 0 ? { attachments } : {}),
         });
         this.flushThreadDeltas(threadId);
-        await this.message(threadId, "user", text, undefined, attachments);
+        await this.message(threadId, "user", text, undefined, attachments, true);
         return;
       } catch {
         // Queued below.
@@ -639,7 +656,9 @@ ${prompt}`
         await this.interruptStarted(threadId, result.turnId);
       } else {
         this.activeTurns.set(threadId, result.turnId);
-        await this.status(threadId, "working", { turnId: result.turnId });
+        // The turn applied its model before it started, so the levels shown now are that model's.
+        const capabilities = this.liveCapabilities(threadId);
+        await this.status(threadId, "working", { turnId: result.turnId, ...(capabilities ? { capabilities } : {}) });
       }
     } catch (error) {
       const retry = this.takeResume(threadId);
@@ -765,6 +784,11 @@ ${prompt}`
       this.track(this.usage(event));
       return;
     }
+    if (event.type === "visual") {
+      this.flushThreadDeltas(event.threadId);
+      this.track(this.show(event));
+      return;
+    }
     if (event.type === "session.identified") {
       this.track(this.recordProviderSession(event.threadId, event.providerSessionId));
       return;
@@ -780,7 +804,10 @@ ${prompt}`
       if (this.turnEnded(event.threadId, event.turnId)) return;
       this.endTurn(event.threadId, event.turnId);
       this.recordCheckpoint(event.threadId, event.turnId);
-      this.track(this.status(event.threadId, "idle", { turnId: event.turnId }));
+      const capabilities = this.liveCapabilities(event.threadId);
+      this.track(
+        this.status(event.threadId, "idle", { turnId: event.turnId, ...(capabilities ? { capabilities } : {}) }),
+      );
       return;
     }
     if (event.type === "approval.requested") {
@@ -1336,12 +1363,31 @@ ${prompt}`
       .then(() => undefined);
   }
 
+  /** Stores the image first, as the RPC layer does for a show_image call, so the event log holds only its path. */
+  private async show(event: Extract<ProviderEvent, { type: "visual" }>): Promise<void> {
+    const [image] = event.image
+      ? await storeThreadAttachments(this.options.attachmentsDir, event.threadId, [event.image])
+      : [];
+    await this.engine.dispatchPromise({
+      protocolVersion: 1,
+      commandId: CommandId.parse(randomUUID()),
+      command: {
+        type: "thread.show",
+        threadId: event.threadId,
+        messageId: randomUUID(),
+        visual: event.visual,
+        ...(image ? { image } : {}),
+      },
+    });
+  }
+
   private message(
     threadId: string,
     role: "user" | "assistant" | "system",
     text: string,
     turnId?: string,
     attachments: readonly ThreadAttachment[] = [],
+    steered = false,
   ): Promise<void> {
     if (this.deleted.has(threadId)) return Promise.resolve();
     return this.engine
@@ -1357,6 +1403,7 @@ ${prompt}`
             text,
             ...(turnId ? { turnId } : {}),
             ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
+            ...(steered ? { steered: true as const } : {}),
           },
         },
       })

@@ -1,7 +1,7 @@
 /* The project check's Toolchain group. */
 .mobile-doctor-head { display: flex; align-items: center; justify-content: space-between; gap: var(--zli-space-2); }
 .mobile-doctor-rows,
-.mobile-doctor-findings { display: flex; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); list-style: none; }
+.mobile-doctor-findings { display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-border); list-style: none; }
 .mobile-doctor-row,
 .mobile-doctor-finding { display: flex; align-items: flex-start; gap: var(--zli-space-2) var(--zli-space-3); padding: var(--zli-space-2) var(--zli-space-3); }
 .mobile-doctor-row + .mobile-doctor-row,

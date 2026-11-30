@@ -1,5 +1,5 @@
 import {
-  type ListedProviderKind,
+  ListedProviderKind,
   type PermissionMode,
   PLAN_LIMIT_PROVIDERS,
   type PlanLimitProvider,
@@ -13,8 +13,8 @@ import {
   DEFAULT_BACKDROP_STYLE,
   DEFAULT_IMAGE_EFFECT,
   type ImageEffect,
-  isBackdropStyle,
   isImageEffect,
+  migrateBackdropStyle,
   normalizeHex,
 } from "../chat/backdrop.js";
 import { DEFAULT_AUTO_COMPACT_AT } from "../chat/compaction.js";
@@ -132,6 +132,13 @@ export type AppSettings = {
   pinnedModels: string[];
   /** Compact a chat by itself once a finished turn leaves its context at least `at` full (0 to 1). */
   autoCompact: AutoCompact;
+  /**
+   * Agents switched off in Settings > Providers. They are not offered for new chats, and their plan limits leave
+   * the sidebar; a chat already running on one keeps going.
+   */
+  agentsOff: ListedProviderKind[];
+  /** Logins switched off the same way, as "provider:accountId" (the usual login is "provider:usual"). */
+  accountsOff: string[];
 };
 
 export type AutoCompact = { enabled: boolean; at: number };
@@ -165,6 +172,8 @@ export type ChatBackdrop = {
   intensity: number;
   color?: string;
   imageEffect: ImageEffect;
+  /** The drawn looks move gently while the agent works, then come to rest. */
+  animate: boolean;
 };
 
 export type WindowLayout = "columns" | "classic";
@@ -205,6 +214,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   pinnedAgents: [],
   pinnedModels: [],
   autoCompact: { enabled: true, at: DEFAULT_AUTO_COMPACT_AT },
+  agentsOff: [],
+  accountsOff: [],
   theme: SYSTEM_THEME,
   customThemes: [],
   teammates: [],
@@ -223,6 +234,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     style: DEFAULT_BACKDROP_STYLE,
     intensity: DEFAULT_BACKDROP_INTENSITY,
     imageEffect: DEFAULT_IMAGE_EFFECT,
+    animate: true,
   },
 };
 
@@ -278,10 +290,11 @@ function parseChatBackdrop(value: unknown): ChatBackdrop {
   if (!isRecord(value)) return structuredClone(DEFAULT_SETTINGS.chatBackdrop);
   const color = normalizeHex(value.color);
   return {
-    style: isBackdropStyle(value.style) ? value.style : DEFAULT_BACKDROP_STYLE,
+    style: migrateBackdropStyle(value.style),
     intensity: clampIntensity(value.intensity),
     ...(color ? { color } : {}),
     imageEffect: isImageEffect(value.imageEffect) ? value.imageEffect : DEFAULT_IMAGE_EFFECT,
+    animate: value.animate !== false,
   };
 }
 
@@ -346,7 +359,26 @@ export function parseAppSettings(raw: string | null): AppSettings {
     pinnedAgents: parsePins(value.pinnedAgents),
     pinnedModels: parsePins(value.pinnedModels),
     autoCompact: parseAutoCompact(value.autoCompact),
+    agentsOff: parseAgentsOff(value.agentsOff),
+    accountsOff: parseAccountsOff(value.accountsOff),
   };
+}
+
+/** Only agents ZLI knows, each once, in the order the list shows them. */
+function parseAgentsOff(value: unknown): ListedProviderKind[] {
+  if (!Array.isArray(value)) return [];
+  return ListedProviderKind.options.filter((provider) => value.includes(provider));
+}
+
+/** Login keys look like "codex:usual" or "codex:<account id>", and only a known agent's count. */
+function parseAccountsOff(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const keys = value.filter((entry): entry is string => {
+    if (typeof entry !== "string" || entry.length > 200) return false;
+    const split = entry.indexOf(":");
+    return split > 0 && split < entry.length - 1 && ListedProviderKind.safeParse(entry.slice(0, split)).success;
+  });
+  return [...new Set(keys)].slice(0, 100);
 }
 
 export function parseSidebarLook(value: unknown): SidebarLook {

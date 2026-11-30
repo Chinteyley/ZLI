@@ -376,7 +376,7 @@ export function AgentTile({
       onFocusCapture={onFocus}
       onMouseDown={onFocus}
     >
-      {mode === "chat" ? <ChatBackdrop /> : null}
+      {mode === "chat" ? <ChatBackdrop working={statusBusy} /> : null}
       {/* The tile's other actions (continue in a new chat, earlier chats, maximize) open on a right-click here,
           so the header keeps only the title and its two buttons. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a right-click shortcut; the same actions are in the command palette and have keyboard shortcuts. */}
@@ -423,8 +423,7 @@ export function AgentTile({
             {title}
           </span>
         )}
-        {/* The chat, the sidebar, and the agent's own terminal already say how it is doing. Only a failure
-            earns a mark here, so a tile that stopped working stands out on a busy board. */}
+        {/* A failure earns a red mark beside the title, so a tile that stopped working stands out on a busy board. */}
         {failed ? (
           <span
             className="tile-failed"
@@ -444,6 +443,12 @@ export function AgentTile({
         {run ? (
           <span className="tile-run" title={`Run ${run.index} of ${run.count} for ${run.group.label}`}>
             Run {run.index}
+          </span>
+        ) : null}
+        {/* While the agent works or waits on the person, a dot pill after the title says so. */}
+        {statusBusy || status === "waiting" ? (
+          <span className={`zli-pill tile-status ${status === "waiting" ? "is-warn" : "is-working"}`}>
+            {sessionStatusLabel[status]}
           </span>
         ) : null}
         <span className="tile-spacer" />

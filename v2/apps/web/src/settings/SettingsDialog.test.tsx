@@ -257,6 +257,66 @@ describe("Usage in the sidebar, on the Providers page", () => {
   });
 });
 
+describe("Providers page", () => {
+  const found = (provider: string, displayName: string) => ({
+    provider,
+    displayName,
+    status: "found",
+    path: `/bin/${provider}`,
+    login: { status: "signed-in", method: "api-key" },
+  });
+
+  it("keeps the picked agent while Settings is open, and opens on the agent it is asked for", async () => {
+    const dispatch = vi.fn(async (request: { commandId: string; command: { type: string } }) => ({
+      commandId: request.commandId,
+      accepted: true,
+      result:
+        request.command.type === "providers.discover"
+          ? { providers: [found("codex", "Codex"), found("droid", "Droid")] }
+          : request.command.type === "accounts.list"
+            ? { accounts: [] }
+            : { readings: [] },
+    }));
+    const open = async (focusProvider?: "droid") => {
+      const container = document.createElement("div");
+      document.body.append(container);
+      root = createRoot(container);
+      await act(async () => {
+        root?.render(
+          <RuntimeProvider bridge={{ runtime: { ...bridge.runtime, dispatch } } as unknown as ZliBridge}>
+            <SettingsDialog
+              projection={undefined}
+              initialSection="accounts"
+              focusProvider={focusProvider}
+              notifications={{ settings: undefined, update: () => undefined }}
+              onClose={() => undefined}
+            />
+          </RuntimeProvider>,
+        );
+      });
+      return container;
+    };
+    const tab = (container: HTMLElement, name: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((entry) =>
+        entry.textContent?.startsWith(name),
+      );
+    const picked = (container: HTMLElement) =>
+      container.querySelector('[aria-label="Agents"] [aria-selected="true"] .providers-tab-name')?.textContent;
+
+    const container = await open();
+    expect(picked(container)).toBe("Codex");
+    await act(async () => tab(container, "Droid")?.click());
+    await act(async () => tab(container, "Shortcuts")?.click());
+    expect(picked(container)).toBeUndefined();
+    await act(async () => tab(container, "Providers")?.click());
+    expect(picked(container)).toBe("Droid");
+
+    act(() => root?.unmount());
+    document.body.replaceChildren();
+    expect(picked(await open("droid"))).toBe("Droid");
+  });
+});
+
 describe("Projects page", () => {
   const projection = {
     projects: [

@@ -4,9 +4,9 @@
  * is applied, and a test keeps the two in step.
  */
 
-export const THEME_IDS = ["midnight", "onyx", "daylight"] as const;
+export const THEME_IDS = ["midnight", "onyx", "daylight", "tide"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
-export const DEFAULT_THEME: ThemeId = "midnight";
+export const DEFAULT_THEME: ThemeId = "daylight";
 
 export type TerminalPalette = {
   foreground: string;
@@ -148,6 +148,28 @@ function tokensFor(base: ThemeBase): Record<string, string> {
     "--zli-purple-soft": withAlpha(purple, 0.13),
     "--zli-danger": base.danger,
     "--zli-danger-hover": base.dangerHover,
+    /*
+     * Cards: the main work card and nested blocks sit on the canvas ground. Primary buttons are ink pills,
+     * not accent fills; the accent marks work in progress, focus and the selected agent.
+     */
+    "--zli-card": base.surface,
+    "--zli-primary": base.text,
+    "--zli-primary-hover": dark ? "#ffffff" : "#2e2e2e",
+    "--zli-primary-ink": base.canvas,
+    "--zli-working": base.accent,
+    "--zli-working-soft": withAlpha(base.accent, dark ? 0.16 : 0.1),
+    "--zli-tick-off": dark ? "#2c2c2c" : "#e3e3e0",
+    "--zli-glass": dark ? "rgba(28, 28, 28, .72)" : "rgba(255, 255, 255, .72)",
+    "--zli-glass-strong": dark ? "rgba(24, 24, 24, .86)" : "rgba(255, 255, 255, .86)",
+    "--zli-glass-edge": dark ? "rgba(255, 255, 255, .08)" : "rgba(255, 255, 255, .9)",
+    "--zli-scrim": dark ? "rgba(0, 0, 0, .45)" : "rgba(20, 20, 20, .16)",
+    "--zli-shadow-card": dark
+      ? "0 0 0 1px rgba(255, 255, 255, .05), 0 8px 24px -10px rgba(0, 0, 0, .6)"
+      : "0 0 0 1px rgba(0, 0, 0, .04), 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -10px rgba(0, 0, 0, .1)",
+    "--zli-shadow-block": dark ? "0 0 0 1px rgba(255, 255, 255, .06)" : "0 0 0 1px rgba(0, 0, 0, .06)",
+    "--zli-shadow-float": dark
+      ? "0 0 0 1px rgba(255, 255, 255, .07), 0 18px 40px -12px rgba(0, 0, 0, .7)"
+      : "0 0 0 1px rgba(0, 0, 0, .05), 0 2px 4px rgba(0, 0, 0, .04), 0 18px 40px -12px rgba(0, 0, 0, .18)",
     "--zli-highlight": dark ? "inset 0 1px 0 rgba(255, 255, 255, .055)" : "inset 0 1px 0 rgba(255, 255, 255, .7)",
     "--zli-shadow-pop": dark
       ? "0 0 0 1px rgba(0, 0, 0, .5), 0 12px 32px -8px rgba(0, 0, 0, .7)"
@@ -227,22 +249,22 @@ const neutralTerminal: TerminalPalette = {
 };
 
 export const THEMES: Record<ThemeId, Theme> = {
-  midnight: theme("midnight", "Midnight", "Soft charcoal greys with a calm blue accent. The default.", {
+  midnight: theme("midnight", "Midnight", "Near black with soft charcoal cards and a calm blue accent.", {
     scheme: "dark",
-    canvas: "#171717",
-    sidebar: "#171717",
-    surface: "#212121",
-    raised: "#2a2a2a",
-    overlay: "#303030",
-    text: "#ececec",
-    muted: "#b4b4b4",
-    dim: "#a0a0a0",
-    disabled: "#5f5f5f",
+    canvas: "#0f0f0f",
+    sidebar: "#0f0f0f",
+    surface: "#1a1a1a",
+    raised: "#212121",
+    overlay: "#232323",
+    text: "#ededed",
+    muted: "#b0b0b0",
+    dim: "#9a9a9a",
+    disabled: "#5a5a5a",
     accent: "#4a6fdc",
     accentHover: "#5f80e3",
     accentPressed: "#3f60c4",
     accentInk: "#ffffff",
-    blue: "#a3b8f0",
+    blue: "#7aa2f7",
     ...darkStatus,
     syntax: neutralSyntax,
     terminal: neutralTerminal,
@@ -267,25 +289,25 @@ export const THEMES: Record<ThemeId, Theme> = {
     syntax: neutralSyntax,
     terminal: neutralTerminal,
   }),
-  daylight: theme("daylight", "Light", "Bright paper white for well-lit rooms.", {
+  daylight: theme("daylight", "Light", "White cards on a soft gray ground. The default.", {
     scheme: "light",
-    canvas: "#ececef",
-    sidebar: "#ececef",
+    canvas: "#ececeb",
+    sidebar: "#ececeb",
     surface: "#ffffff",
-    raised: "#f7f7f8",
+    raised: "#f5f5f4",
     overlay: "#ffffff",
-    text: "#18181b",
-    muted: "#52525b",
-    dim: "#60606a",
-    disabled: "#a1a1aa",
+    text: "#161616",
+    muted: "#55554f",
+    dim: "#62625d",
+    disabled: "#a8a8a3",
     accent: "#2f5fe0",
     accentHover: "#2551c8",
     accentPressed: "#1f45ad",
     accentInk: "#ffffff",
-    blue: "#2563eb",
-    green: "#15803d",
-    amber: "#b45309",
-    red: "#dc2626",
+    blue: "#3b6fd8",
+    green: "#2f9e44",
+    amber: "#b7791f",
+    red: "#e03131",
     greenInk: "#14532d",
     amberInk: "#78350f",
     redInk: "#7f1d1d",
@@ -310,7 +332,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     terminal: {
       foreground: "#27272a",
       cursor: "#2f5fe0",
-      selectionBackground: "rgba(47, 95, 224, 0.2)",
+      selectionBackground: "rgba(47, 95, 224, 0.18)",
       black: "#27272a",
       red: "#c62828",
       green: "#15803d",
@@ -327,6 +349,68 @@ export const THEMES: Record<ThemeId, Theme> = {
       brightMagenta: "#a855f7",
       brightCyan: "#0891b2",
       brightWhite: "#d4d4d8",
+    },
+  }),
+  tide: theme("tide", "Tide", "ZLI's own theme: deep ocean blues, a glowing blue accent, and cool white text.", {
+    scheme: "dark",
+    canvas: "#070b16",
+    sidebar: "#070b16",
+    surface: "#0d1324",
+    raised: "#131b31",
+    overlay: "#151e36",
+    text: "#e8eeff",
+    muted: "#a7b3d6",
+    dim: "#8e9bc2",
+    disabled: "#4c577a",
+    accent: "#5b8cff",
+    accentHover: "#7aa2ff",
+    accentPressed: "#4a78e8",
+    accentInk: "#06102a",
+    blue: "#8fb0ff",
+    green: "#4fd1a1",
+    amber: "#f2c46b",
+    red: "#ff7d8f",
+    greenInk: "#b5f0d9",
+    amberInk: "#f8e0ad",
+    redInk: "#ffc7cf",
+    danger: "#d6455b",
+    dangerHover: "#e2566b",
+    syntax: {
+      keyword: "#a99bff",
+      string: "#7fd8b4",
+      regexp: "#f0a97a",
+      number: "#f2c46b",
+      comment: "#6b789e",
+      function: "#7aa2ff",
+      type: "#5fd3e6",
+      property: "#b6c4ea",
+      variable: "#e8eeff",
+      operator: "#97a5cc",
+      punctuation: "#7d8ab0",
+      heading: "#ffffff",
+      deleted: "#ff7d8f",
+      invalid: "#ff5c73",
+    },
+    terminal: {
+      foreground: "#e8eeff",
+      cursor: "#7aa2ff",
+      selectionBackground: "rgba(91, 140, 255, 0.28)",
+      black: "#1a2340",
+      red: "#ff7d8f",
+      green: "#4fd1a1",
+      yellow: "#f2c46b",
+      blue: "#5b8cff",
+      magenta: "#a99bff",
+      cyan: "#5fd3e6",
+      white: "#c8d2f0",
+      brightBlack: "#56628a",
+      brightRed: "#ff9aa8",
+      brightGreen: "#7fe3bd",
+      brightYellow: "#f7d58f",
+      brightBlue: "#8fb0ff",
+      brightMagenta: "#c2b8ff",
+      brightCyan: "#8fe3f0",
+      brightWhite: "#ffffff",
     },
   }),
 };

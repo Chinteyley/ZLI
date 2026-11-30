@@ -1,24 +1,43 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { percent as sharePercent, type TokenRow } from "../shell/overview.js";
 import { useAnchoredPlacement } from "../ui/anchoredPopup.js";
 import { Button } from "../ui/Button.js";
 import { type ContextUsage, cachedShare, cacheStatus, formatTokens } from "../usage/usage.js";
 import { useCompactAction } from "./compactAction.js";
 
-/** Past this share of the window the agent will soon compact or stop, so the ring turns amber. */
-const NEARLY_FULL = 0.85;
-const RADIUS = 5.25;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+/** From this share of the window the ring turns amber, like the sidebar's plan rings. */
+const WARN_AT = 80;
+/** A full window turns the ring red. */
+const FULL_AT = 100;
 /** Time to move the pointer from the ring onto the popup before it closes. */
 const LEAVE_DELAY_MS = 150;
+/** The ring's radius in its 20 by 20 box. */
+const RADIUS = 7.5;
+
+/** What the whole conversation read and wrote, split the way providers report it. */
+export type SessionUsage = { total: number; rows: readonly TokenRow[] };
+
+/** Green, amber from 80%, red once the window is full. */
+export function contextTone(percent: number): "ok" | "warn" | "full" {
+  return percent >= FULL_AT ? "full" : percent >= WARN_AT ? "warn" : "ok";
+}
 
 /**
- * How full the context window was after the agent's last turn, as a small ring. Hovering or focusing it
- * shows the token counts behind the ring. When the chat can compact, clicking the ring keeps the popup open
- * with "Compact now".
+ * How full the context window was after the agent's last turn, as a small ring that fills with it. Hovering or
+ * focusing the ring shows the popup; clicking keeps it open until Escape or a press outside it. The popup has the
+ * share, the token counts, the last turn and the whole session, and "Compact now" when the chat can compact.
  */
-export function ContextMeter({ context, now = Date.now }: { context: ContextUsage; now?: () => number }) {
+export function ContextMeter({
+  context,
+  session,
+  now = Date.now,
+}: {
+  context: ContextUsage;
+  session?: SessionUsage | undefined;
+  now?: () => number;
+}) {
   const { tokens, window, turn } = context;
   const action = useCompactAction();
   const [open, setOpen] = useState(false);
@@ -38,11 +57,13 @@ export function ContextMeter({ context, now = Date.now }: { context: ContextUsag
   });
   const share = window ? Math.min(1, tokens / window) : undefined;
   const percent = share === undefined ? undefined : Math.round(share * 100);
-  const full = share !== undefined && share > NEARLY_FULL;
-  const label =
-    percent === undefined
-      ? `${formatTokens(tokens)} tokens in context`
-      : `${percent}% of context used, ${formatTokens(tokens)} of ${formatTokens(window ?? 0)} tokens`;
+  const tone = percent === undefined ? "ok" : contextTone(percent);
+  const label = percent === undefined ? `Context: ${formatTokens(tokens)} tokens` : `Context: ${percent}% used`;
+  const tokensLine = window
+    ? `${formatTokens(tokens)} of ${formatTokens(window)} tokens`
+    : `${formatTokens(tokens)} tokens`;
+  // The popup is a dialog while it holds a button or stays pinned open; otherwise it only describes the ring.
+  const interactive = !!action || pinned;
   const rows = turn
     ? ([
         ["Input", turn.input],
@@ -108,17 +129,20 @@ export function ContextMeter({ context, now = Date.now }: { context: ContextUsag
     <>
       <button
         ref={triggerRef}
-        className={`composer-context${full ? " is-full" : ""}`}
+        className={`composer-context is-${tone}`}
         type="button"
         aria-label={label}
-        aria-describedby={shown && !action ? popupId : undefined}
-        aria-expanded={action ? pinned : undefined}
-        aria-controls={action && pinned ? popupId : undefined}
+        aria-describedby={shown && !interactive ? popupId : undefined}
+        aria-expanded={pinned}
+        aria-controls={pinned ? popupId : undefined}
+        aria-haspopup="dialog"
         onPointerEnter={() => {
           cancelLeave();
           setOpen(true);
         }}
-        onPointerLeave={leave}
+        onPointerLeave={() => {
+          if (!pinned) leave();
+        }}
         onFocus={() => {
           if (!quietFocus.current) setOpen(true);
         }}
@@ -126,31 +150,21 @@ export function ContextMeter({ context, now = Date.now }: { context: ContextUsag
           if (!pinned) setOpen(false);
         }}
         onClick={() => {
-          if (action) setPinned((value) => !value);
+          if (pinned) setOpen(false);
+          setPinned(!pinned);
         }}
       >
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-          <circle className="context-ring-track" cx="7" cy="7" r={RADIUS} />
-          {share !== undefined ? (
-            <circle
-              className="context-ring-fill"
-              cx="7"
-              cy="7"
-              r={RADIUS}
-              strokeDasharray={CIRCUMFERENCE}
-              strokeDashoffset={CIRCUMFERENCE * (1 - share)}
-            />
-          ) : null}
-        </svg>
+        <ContextRing share={share} />
+        <span className="context-meter-label">{percent === undefined ? formatTokens(tokens) : `${percent}%`}</span>
       </button>
       {shown && typeof document !== "undefined"
         ? createPortal(
             <div
               ref={popupRef}
               id={popupId}
-              className={`context-popup${action ? " is-interactive" : ""}`}
-              role={action ? "dialog" : "tooltip"}
-              {...(action ? { "aria-label": "Context" } : {})}
+              className={`context-popup zli-glass is-${tone}${interactive ? " is-interactive" : ""}`}
+              role={interactive ? "dialog" : "tooltip"}
+              {...(interactive ? { "aria-label": "Context" } : {})}
               onPointerEnter={cancelLeave}
               onPointerLeave={() => {
                 if (!pinned) leave();
@@ -159,14 +173,19 @@ export function ContextMeter({ context, now = Date.now }: { context: ContextUsag
             >
               <div className="context-popup-head">
                 <span className="context-popup-title">Context</span>
-                {percent !== undefined ? (
-                  <span className={`context-popup-percent${full ? " is-full" : ""}`}>{percent}%</span>
-                ) : null}
+                <span className="context-popup-percent">
+                  {percent === undefined ? formatTokens(tokens) : `${percent}%`}
+                  <span className="context-popup-unit">{percent === undefined ? " tokens" : " used"}</span>
+                </span>
               </div>
-              <p className="context-popup-tokens">
-                {formatTokens(tokens)}
-                {window ? ` / ${formatTokens(window)}` : ""} tokens
-              </p>
+              <p className="context-popup-tokens">{tokensLine}</p>
+              {share !== undefined ? (
+                <span
+                  className="zli-ticks context-popup-ticks"
+                  aria-hidden="true"
+                  style={{ "--p": `${Math.round(share * 1000) / 10}%` } as CSSProperties}
+                />
+              ) : null}
               {rows.some(([, value]) => value !== undefined) ? (
                 <>
                   <p className="context-popup-section">Last turn</p>
@@ -189,6 +208,28 @@ export function ContextMeter({ context, now = Date.now }: { context: ContextUsag
                     </p>
                   ) : null}
                 </>
+              ) : null}
+              {session ? (
+                <div className="context-popup-session">
+                  <p className="context-popup-section">
+                    <span>Session usage</span>
+                    <span className="context-popup-total">{formatTokens(session.total)} tokens</span>
+                  </p>
+                  <dl className="context-popup-turn">
+                    {session.rows.map((row) => (
+                      <div className="context-popup-row" key={row.id}>
+                        <dt>
+                          <span className={`context-popup-dot is-${row.id}`} aria-hidden="true" />
+                          {row.label}
+                        </dt>
+                        <dd>
+                          {formatTokens(row.tokens)}
+                          <span className="context-popup-share">{sharePercent(row.share)}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
               ) : null}
               {cache?.warm ? (
                 <p className="context-popup-cache">Prompt cache: {cache.minutesLeft} min left</p>
@@ -222,5 +263,27 @@ export function ContextMeter({ context, now = Date.now }: { context: ContextUsag
           )
         : null}
     </>
+  );
+}
+
+/** The share of the window as a ring: a grey track and a fill arc, empty when the window is unknown. */
+function ContextRing({ share }: { share: number | undefined }) {
+  const length = 2 * Math.PI * RADIUS;
+  const filled = share === undefined ? 0 : share * length;
+  return (
+    <svg className="context-ring" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+      <circle className="context-ring-off" cx="10" cy="10" r={RADIUS} />
+      {share !== undefined && share > 0 ? (
+        <circle
+          className="context-ring-fill"
+          cx="10"
+          cy="10"
+          r={RADIUS}
+          data-fill={Math.round(share * 1000) / 1000}
+          strokeDasharray={`${filled} ${length}`}
+          transform="rotate(-90 10 10)"
+        />
+      ) : null}
+    </svg>
   );
 }

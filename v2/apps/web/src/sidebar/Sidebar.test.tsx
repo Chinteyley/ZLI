@@ -3,11 +3,10 @@
 import { EnvironmentId, ProjectId, type RuntimeProjection, WorktreeId } from "@zli-v2/contracts";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { setChatArchived } from "../sessions/chatArchive.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
 import type { ZliBridge } from "../runtime/bridge.js";
 import { RuntimeProvider } from "../runtime/RuntimeProvider.js";
+import { setChatArchived } from "../sessions/chatArchive.js";
 import type { AgentSession } from "../sessions/sessions.js";
 import { updateAppSettings } from "../settings/appSettings.js";
 import { isBuddySession, type ProjectAgentActions, Sidebar, type WorktreeAction } from "./Sidebar.js";
@@ -73,6 +72,7 @@ type MountOptions = {
   onNewAgent?: (project?: { projectId: string }) => void;
   currentProjectId?: string;
   activeWorktreeId?: string;
+  sidebarStyle?: "tree" | "branches" | "rail";
   selectedProjectId?: string;
   projectAgentActions?: (projectId: string) => ProjectAgentActions;
   onOpenSettings?: (section?: string) => void;
@@ -88,7 +88,7 @@ async function mount(current: RuntimeProjection | undefined, options: MountOptio
     root.render(
       <RuntimeProvider bridge={bridge}>
         <Sidebar
-          sidebarStyle="tree"
+          sidebarStyle={options.sidebarStyle ?? "tree"}
           projection={current}
           sessions={options.sessions ?? []}
           activeSessionId={undefined}
@@ -155,15 +155,18 @@ const addProjectButtons = (root: ParentNode) =>
     (entry) => entry.textContent?.trim() === "Add project" || entry.getAttribute("aria-label") === "Add project",
   );
 
+/** The top row, in order: New chat, the search square when there are projects, Add project. */
 const primaryLabels = (root: ParentNode) =>
-  [...root.querySelectorAll(".sidebar-primary-row > button")].map(
-    (entry) => entry.getAttribute("aria-label") ?? entry.textContent?.replace(/Ctrl.*$/u, "").trim(),
+  [...root.querySelectorAll(".sidebar-actions > button, .sidebar-actions > label")].map((entry) =>
+    entry.matches("label") ? "Search" : (entry.getAttribute("aria-label") ?? entry.textContent?.trim()),
   );
 
 describe("Sidebar primary actions", () => {
-  it("leads with New chat as the one raised button, Add project once beside it, and a chat search", async () => {
+  it("leads with one row: New chat, then search and Add project as squares beside it", async () => {
     const { container } = await mount(projection([]));
-    expect(primaryLabels(container)).toEqual(["New chat", "Add project"]);
+    expect(primaryLabels(container)).toEqual(["New chat", "Search", "Add project"]);
+    // The shortcut lives in the tooltip and aria-keyshortcuts, not as words on the button.
+    expect(container.querySelector(".sidebar-new-agent")?.textContent?.trim()).toBe("New chat");
     expect(container.querySelector('input[aria-label="Find a chat"]')).not.toBeNull();
     expect(addProjectButtons(container)).toHaveLength(1);
     const newAgent = container.querySelector<HTMLButtonElement>(".sidebar-new-agent");
@@ -174,6 +177,7 @@ describe("Sidebar primary actions", () => {
 
   it("keeps Add project at the top of an empty sidebar, and New chat open before any project", async () => {
     const { container } = await mount({ ...projection([]), projects: [] });
+    // With no project there is nothing to search, so the square leaves the row.
     expect(primaryLabels(container)).toEqual(["New chat", "Add project"]);
     expect(container.querySelector('input[aria-label="Find a chat"]')).toBeNull();
     expect(addProjectButtons(container)).toHaveLength(1);
@@ -279,7 +283,7 @@ describe("Sidebar projects", () => {
     expect(parseSidebarCollapsed(window.localStorage.getItem("zli.sidebar.collapsed")).projects).toEqual([]);
   });
 
-  it("leaves worktrees without chats out of the list unless the person is in one or it needs them", async () => {
+  it("leaves worktrees without chats out of the folder view unless they need the person", async () => {
     const current = projection([
       {
         worktreeId: checkoutId,
@@ -303,8 +307,14 @@ describe("Sidebar projects", () => {
     await quiet.unmount();
     document.body.replaceChildren();
 
+    // The folder view keeps to chats, so the branch the person is in gets no row of its own either.
     const inside = await mount(current, { activeWorktreeId: featureId });
-    expect(inside.container.querySelectorAll(".worktree-row")).toHaveLength(1);
+    expect(inside.container.querySelectorAll(".worktree-row")).toHaveLength(0);
+    await inside.unmount();
+    document.body.replaceChildren();
+
+    const rail = await mount(current, { activeWorktreeId: featureId, sidebarStyle: "rail" });
+    expect(rail.container.querySelectorAll(".worktree-row")).toHaveLength(1);
   });
 
   it("lists an agent in its own worktree under a row for the branch, not a second line", async () => {
@@ -420,7 +430,9 @@ describe("Sidebar projects", () => {
       { sessions: [chat("old", checkoutId, 3 * 24 * 60), chat("busy", featureId, 600, "working")] },
     );
     const groups = [...container.querySelectorAll(".activity-group")].map((group) => group.getAttribute("aria-label"));
-    expect(groups).toEqual(["Recent", "Previous 7 days"]);
+    // One list, the busy chat first; each row shows its own time, so there are no day headings.
+    expect(groups).toEqual(["Chats"]);
+    expect(container.querySelector(".activity-heading")).toBeNull();
     const rows = [...container.querySelectorAll(".session-row.is-activity")];
     expect(rows.map((row) => row.querySelector(".activity-branch")?.textContent)).toEqual(["feat/login", "main"]);
     expect(rows[0]?.querySelector(".activity-project")?.textContent).toBe("repo");
@@ -769,7 +781,7 @@ describe("Sidebar projects", () => {
           status: "ready",
         },
       ]),
-      { activeWorktreeId: featureId },
+      { activeWorktreeId: featureId, sidebarStyle: "rail" },
     );
     expect(await openMenu(container, "Worktree actions")).toEqual(["Delete worktree"]);
     await act(async () => button(document.body, "Delete worktree").click());

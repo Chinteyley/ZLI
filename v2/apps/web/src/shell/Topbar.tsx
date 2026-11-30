@@ -191,7 +191,7 @@ function ToolToggle({
       aria-keyshortcuts={shortcut ? ariaShortcut(shortcut) : undefined}
       onClick={onClick}
     >
-      <Icon name={icon} size={15} />
+      <Icon name={icon} size={14} />
     </button>
   );
 }

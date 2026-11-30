@@ -542,12 +542,16 @@ describe("queued messages", () => {
 
   it("steers by moving a message to the front and interrupting the current turn", () => {
     const state = apply(apply(withThread("working"), queue("q1")), queue("q2"));
-    expect(decide(state, { type: "thread.steer", threadId, queueId: "q2" })).toEqual([
+    const events = decide(state, { type: "thread.steer", threadId, queueId: "q2" });
+    expect(events.slice(1)).toEqual([
       { type: "thread.queue.prioritized", threadId, queueId: "q2" },
       { type: "thread.interrupt.requested", threadId, turnId },
     ]);
+    // The message is marked as steered, so the chat can say so once it is sent.
+    expect(events[0]).toMatchObject({ type: "thread.queued", message: { queueId: "q2", steered: true } });
     const steered = apply(state, { type: "thread.steer", threadId, queueId: "q2" });
     expect(steered.queuedMessages?.map((entry) => entry.queueId)).toEqual(["q2", "q1"]);
+    expect(steered.queuedMessages?.[0]?.steered).toBe(true);
   });
 
   it("steers a message sent with steer while the agent works", () => {
@@ -577,11 +581,13 @@ describe("queued messages", () => {
       ...base,
       threads: base.threads.map((entry) => ({ ...entry, capabilities: { steering: "native" as const } })),
     };
-    expect(decide(native, steer("q1"))).toEqual([{ type: "thread.send.requested", threadId, text: "q1", steer: true }]);
+    expect(decide(native, steer("q1"))).toEqual([
+      { type: "thread.send.requested", threadId, text: "q1", steer: true, steered: true },
+    ]);
     const queued = apply(native, queue("q2"));
     expect(decide(queued, { type: "thread.steer", threadId, queueId: "q2" })).toEqual([
       { type: "thread.queue.removed", threadId, queueId: "q2" },
-      { type: "thread.send.requested", threadId, text: "q2", steer: true },
+      { type: "thread.send.requested", threadId, text: "q2", steer: true, steered: true },
     ]);
   });
 
@@ -690,6 +696,84 @@ describe("queued messages", () => {
     const sessionId = SessionId.parse("00000000-0000-4000-8000-000000000432");
     const deleted = next(state, { type: "session.deleted", sessionId, terminalIds: [], threadIds: [threadId] });
     expect(deleted.queuedMessages).toEqual([]);
+  });
+});
+
+describe("shown pages and images", () => {
+  const threadId = ThreadId.parse("00000000-0000-4000-8000-000000000450");
+  const shownAt = "2026-11-29T10:00:00.000Z";
+
+  function withTurn(open: boolean): RuntimeProjection {
+    return {
+      ...projection("/work/tree"),
+      threads: [{ threadId, worktreeId, provider: "claude-code", status: open ? "working" : "idle", capabilities: {} }],
+      turns: [
+        { threadId, turnId: "turn-1", startedAt: shownAt, completedAt: shownAt, status: "completed" },
+        ...(open ? [{ threadId, turnId: "turn-2", startedAt: shownAt }] : []),
+      ],
+    } as RuntimeProjection;
+  }
+
+  const page = (): RuntimeCommand => ({
+    type: "thread.show",
+    threadId,
+    messageId: "shown-1",
+    visual: { kind: "html", title: "Card", html: "<p>hi</p>", shownAt },
+  });
+
+  it("adds the page as an assistant message of the running turn, apart from the reply text", () => {
+    const events = decide(withTurn(true), page());
+    expect(events).toEqual([
+      {
+        type: "thread.message.appended",
+        message: {
+          messageId: "shown-1",
+          threadId,
+          role: "assistant",
+          text: "",
+          turnId: "turn-2",
+          visual: { kind: "html", title: "Card", html: "<p>hi</p>", shownAt },
+        },
+      },
+    ]);
+    const state = projectEvent(withTurn(true), envelope(events[0] as RuntimeEvent));
+    expect(state.messages?.[0]?.visual?.kind).toBe("html");
+  });
+
+  it("puts a page shown between turns at the end of the chat", () => {
+    const [event] = decide(withTurn(false), page());
+    expect(event?.type === "thread.message.appended" && event.message.turnId).toBeUndefined();
+  });
+
+  it("keeps a stored image as the message's attachment and refuses a file on anything else", () => {
+    const image = { name: "logo.png", mimeType: "image/png" as const, path: "/data/attachments/x/logo.png" };
+    const [event] = decide(withTurn(true), {
+      type: "thread.show",
+      threadId,
+      messageId: "shown-2",
+      visual: { kind: "image", caption: "Logo", shownAt },
+      image,
+    });
+    expect(event?.type === "thread.message.appended" && event.message.attachments).toEqual([image]);
+    expect(() =>
+      decide(withTurn(true), { type: "thread.show", threadId, messageId: "m", visual: { kind: "image", shownAt } }),
+    ).toThrow("An image needs its file.");
+    expect(() => decide(withTurn(true), { ...page(), image } as RuntimeCommand)).toThrow(
+      "Only an image can carry a file.",
+    );
+    expect(() =>
+      decide(withTurn(true), {
+        type: "thread.show",
+        threadId,
+        messageId: "m",
+        visual: { kind: "image", shownAt },
+        image: { name: "logo.png", mimeType: "image/png", dataBase64: "iVBORw0KGgo=" },
+      }),
+    ).toThrow("Attachments must be stored before sending.");
+  });
+
+  it("rejects a page for an unknown thread", () => {
+    expect(() => decide(projection("/work/tree"), page())).toThrow(DomainError);
   });
 });
 

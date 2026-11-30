@@ -9,12 +9,13 @@ import {
   closeApp,
   closeDesktop,
   createGitFixture,
-  desktopCommand,
   type DesktopFixture,
+  desktopCommand,
   launchDesktop,
   openCreateWorktree,
   startTerminal,
   stopDesktopDaemon,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("a second launch on the same data quits and leaves the first one running", async () => {
@@ -30,9 +31,7 @@ test("a second launch on the same data quits and leaves the first one running", 
     const dialog = page.getByRole("dialog", { name: "Create worktree" });
     await dialog.getByLabel("Branch").fill("second");
     await dialog.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /second/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "second");
     const terminalToggle = page.getByRole("button", { name: "Terminal", exact: true });
     if ((await terminalToggle.getAttribute("aria-pressed")) !== "true") await terminalToggle.click();
     await startTerminal(page);

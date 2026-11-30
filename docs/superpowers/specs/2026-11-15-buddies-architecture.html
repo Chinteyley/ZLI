@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buddies Architecture</title>
+<style>
+:root{
+  --fg:var(--foreground,#ededed);--mut:var(--muted-foreground,#a3a3a3);
+  --line:var(--border,rgba(255,255,255,.12));--box:var(--card,#121212);--box2:var(--secondary,#1a1a1a);
+  --r:var(--radius,8px);--acc:var(--primary,#4a6fdc);
+  --blue:#a3b8f0;--green:#57c487;--amber:#e3b45f;--red:#ef7b7b;--new:#57c487;
+}
+body{font-family:var(--font-sans,Inter,system-ui,sans-serif);font-size:13.5px;line-height:1.5;color:var(--fg)}
+.wrap{display:flex;flex-direction:column;gap:32px}
+h2{font-size:16px;font-weight:600;margin:0 0 2px}
+.lead{color:var(--mut);margin:0 0 14px}
+code{font-family:var(--font-mono,ui-monospace,Consolas,monospace);font-size:12px}
+.b{--c:#4aa8ff;--s:16px;width:var(--s);height:var(--s);border-radius:calc(var(--s)*.3);background:var(--c);position:relative;display:inline-block;flex:none;vertical-align:-3px}
+.b::before,.b::after{content:"";position:absolute;top:30%;width:13%;height:36%;border-radius:1px;background:#16151a}
+.b::before{left:30%}.b::after{right:30%}
+
+/* architecture */
+.arch{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lane{background:var(--box);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:6px}
+.lane h3{margin:0;font-size:13px;font-weight:600}
+.lane .sub{color:var(--mut);font-size:12px;margin-bottom:4px}
+.mod{border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
+.mod.new{border-color:rgba(87,196,135,.45)}
+.mod.fix{border-color:rgba(227,180,95,.5)}
+.mod em{font-style:normal;font-size:10.5px;color:var(--mut);white-space:nowrap}
+.mod.new em{color:var(--new)}.mod.fix em{color:var(--amber)}
+.pipes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px;font-size:12px;color:var(--mut)}
+.pipes div{border-top:1px dashed var(--line);padding-top:6px}
+.pipes b{color:var(--fg);font-weight:500}
+.key{display:flex;gap:14px;margin-top:10px;font-size:12px;color:var(--mut);flex-wrap:wrap}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{width:14px;height:10px;border-radius:3px;border:1px solid var(--line)}
+.key i.new{border-color:rgba(87,196,135,.6)}.key i.fix{border-color:rgba(227,180,95,.6)}
+
+/* lifecycle */
+.life{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.st{display:inline-flex;align-items:center;gap:6px;background:var(--box);border-radius:6px;padding:5px 10px;font-size:12.5px}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--mut)}
+.st.w::before{background:var(--blue)}.st.n::before{background:var(--amber)}.st.r::before{background:var(--green)}.st.f::before{background:var(--red)}
+.st.s::before{background:var(--acc)}
+.arr{color:var(--mut)}
+.branches{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:12.5px}
+.branches div{background:var(--box);border-radius:6px;padding:8px 10px;color:var(--mut)}
+.branches b{color:var(--fg);font-weight:500}
+
+/* sequence */
+.seq{display:grid;grid-template-columns:110px 1fr;gap:0;font-size:12.5px}
+.seq .who{padding:8px 8px 8px 0;color:var(--mut);border-top:1px solid var(--line);display:flex;align-items:flex-start;gap:6px}
+.seq .what{padding:8px 0;border-top:1px solid var(--line)}
+.seq .what code{background:var(--box);padding:1px 5px;border-radius:4px}
+.seq .n{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:5px;border:1px solid var(--line);font-size:11px;color:var(--mut);margin-right:6px}
+.tag{font-size:10.5px;padding:0 5px;border-radius:4px;border:1px solid var(--line);color:var(--mut);margin-left:6px}
+
+/* entry points */
+.entries{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.entries div{background:var(--box);border-radius:var(--r);padding:10px}
+.entries b{display:block;font-weight:600;margin-bottom:2px}
+.entries span{color:var(--mut);font-size:12px}
+.funnel{text-align:center;color:var(--mut);margin:8px 0;font-size:12px}
+.card{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--box)}
+.card .t{display:flex;align-items:center;gap:8px;font-weight:600}
+.card .t .ok{margin-left:auto;color:var(--green);font-weight:500;font-size:12px}
+.card p{margin:6px 0;color:var(--mut)}
+.card .m{font-size:12px;color:var(--mut);display:flex;gap:12px;flex-wrap:wrap}
+.card .m .p{color:var(--green)}.card .m .d{color:var(--red)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.btn{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--box2)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+
+/* roadmap */
+.road{display:grid;gap:6px}
+.ph{display:grid;grid-template-columns:96px 1fr;gap:10px;background:var(--box);border-radius:var(--r);padding:10px 12px}
+.ph b{font-weight:600}
+.ph .d{color:var(--mut)}
+.ph .lbl{font-size:12px;color:var(--mut)}
+.ph.zero{box-shadow:inset 3px 0 0 var(--amber)}
+@media (max-width:620px){.arch,.pipes{grid-template-columns:1fr}.branches{grid-template-columns:1fr}.seq{grid-template-columns:84px 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section>
+  <h2>1. Where it lives</h2>
+  <p class="lead">Everything runs inside ZLI on your computer. Buddies reuse the paths chats and huddles already use. The new parts are marked.</p>
+  <div class="arch">
+    <div class="lane">
+      <h3>Screen</h3><div class="sub">apps/web · what you click</div>
+      <div class="mod new">Buddy face tile<em>new</em></div>
+      <div class="mod new">Buddies list (sidebar)<em>new</em></div>
+      <div class="mod new">Buddy page<em>new</em></div>
+      <div class="mod new">Job box · result card · ask card<em>new</em></div>
+      <div class="mod new">Team tab (right panel)<em>new</em></div>
+      <div class="mod">Chat: @Name starts a job<em>changed</em></div>
+      <div class="mod">Command palette: Give a job<em>changed</em></div>
+    </div>
+    <div class="lane">
+      <h3>Bridge</h3><div class="sub">apps/desktop · agents talk here</div>
+      <div class="mod">zli MCP tool (agents run it)<em>existing</em></div>
+      <div class="mod new">task_done · ask_person · remember<em>new</em></div>
+      <div class="mod new">Lead: list_buddies · propose_plan<em>new</em></div>
+      <div class="mod new">Lead: assign_task · task_status<em>new</em></div>
+      <div class="mod">AgentControlActions<em>existing</em></div>
+      <div class="mod">Notifications · phone gateway<em>existing</em></div>
+    </div>
+    <div class="lane">
+      <h3>Brain</h3><div class="sub">apps/server · decides and remembers</div>
+      <div class="mod new">Buddy + Job records<em>new</em></div>
+      <div class="mod new">TaskReactor (runs jobs)<em>new</em></div>
+      <div class="mod">Worktrees · threads · PRs<em>existing</em></div>
+      <div class="mod">Huddles<em>existing</em></div>
+      <div class="mod fix">Turn checkpoints<em>fix first</em></div>
+      <div class="mod">SQLite event store<em>existing</em></div>
+    </div>
+  </div>
+  <div class="pipes">
+    <div><b>Screen → Brain:</b> commands like <code>task.assign</code> over the app bridge</div>
+    <div><b>Agent → Brain:</b> MCP tool → local HTTP with a token → command</div>
+    <div><b>Brain → Screen:</b> events stream back; the screen updates live</div>
+  </div>
+  <div class="key"><span><i class="new"></i>New</span><span><i class="fix"></i>Fix before buddies (filled your D: drive)</span><span><i></i>Already in ZLI</span></div>
+</section>
+
+<section>
+  <h2>2. Four ways to give a job, one result</h2>
+  <p class="lead">However you start it, every job runs the same way and ends with the same card.</p>
+  <div class="entries">
+    <div><b>@mention</b><span><code>@Sky fix the flaky test</code> in any chat</span></div>
+    <div><b>Command palette</b><span>Mod+K → "Give a job…" from anywhere</span></div>
+    <div><b>From context</b><span>Failing check → Fix with a buddy; file → Write tests</span></div>
+    <div><b>The Lead</b><span>Big request → a plan → several jobs</span></div>
+  </div>
+  <div class="funnel">↓ each becomes a job: own chat · own branch · live progress ↓</div>
+  <div class="card">
+    <div class="t"><span class="b"></span>Sky · Fix the flaky checkout test<span class="ok">Ready</span></div>
+    <p>Mocked the clock in checkout.test.ts; the payment timeout is now tested at 1.9 s and 2.1 s.</p>
+    <div class="m"><span>2 files</span><span class="p">+31</span><span class="d">−9</span><span>checks passed</span><span>6 min</span><span>$0.42</span><code>sky/checkout-flake</code></div>
+    <div class="btns"><span class="btn">Review changes</span><span class="btn">Try it</span><span class="btn">Revise…</span><span class="btn pri">Open PR</span><span class="btn">⋯</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>3. A job's life</h2>
+  <p class="lead">Seven states the user sees. The face tile and the sidebar always show the current one.</p>
+  <div class="life">
+    <span class="st">Queued</span><span class="arr">→</span>
+    <span class="st">Preparing</span><span class="arr">→</span>
+    <span class="st w">Working</span><span class="arr">⇄</span>
+    <span class="st n">Needs you</span><span class="arr">→</span>
+    <span class="st r">Ready</span><span class="arr">→</span>
+    <span class="st s">Shipped</span><span class="arr">→</span>
+    <span class="st">Closed</span>
+  </div>
+  <div class="branches">
+    <div><b>Needs you</b> = a question, an approval, a budget limit, or the buddy looks stuck. You answer, it carries on.</div>
+    <div><b>Ready → Revise</b> sends your note to the same buddy on the same branch, back to Working.</div>
+    <div><b>Failed</b> (red) or <b>Stopped</b> (app closed) can happen at any point; both offer Retry or Resume.</div>
+    <div><b>Shipped</b> only happens on your Open PR click. Closed follows when the PR merges or closes.</div>
+  </div>
+</section>
+
+<section>
+  <h2>4. What happens underneath one job</h2>
+  <p class="lead">"@Sky fix the flaky checkout test", from Enter to result card.</p>
+  <div class="seq">
+    <div class="who">You</div><div class="what"><span class="n">1</span>Press Enter. The job card appears: Sky · Queued.</div>
+    <div class="who">Screen</div><div class="what"><span class="n">2</span>Sends <code>task.assign</code> with buddy, project, goal and where you asked from.</div>
+    <div class="who">Brain</div><div class="what"><span class="n">3</span>Checks Sky's job limit and budget, then records the job.</div>
+    <div class="who">TaskReactor</div><div class="what"><span class="n">4</span>Creates branch <code>sky/checkout-flake</code> in its own worktree <span class="tag">existing worktree service</span></div>
+    <div class="who">TaskReactor</div><div class="what"><span class="n">5</span>Starts Sky's chat with the job brief: goal, instructions, memory, "call task_done when finished" <span class="tag">existing thread.start</span></div>
+    <div class="who"><span class="b"></span>Sky</div><div class="what"><span class="n">6</span>Works. Each step streams to the sidebar line ("Edited checkout.test.ts +14 −3").</div>
+    <div class="who"><span class="b"></span>Sky</div><div class="what"><span class="n">7</span>Unsure? Calls <code>ask_person</code>. You get a card with buttons; your click goes back as its next message.</div>
+    <div class="who"><span class="b"></span>Sky</div><div class="what"><span class="n">8</span>Calls <code>task_done</code> with a short summary.</div>
+    <div class="who">TaskReactor</div><div class="what"><span class="n">9</span>Adds the diff, checks, cost and any overlap with other jobs, then posts the result card where you asked and notifies you.</div>
+    <div class="who">You</div><div class="what"><span class="n">10</span>Review, Revise, or Open PR. Only this click pushes to GitHub.</div>
+  </div>
+</section>
+
+<section>
+  <h2>5. Build order</h2>
+  <p class="lead">Each phase is useful on its own and ships on its own branch.</p>
+  <div class="road">
+    <div class="ph zero"><b>Phase 0</b><div><div>Checkpoint fix</div><div class="lbl">Skip ignored and huge untracked files, clean up on failure, ignore <code>src-tauri/</code> and <code>dist/</code>.</div></div></div>
+    <div class="ph"><b>Phase 1</b><div><div>New look + buddies list</div><div class="lbl">Face tile in 12 colors replaces animals. Buddies saved in the app, sidebar list with live line, buddy page, starter buddies, Pause all.</div></div></div>
+    <div class="ph"><b>Phase 2</b><div><div>Jobs</div><div class="lbl">@Name → job, own branch, result card, Revise, Open PR, Undo, queue, cost, Team tab.</div></div></div>
+    <div class="ph"><b>Phase 3</b><div><div>The Lead</div><div class="lbl">Plans, catch-up summary, auto-huddles, second look, overlap and stuck checks.</div></div></div>
+    <div class="ph"><b>Phase 4</b><div><div>Context jobs, memory, phone</div><div class="lbl">Fix failing checks, address review comments, memory with consent, answer and ship from the phone.</div></div></div>
+    <div class="ph"><b>Phase 5</b><div><div>Routines and focus</div><div class="lbl">Jobs that start on a schedule or event; focus mode that only interrupts for Needs you.</div></div></div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

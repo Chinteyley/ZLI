@@ -107,6 +107,29 @@ describe("accountChoices", () => {
     expect(list.map((choice) => choice.provider)).toEqual(["codex", "opencode"]);
   });
 
+  it("leaves out logins switched off, and an agent whose every login is off, but keeps the chat's own", () => {
+    const list = accountChoices(choices(), {
+      accounts,
+      readings: [],
+      providers,
+      // The chat runs on Work, which is switched off: it keeps running, and only the other logins are choices.
+      current: { provider: "claude-code", accountId: "acc-work" },
+      accountsOff: ["claude-code:acc-work", "claude-code:usual", "codex:usual", "codex:acc-key"],
+    });
+    expect(list.map((choice) => [choice.provider, choice.account])).toEqual([
+      ["claude-code", "Side project"],
+      ["cursor-agent", undefined],
+    ]);
+    const cursorOff = accountChoices(choices(), {
+      accounts,
+      readings: [],
+      providers,
+      current: { provider: "codex", accountId: undefined },
+      accountsOff: ["cursor-agent:usual"],
+    });
+    expect(cursorOff.some((choice) => choice.provider === "cursor-agent")).toBe(false);
+  });
+
   it("names the chat's own login and its tag", () => {
     expect(ownLogin(accounts, [], "claude-code", "acc-team")).toMatchObject({ label: "Side project", tag: "SP" });
     expect(ownLogin(accounts, [], "claude-code", undefined)).toMatchObject({ id: "usual", label: "Your sign-in" });

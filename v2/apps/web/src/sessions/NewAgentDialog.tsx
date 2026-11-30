@@ -11,6 +11,7 @@ import {
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { accountOptions, defaultAccountId, launchAccountId } from "../accounts/accounts.js";
+import { offListOf, pickableDiscoveries } from "../agent/agentsOff.js";
 import { InstallAgentButton } from "../agent/InstallAgent.js";
 import { listedDiscoveries, preferredProvider } from "../agent/providers.js";
 import { PermissionIcon, permissionOptionsFor, permissionText } from "../chat/permissions.js";
@@ -96,7 +97,12 @@ export function NewAgentDialog({
 }) {
   const settings = useAppSettings();
   const last = useMemo(readLastLaunch, []);
-  const listed = useMemo(() => listedDiscoveries(projection.providers), [projection.providers]);
+  // Agents switched off in Settings > Providers are not offered here.
+  const off = offListOf(settings);
+  const listed = useMemo(
+    () => listedDiscoveries(pickableDiscoveries(projection.providers, offListOf(settings), accounts)),
+    [projection.providers, settings, accounts],
+  );
   const [projectId, setProjectId] = useState(initialProject?.projectId ?? projection.projects[0]?.projectId);
   const [initial] = useState(() => launchStart(listed, resolveLaunchDefaults(settings, projectId, last)));
   const [provider, setProvider] = useState<ListedProviderKind | undefined>(initial.provider);
@@ -175,8 +181,8 @@ export function NewAgentDialog({
     placementKind === "checkout" ? checkout?.worktreeId : placementKind === "existing" ? existingId : undefined;
   const sharing = sharedWorktreeId !== undefined && worktreeHasLiveThread(projection.threads, sharedWorktreeId);
   const newBranch = placementKind === "new" ? safeBranchName(branch) : "";
-  const accountChoices = accountOptions(accounts, provider);
-  const shownAccount = provider ? (pickedAccount ?? defaultAccountId(accounts, provider)) : "";
+  const accountChoices = accountOptions(accounts, provider, off.accounts);
+  const shownAccount = provider ? (pickedAccount ?? defaultAccountId(accounts, provider, off.accounts)) : "";
 
   const checkoutOption: ChoiceOption<Placement["kind"]> = {
     value: "checkout",
@@ -230,7 +236,7 @@ export function NewAgentDialog({
   const submit = async () => {
     if (launching.current || !ready || !project || !provider) return;
     launching.current = true;
-    const accountId = launchAccountId(accounts, provider, pickedAccount);
+    const accountId = launchAccountId(accounts, provider, pickedAccount, off.accounts);
     const placement: Placement =
       placementKind === "new"
         ? { kind: "new", branch, baseRef }
@@ -314,7 +320,11 @@ export function NewAgentDialog({
                 Looking for installed agent CLIs
               </p>
             ) : listed.length === 0 ? (
-              <p className="form-section-hint">No agent CLIs were found on this computer.</p>
+              <p className="form-section-hint">
+                {listedDiscoveries(projection.providers).length > 0
+                  ? "Every agent is switched off. Turn one on in Settings > Providers."
+                  : "No agent CLIs were found on this computer."}
+              </p>
             ) : (
               <>
                 <ProviderOptions

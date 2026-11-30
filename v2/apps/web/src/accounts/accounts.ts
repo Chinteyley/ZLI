@@ -91,22 +91,38 @@ export function accountsFor(accounts: readonly Account[], provider: string): Acc
   return accounts.filter((account) => account.provider === provider);
 }
 
-/** The account an agent gets when nobody picks one: the provider's default, or the usual login. */
-export function defaultAccountId(accounts: readonly Account[], provider: string): string {
-  return accountsFor(accounts, provider).find((account) => account.default)?.id ?? USUAL_LOGIN_ACCOUNT_ID;
+/** A login's key in settings: "codex:usual" for the usual login, "codex:<id>" for a saved account. */
+export function loginKey(provider: string, accountId: string | undefined): string {
+  return `${provider}:${accountId ?? USUAL_LOGIN_ACCOUNT_ID}`;
+}
+
+/**
+ * The account an agent gets when nobody picks one: the provider's default, or the usual login. A login switched
+ * off in Settings (`off` holds login keys) gives way to the usual login, then to the first saved account still on.
+ */
+export function defaultAccountId(accounts: readonly Account[], provider: string, off: readonly string[] = []): string {
+  const own = accountsFor(accounts, provider);
+  const saved = own.find((account) => account.default)?.id ?? USUAL_LOGIN_ACCOUNT_ID;
+  const isOff = (id: string) => off.includes(loginKey(provider, id));
+  if (!isOff(saved)) return saved;
+  if (!isOff(USUAL_LOGIN_ACCOUNT_ID)) return USUAL_LOGIN_ACCOUNT_ID;
+  return own.find((account) => !isOff(account.id))?.id ?? saved;
 }
 
 /** Choices for the account picker. Empty when the provider has only the usual login, so no picker shows. */
 export function accountOptions(
   accounts: readonly Account[],
   provider: string | undefined,
+  /** Login keys switched off in Settings, which are not offered. One login left needs no picker either. */
+  off: readonly string[] = [],
 ): { value: string; label: string }[] {
   const own = provider ? accountsFor(accounts, provider) : [];
-  if (own.length === 0) return [];
-  return [
+  if (!provider || own.length === 0) return [];
+  const options = [
     { value: USUAL_LOGIN_ACCOUNT_ID, label: USUAL_LOGIN_LABEL },
     ...own.map((account) => ({ value: account.id, label: account.label })),
-  ];
+  ].filter((option) => !off.includes(loginKey(provider, option.value)));
+  return options.length > 1 ? options : [];
 }
 
 /**
@@ -117,11 +133,13 @@ export function launchAccountId(
   accounts: readonly Account[],
   provider: string,
   picked: string | undefined,
+  /** Login keys switched off in Settings. A picked login runs even when off, so a chat keeps its login. */
+  off: readonly string[] = [],
 ): string | undefined {
   const own = accountsFor(accounts, provider);
   if (own.length === 0) return undefined;
   if (picked === USUAL_LOGIN_ACCOUNT_ID || own.some((account) => account.id === picked)) return picked;
-  return defaultAccountId(accounts, provider);
+  return defaultAccountId(accounts, provider, off);
 }
 
 /**
@@ -195,6 +213,12 @@ async function refresh(dispatch: Dispatch): Promise<void> {
 export function resetAccountsStore(): void {
   loadedFor = undefined;
   publish({ status: "loading" });
+}
+
+/** The saved accounts as the window last read them, without asking the runtime; empty until something loads them. */
+export function useSavedAccounts(): readonly Account[] {
+  const state = useSyncExternalStore(subscribe, () => shared);
+  return state.status === "ready" ? state.result.accounts : EMPTY;
 }
 
 /** One list for the whole window, so the New agent dialog sees an account the moment Settings adds it. */

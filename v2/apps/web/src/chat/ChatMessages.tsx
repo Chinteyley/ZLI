@@ -70,7 +70,16 @@ export function UserMessage({
   const sentPictures = uploads.filter((attachment) => attachment.mimeType !== "text/plain");
   const sentFiles = uploads.filter((attachment) => attachment.mimeType === "text/plain");
   return (
-    <article className="chat-message chat-message-user" data-turn={message.messageId}>
+    <article
+      className={`chat-message chat-message-user${message.steered ? " is-steered" : ""}`}
+      data-turn={message.messageId}
+    >
+      {message.steered ? (
+        <span className="chat-message-steered">
+          <Icon name="steer" size={12} />
+          Steered mid-turn
+        </span>
+      ) : null}
       <span className="chat-message-actions">
         {onEdit && said ? (
           <IconButton

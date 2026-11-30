@@ -2,49 +2,59 @@
 .buddies-main { display: flex; min-width: 0; height: 100%; min-height: 0; flex: 1; flex-direction: column; background: var(--zli-surface); }
 .buddies-home { display: flex; width: 100%; max-width: 760px; min-height: 0; flex: 1; flex-direction: column; margin: 0 auto; }
 .buddies-home-head { display: flex; align-items: center; gap: var(--zli-space-2); padding: var(--zli-space-4) var(--zli-space-4) var(--zli-space-2); }
-.buddies-home-head h2 { margin: 0; color: var(--zli-text); font-size: var(--zli-text-lg, 18px); font-weight: 600; }
+.buddies-home-head h2 { margin: 0; color: var(--zli-text); font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
 .buddies-home .buddies-body { padding: var(--zli-space-2) var(--zli-space-4) var(--zli-space-6, 32px); }
 
 /* ---------- One buddy: the chat in the middle, its details beside it ---------- */
 .buddy-view { display: flex; min-width: 0; min-height: 0; flex: 1; }
 .buddy-view-main { position: relative; display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
 /* A name tag floating over the top of the chat; the messages scroll under it. */
-.buddy-view-top { position: absolute; top: 0; right: 0; left: 0; z-index: 2; display: flex; height: 104px; align-items: flex-start; justify-content: center; padding: 10px var(--zli-space-3) 0; background: linear-gradient(var(--zli-surface) 70%, color-mix(in srgb, var(--zli-surface) 0%, transparent)); pointer-events: none; }
+.buddy-view-top { position: absolute; top: 0; right: 0; left: 0; z-index: 2; display: flex; height: 118px; align-items: flex-start; justify-content: center; padding: 12px var(--zli-space-3) 0; background: linear-gradient(var(--zli-surface) 72%, color-mix(in srgb, var(--zli-surface) 0%, transparent)); pointer-events: none; }
 .buddy-view-top > * { pointer-events: auto; }
-/* The face on top and the name in a pill just under it, overlapping its foot, like a contact card. */
-.buddy-view-tag { display: inline-flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: default; font: inherit; }
-.buddy-view-name { position: relative; max-width: 220px; margin: -6px 0 0; overflow: hidden; padding: 3px 12px; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-pill); background: var(--zli-raised); box-shadow: var(--zli-highlight); color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; transition: background-color var(--zli-duration-fast) var(--zli-ease), border-color var(--zli-duration-fast) var(--zli-ease); }
-.buddy-view-main .buddy-chat-column { padding-top: 96px; }
+/* The face on top, lit from below in its own color, and a white chip with its name and status under it. */
+.buddy-view-tag { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; cursor: default; font: inherit; }
+.buddy-view-tag > .buddy-avatar { filter: drop-shadow(0 10px 12px color-mix(in srgb, var(--buddy, transparent) 35%, transparent)); }
+.buddy-view-chip { display: inline-flex; max-width: 280px; height: 26px; align-items: center; gap: 7px; padding: 0 4px 0 11px; border-radius: var(--zli-radius-pill); background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border), 0 4px 10px -6px rgb(0 0 0 / .25); transition: box-shadow var(--zli-duration-fast) var(--zli-ease); }
+.buddy-view-name { min-width: 0; margin: 0; overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 600; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+.buddy-view-status { height: 18px; padding: 0 7px; font-size: var(--zli-text-2xs); }
+.buddy-view-main .buddy-chat-column { padding-top: 116px; }
 
 /* The details slide in from the right: the column grows from nothing while its content, a fixed width, fades in. */
 .buddy-view-info { display: flex; width: 0; min-height: 0; flex: 0 0 auto; overflow: hidden; border-left: 1px solid transparent; background: var(--zli-surface); transition: width 240ms cubic-bezier(.2, .8, .2, 1), border-color 240ms ease; }
 .buddy-view-info.is-open { width: 320px; border-left-color: var(--zli-border); }
-.buddy-view-info-inner { display: flex; width: 320px; min-height: 0; flex: 0 0 auto; flex-direction: column; gap: var(--zli-space-4); padding: 0 var(--zli-space-3) var(--zli-space-4); overflow-y: auto; opacity: 0; transform: translateX(16px); transition: opacity 180ms ease, transform 240ms cubic-bezier(.2, .8, .2, 1); }
+.buddy-view-info-inner { display: flex; width: 320px; min-height: 0; flex: 0 0 auto; flex-direction: column; gap: var(--zli-space-3); padding: 14px; overflow-y: auto; opacity: 0; transform: translateX(16px); transition: opacity 180ms ease, transform 240ms cubic-bezier(.2, .8, .2, 1); }
 .buddy-view-info.is-open .buddy-view-info-inner { opacity: 1; transform: none; transition-delay: 40ms; }
 @media (prefers-reduced-motion: reduce) { .buddy-view-info, .buddy-view-info-inner { transition: none; } }
-.buddy-info-close { display: flex; height: 48px; flex: 0 0 auto; align-items: center; justify-content: flex-start; }
-.buddy-info-close .btn { border: 1px solid var(--zli-border); border-radius: 50%; }
-.buddy-info-hero { display: flex; flex-direction: column; align-items: center; gap: var(--zli-space-1); margin-top: calc(-1 * var(--zli-space-2)); text-align: center; }
-.buddy-info-hero h2 { margin: var(--zli-space-2) 0 0; color: var(--zli-text); font-size: var(--zli-text-lg, 18px); font-weight: 600; }
-.buddy-info-hero span { color: var(--zli-muted); font-size: var(--zli-text-xs); }
-.buddy-tabs.segmented { align-self: center; border: 0; background: transparent; box-shadow: none; }
-.buddy-tabs .segmented-item { padding: 4px 12px; border-radius: 15px; color: var(--zli-muted); }
-.buddy-tabs .segmented-item[aria-pressed="true"] { background: var(--zli-raised); color: var(--zli-text); }
+.buddy-info-close.btn { position: absolute; top: 8px; left: 8px; color: var(--zli-muted); }
+/* The character card: its color as a soft light from the top, the face lit from below. */
+.buddy-info-hero { position: relative; display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 4px; padding: 20px 14px 14px; border-radius: 16px; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--buddy) 22%, var(--zli-card)), color-mix(in srgb, var(--buddy) 6%, var(--zli-card)) 60%, var(--zli-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--buddy) 18%, var(--zli-border)); text-align: center; }
+.buddy-info-hero .buddy-look-face > .buddy-avatar { filter: drop-shadow(0 12px 14px color-mix(in srgb, var(--buddy) 38%, transparent)); }
+.buddy-info-hero h2 { margin: 6px 0 0; color: var(--zli-text); font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.buddy-info-focus { display: -webkit-box; max-width: 100%; overflow: hidden; color: var(--zli-muted); font-size: var(--zli-text-xs); line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.buddy-info-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
+.buddy-info-pill { max-width: 150px; height: 20px; overflow: hidden; padding: 0 8px; border-radius: var(--zli-radius-pill); background: color-mix(in srgb, var(--zli-text) 7%, transparent); color: var(--zli-text); font-size: var(--zli-text-2xs); font-weight: 500; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.buddy-tabs.segmented { align-self: center; }
+.buddy-tabs .segmented-item { padding: 4px 12px; border-radius: var(--zli-radius-pill); }
 .buddy-view-info .buddy-profile { gap: var(--zli-space-4); }
+.buddy-view-info .buddies-section { gap: 8px; }
+.buddy-view-info .buddy-label { padding: 0 2px; }
 .buddy-view-info .buddies-heading { padding: 0 2px; }
 @media (max-width: 1100px) { .buddy-view-info.is-open { width: 280px; } .buddy-view-info-inner { width: 280px; } }
 
 /* A rounded card, like the rows of a settings sheet. */
-.buddy-card { margin: 0; padding: 10px 12px; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-raised); }
+.buddy-card { margin: 0; padding: 10px 12px; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-border); }
 .buddy-card-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; text-align: left; }
 .buddy-card-title { overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .buddy-card-sub { overflow: hidden; color: var(--zli-muted); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.buddy-routine { display: flex; align-items: center; gap: var(--zli-space-2); color: var(--zli-muted); }
+.buddy-routines { display: flex; flex-direction: column; margin: 0; padding: 2px 8px 2px 10px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--zli-border); list-style: none; }
+.buddy-routine { display: flex; min-height: 38px; align-items: center; gap: 8px; border-bottom: 1px solid var(--zli-border); color: var(--zli-text); }
+.buddy-routine:last-child { border-bottom: 0; }
+.buddy-routine-tag { flex: 0 0 auto; height: 20px; padding: 0 8px; font-size: var(--zli-text-2xs); }
+.buddy-routine-time { flex: 0 0 auto; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; }
 .buddy-routine.is-paused .buddy-card-title { color: var(--zli-muted); }
 .buddy-routine-remove { opacity: 0; }
 .buddy-routine:hover .buddy-routine-remove, .buddy-routine-remove:focus-visible { opacity: 1; }
-.buddy-view-info .buddy-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--zli-space-3); }
-.buddy-view-info .buddy-models.buddy-card, .buddy-view-info .buddy-memory.buddy-card { gap: var(--zli-space-1-5); padding: 10px 12px; }
+.buddy-view-info .buddy-models { gap: 6px; padding: 8px 10px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--zli-border); }
 .buddy-settings { display: flex; flex-direction: column; gap: var(--zli-space-2); }
 .buddy-view-info .buddy-rule { padding: 8px 10px 8px 12px; }
 
@@ -76,9 +86,14 @@
 .buddy-chat-event span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .buddy-chat-open { flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--zli-text); cursor: default; font-size: var(--zli-text-xs); font-weight: 500; }
 .buddy-chat-open:hover { text-decoration: underline; }
-.buddy-chat-card { align-self: flex-start; width: min(78%, 520px); }
-.buddy-chat-card .job-card.is-inline { padding: var(--zli-space-2-5) var(--zli-space-3); border-radius: var(--zli-radius-lg); background: var(--zli-raised); }
-.buddy-chat-card .job-card.is-inline:not(.is-waiting):not(.is-failed) { border-color: var(--zli-border); }
+.buddy-chat-card { align-self: stretch; width: min(100%, 560px); padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.buddy-chat-card .job-card.is-inline { gap: 8px; padding: 10px 12px; border-radius: 10px; box-shadow: var(--zli-shadow-block); }
+.job-card.is-inline .job-card-head { justify-content: space-between; }
+.job-card-title { min-width: 0; overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.job-card-diff { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0; white-space: pre; }
+.job-card-diff .is-added { color: var(--zli-green); }
+.job-card-diff .is-removed { color: var(--zli-red-ink); }
+.job-card-ticks { width: 72px; margin-left: auto; }
 .buddy-chat-live { display: flex; align-self: flex-start; flex-direction: column; gap: var(--zli-space-1-5); max-width: 78%; padding: 10px 14px; border-radius: var(--zli-radius-lg); background: var(--zli-raised); }
 .buddy-chat-live-head { display: flex; align-items: center; gap: var(--zli-space-2); color: var(--zli-text); font-size: var(--zli-text-sm); }
 
@@ -137,16 +152,16 @@
 @media (prefers-reduced-motion: reduce) { .buddy-typing span { animation: none; } }
 
 /* The name tag opens and closes the details column. */
-.buddy-view-tag:hover .buddy-view-name { border-color: var(--zli-border-hover); background: color-mix(in srgb, var(--zli-text) 6%, var(--zli-raised)); }
+.buddy-view-tag:hover .buddy-view-chip { box-shadow: 0 0 0 1px var(--zli-border-hover), 0 4px 10px -6px rgb(0 0 0 / .3); }
 .buddy-view-tag:focus-visible { outline: none; }
-.buddy-view-tag:focus-visible .buddy-view-name { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
+.buddy-view-tag:focus-visible .buddy-view-chip { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
 
 /* The name under the face renames the buddy: a pencil shows on hover, a click turns it into a box. */
 .buddy-info-rename { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 0; border-radius: var(--zli-radius-md); background: transparent; color: inherit; cursor: text; font: inherit; }
 .buddy-info-rename svg { color: var(--zli-dim); opacity: 0; transition: opacity var(--zli-duration-fast) var(--zli-ease); }
 .buddy-info-rename:hover { background: var(--zli-hover); }
 .buddy-info-rename:hover svg, .buddy-info-rename:focus-visible svg { opacity: 1; }
-.buddy-info-name-input { width: 200px; margin-top: var(--zli-space-2); text-align: center; font-size: var(--zli-text-lg, 18px); font-weight: 600; }
+.buddy-info-name-input { width: 200px; margin-top: var(--zli-space-2); text-align: center; font-size: 18px; font-weight: 500; letter-spacing: -.015em; }
 
 /* ---------- New buddy ---------- */
 /* The fields scroll; Cancel and Create stay pinned under them. */
@@ -188,7 +203,7 @@
 .buddy-chat-job-text { min-width: 0; flex: 1; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .buddy-chat-job-text strong { color: var(--zli-text); font-weight: 500; }
 .buddy-chat-job-state { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; color: var(--zli-dim); font-size: var(--zli-text-xs); }
-.buddy-chat-job-state.is-busy > svg { color: var(--zli-accent); }
+.buddy-chat-job-state.is-busy > svg { color: var(--zli-working); }
 .buddy-chat-job-state.is-done > svg { color: var(--zli-green); }
 .buddy-chat-job-state.is-needs { color: var(--zli-amber); }
 .buddy-chat-job-state.is-failed { color: var(--zli-red); }
@@ -200,33 +215,39 @@
 .buddies-detail { display: flex; min-width: 0; min-height: 0; flex: 1; flex-direction: column; }
 .buddy-list { display: flex; width: 300px; min-height: 0; flex: 0 0 auto; flex-direction: column; border-right: 1px solid var(--zli-border); }
 .buddy-list-head { display: flex; height: 52px; flex: 0 0 auto; align-items: center; gap: 2px; padding: 0 var(--zli-space-2) 0 18px; }
-.buddy-list-head h2 { min-width: 0; flex: 1; margin: 0; color: var(--zli-text); font-size: var(--zli-text-base); font-weight: 600; }
+.buddy-list-head h2 { min-width: 0; flex: 1; margin: 0; color: var(--zli-text); font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .buddy-list-find { display: flex; height: 32px; flex: 0 0 auto; align-items: center; gap: 8px; margin: 0 var(--zli-space-3) var(--zli-space-2); padding: 0 10px; border-radius: 10px; background: var(--zli-hover); color: var(--zli-dim); }
 .buddy-list-find input { min-width: 0; flex: 1; border: 0; outline: none; background: transparent; color: var(--zli-text); font: inherit; font-size: var(--zli-text-sm); }
-.buddy-list-scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 0 var(--zli-space-2) var(--zli-space-3); scrollbar-width: thin; }
-.buddy-list-section { margin-top: var(--zli-space-2); }
-.buddy-list-heading { display: flex; justify-content: space-between; margin: var(--zli-space-2) 0 2px; padding: 0 10px; color: var(--zli-dim); font-size: var(--zli-text-xs); font-weight: 500; }
+.buddy-list-scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 2px 10px 12px; scrollbar-width: thin; }
+.buddy-list-row:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+.buddy-list-section { margin-top: 14px; }
+.buddy-list-section:first-child { margin-top: 2px; }
+.buddy-list-heading { display: flex; gap: 4px; margin: 0 0 4px; padding: 0 8px; }
 .buddy-list-heading span { font-variant-numeric: tabular-nums; }
-.buddy-list-items { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.buddy-list-items { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .buddy-list-items .buddies-row { margin: 0; padding: 0; border: 0; background: transparent; }
-.buddy-list-row { display: flex; width: 100%; min-width: 0; align-items: center; gap: 11px; padding: 8px 10px; border: 0; border-radius: 12px; background: transparent; color: inherit; cursor: default; font: inherit; text-align: left; }
+.buddy-list-row { display: flex; width: 100%; min-width: 0; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 12px; background: transparent; color: inherit; cursor: default; font: inherit; text-align: left; transition: background-color var(--zli-duration-fast) var(--zli-ease), box-shadow var(--zli-duration-fast) var(--zli-ease); }
 .buddy-list-row:hover { background: var(--zli-hover); }
-.buddy-list-row.is-active { background: var(--zli-active); }
-.buddy-list-board { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 11px; background: var(--zli-raised); color: var(--zli-muted); }
-.buddy-list-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
-.buddy-list-name { display: flex; min-width: 0; align-items: baseline; gap: 6px; color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 600; }
-.buddy-list-role { overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.buddy-list-time { margin-left: auto; flex: 0 0 auto; color: var(--zli-dim); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; font-weight: 400; }
-.buddy-list-line { overflow: hidden; color: var(--zli-muted); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.buddy-list-row.is-working .buddy-list-line { color: var(--zli-blue); }
-.buddy-list-row.is-needs .buddy-list-line, .buddy-list-row.is-waiting .buddy-list-line { color: var(--zli-amber); }
-.buddy-list-row.is-failed .buddy-list-line { color: var(--zli-red); }
+.buddy-list-row.is-active, .buddy-list-row.is-active:hover { background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border), 0 6px 16px -10px rgb(0 0 0 / .25); }
+/* The face on a tile tinted with its own color; mixed with the card, so dark themes get a dark tint. */
+.buddy-list-tile { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 11px; background: color-mix(in srgb, var(--buddy) 18%, var(--zli-card)); }
+.buddy-list-board { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; border-radius: 11px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-muted); }
+.buddy-list-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.buddy-list-name { display: flex; min-width: 0; align-items: center; gap: 6px; color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 600; }
+.buddy-list-person { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buddy-list-status { flex: 0 0 auto; height: 20px; margin-left: auto; padding: 0 8px; font-size: var(--zli-text-2xs); }
+.buddy-list-role { min-width: 0; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.buddy-list-time { flex: 0 0 auto; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; }
+.buddy-list-line { display: flex; min-width: 0; align-items: baseline; gap: 6px; overflow: hidden; color: var(--zli-muted); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.buddy-list-line-text { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.buddy-list-line.is-ask { display: block; color: var(--zli-amber-ink); }
 .buddy-list-empty { margin: var(--zli-space-2) 10px; color: var(--zli-dim); font-size: var(--zli-text-sm); }
-.buddy-list-foot { flex: 0 0 auto; padding: var(--zli-space-2) var(--zli-space-2) var(--zli-space-3); }
-.buddy-list-foot-btn { display: flex; width: 100%; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border: 1px solid var(--zli-border); border-radius: 999px; background: var(--zli-raised); color: var(--zli-text); cursor: default; font: inherit; font-size: var(--zli-text-sm); font-weight: 500; text-align: left; transition: background var(--zli-duration-fast) var(--zli-ease), border-color var(--zli-duration-fast) var(--zli-ease); }
-.buddy-list-foot-btn:hover { border-color: var(--zli-border-hover); background: var(--zli-hover); }
+.buddy-list-foot { flex: 0 0 auto; padding: 8px 10px 12px; }
+.buddy-list-foot-btn { display: flex; width: 100%; align-items: center; gap: 8px; padding: 10px; border: 0; border-radius: 12px; background: transparent; box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-muted); cursor: default; font: inherit; font-size: var(--zli-text-sm); text-align: left; transition: background-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease); }
+.buddy-list-foot-btn > span { min-width: 0; flex: 1; }
+.buddy-list-foot-btn:hover { background: var(--zli-hover); color: var(--zli-text); }
 .buddy-list-foot-btn:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
-.buddy-list-foot-icon { display: inline-flex; width: 28px; height: 28px; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 999px; background: var(--zli-text); color: var(--zli-surface); }
+.buddy-list-foot-go { color: var(--zli-dim); }
 
 /* The chat's head: a bar with who it is with, not a floating tag. */
 .buddy-view-meta { overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
@@ -241,35 +262,7 @@
 /* With the sidebar folded, its switch sits alone in the corner (no New chat on these pages); the heads leave room. */
 .app-shell.is-sidebar-hidden :is(.buddy-list-head, .pr-list-head) { padding-left: calc(max(var(--zli-space-2), env(titlebar-area-x, 0px)) + 40px); }
 
-/* ---------- Team board ---------- */
-/* Who is doing what right now, then every job in three quiet lanes. Cards are text first; the face says whose. */
 .buddies-main.is-split .buddies-home .buddies-body { max-width: 980px; }
-.board-crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
-.board-crew-item { display: flex; width: 100%; min-width: 0; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--zli-border); border-radius: 12px; background: transparent; color: inherit; cursor: default; font: inherit; text-align: left; transition: background-color var(--zli-duration-fast) var(--zli-ease); }
-.board-crew-item:hover { background: var(--zli-hover); }
-.board-crew-text { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-.board-crew-name { color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 500; }
-.board-crew-line { overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.board-crew-item.is-working .board-crew-line { color: var(--zli-blue); }
-.board-crew-item.is-waiting .board-crew-line { color: var(--zli-amber); }
-
-.board-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
-.board-lane { display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: var(--zli-hover); }
-.board-lane-head { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 2px 4px 4px; color: var(--zli-muted); font-size: var(--zli-text-xs); font-weight: 500; }
-.board-lane-head span { color: var(--zli-dim); font-variant-numeric: tabular-nums; }
-.board-lane-empty { margin: 0; padding: 10px 4px; color: var(--zli-dim); font-size: var(--zli-text-xs); text-align: center; }
-.board-card { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--zli-border); border-radius: 10px; background: var(--zli-surface); color: inherit; cursor: default; font: inherit; text-align: left; transition: border-color var(--zli-duration-fast) var(--zli-ease); }
-.board-card:hover { border-color: var(--zli-border-hover); }
-.board-card-goal { display: -webkit-box; overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.board-card-meta { display: flex; min-width: 0; align-items: center; gap: 6px; color: var(--zli-dim); font-size: var(--zli-text-xs); white-space: nowrap; }
-.board-card-who { color: var(--zli-muted); }
-.board-card-project { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.board-card-state { margin-left: auto; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
-.board-card.is-ready .board-card-state, .board-card.is-shipped .board-card-state, .board-card.is-closed .board-card-state { color: var(--zli-green); }
-.board-card.is-failed .board-card-state { color: var(--zli-red); }
-.board-lane.is-doing .board-card { border-color: color-mix(in srgb, var(--zli-blue) 22%, var(--zli-border)); }
-.board-empty { margin: 0; padding: var(--zli-space-4); border: 1px dashed var(--zli-border-strong); border-radius: 12px; color: var(--zli-dim); font-size: var(--zli-text-sm); text-align: center; }
-@media (max-width: 1100px) { .board-lanes { grid-template-columns: minmax(0, 1fr); } }
 
 /* Paused: a strip under the list's head, with the way back one click away. */
 .buddy-list-paused { display: flex; align-items: center; gap: 8px; margin: var(--zli-space-2) var(--zli-space-3) 0; padding: 7px 8px 7px 10px; border: 1px solid var(--zli-amber-line); border-radius: 10px; background: var(--zli-amber-soft); color: var(--zli-amber-ink); font-size: var(--zli-text-xs); }
@@ -290,7 +283,7 @@
 .buddy-bodies { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; }
 .buddy-body-choice { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; border: 1px solid var(--zli-border); border-radius: 12px; background: transparent; color: var(--zli-muted); cursor: default; font: inherit; font-size: var(--zli-text-2xs); transition: background-color var(--zli-duration-fast) var(--zli-ease), border-color var(--zli-duration-fast) var(--zli-ease); }
 .buddy-body-choice:hover { background: var(--zli-hover); }
-.buddy-body-choice[aria-pressed="true"] { border-color: var(--zli-accent-line); background: var(--zli-accent-soft); color: var(--zli-text); }
+.buddy-body-choice[aria-pressed="true"] { border-color: transparent; background: var(--zli-card); box-shadow: var(--zli-shadow-block), 0 0 0 1.5px var(--zli-text); color: var(--zli-text); }
 .buddy-view-info .buddy-bodies { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: var(--zli-space-2); }
 
 /* ---------- The buddy's bubbles ---------- */
@@ -316,6 +309,7 @@
 .buddy-chat-attach.btn { width: 34px; height: 34px; border-radius: 50%; background: var(--zli-active); color: var(--zli-text); }
 .buddy-chat-attach.btn:hover { background: var(--zli-pressed); }
 .buddy-chat-input { padding: 6px 2px; }
+.buddy-chat-input::placeholder { color: var(--zli-dim); }
 .buddy-chat-composer .send-button:not(.is-stop) { width: 34px; height: 34px; background: var(--buddy, var(--zli-text)); color: var(--buddy-ink, #fff); }
 .buddy-chat-composer .send-button:not(.is-stop):hover:not(:disabled) { background: color-mix(in srgb, var(--buddy, var(--zli-text)) 85%, #fff); }
 .buddy-chat-composer .send-button:not(.is-stop):disabled { background: color-mix(in srgb, var(--buddy, var(--zli-text)) 35%, var(--zli-overlay)); color: color-mix(in srgb, #fff 60%, transparent); }
@@ -326,7 +320,7 @@
 .buddy-look-face { position: relative; display: grid; padding: 0; border: 0; border-radius: 22px; background: transparent; cursor: default; }
 .buddy-look-pencil { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 22px; background: rgba(0, 0, 0, .45); color: #fff; opacity: 0; transition: opacity var(--zli-duration-fast) var(--zli-ease); }
 .buddy-look-face:hover .buddy-look-pencil, .buddy-look-face:focus-visible .buddy-look-pencil, .buddy-look-face[aria-expanded="true"] .buddy-look-pencil { opacity: 1; }
-.buddy-look-panel { position: absolute; top: calc(100% + 8px); left: 50%; z-index: 20; display: flex; width: 284px; flex-direction: column; gap: 12px; padding: 10px; border: 1px solid var(--zli-border-strong); border-radius: 16px; background: var(--zli-raised); box-shadow: var(--zli-shadow-pop); transform: translateX(-50%); animation: zli-fade-in var(--zli-duration-fast) var(--zli-ease) both; text-align: left; }
+.buddy-look-panel { position: absolute; top: calc(100% + 8px); left: 50%; z-index: 20; display: flex; width: 284px; flex-direction: column; gap: 12px; padding: 10px; border: 0; border-radius: 16px; background: var(--zli-glass-strong, var(--zli-raised)); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge, transparent); -webkit-backdrop-filter: blur(var(--zli-blur, 18px)) saturate(1.4); backdrop-filter: blur(var(--zli-blur, 18px)) saturate(1.4); transform: translateX(-50%); animation: zli-fade-in var(--zli-duration-fast) var(--zli-ease) both; text-align: left; }
 .buddy-look-tabs { display: flex; align-items: center; gap: 2px; }
 .buddy-look-spacer { flex: 1; }
 .buddy-look-tab { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--zli-muted); cursor: default; font: inherit; font-size: var(--zli-text-sm); font-weight: 500; }
@@ -343,42 +337,6 @@
 .buddy-look-preview { width: 72px; height: 72px; border-radius: 28%; object-fit: cover; }
 .buddy-look-hint { margin: 0; color: var(--zli-dim); font-size: var(--zli-text-xs); text-align: center; }
 
-/* ---------- Goals ---------- */
-/* One box for an outcome: a lead plans it and hands the jobs out, so nobody picks who does what. */
-.goal-composer { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--zli-border); border-radius: 18px; background: var(--zli-raised); box-shadow: var(--zli-highlight); transition: border-color var(--zli-duration-fast) var(--zli-ease); }
-.goal-composer:focus-within { border-color: var(--zli-border-hover); }
-.goal-composer-text { width: 100%; min-height: 40px; resize: none; border: 0; background: transparent; color: var(--zli-text); font: inherit; font-size: var(--zli-text-sm); line-height: 1.45; outline: none; }
-.goal-composer-text::placeholder { color: var(--zli-dim); }
-.goal-composer-row { display: flex; align-items: center; gap: 8px; }
-.goal-composer-pick { width: auto; min-width: 0; }
-.goal-composer-pick .field-label { display: none; }
-.goal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-top: 10px; }
-.goal-card { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--zli-border); border-radius: 14px; background: var(--zli-surface); }
-.goal-card.is-needs_you { border-color: var(--zli-amber-line); }
-.goal-card.is-done, .goal-card.is-stopped { opacity: 0.78; }
-.goal-card-head { display: flex; align-items: center; gap: 8px; }
-.goal-card-lead { display: inline-flex; min-width: 0; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; color: var(--zli-muted); cursor: default; font: inherit; font-size: var(--zli-text-xs); }
-button.goal-card-lead:hover { color: var(--zli-text); }
-.goal-card-state { margin-left: auto; padding: 1px 8px; border-radius: var(--zli-radius-pill); background: var(--zli-hover); color: var(--zli-muted); font-size: var(--zli-text-xs); }
-.goal-card-state.is-planning, .goal-card-state.is-working { background: color-mix(in srgb, var(--zli-blue) 16%, transparent); color: var(--zli-blue); }
-.goal-card-state.is-needs_you { background: var(--zli-amber-soft); color: var(--zli-amber-ink); }
-.goal-card-state.is-done { background: color-mix(in srgb, var(--zli-green) 16%, transparent); color: var(--zli-green); }
-.goal-card-text { display: -webkit-box; margin: 0; overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.goal-card-progress { display: flex; align-items: center; gap: 8px; }
-.goal-card-bar { position: relative; flex: 1; height: 4px; overflow: hidden; border-radius: 2px; background: var(--zli-hover); }
-.goal-card-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--zli-green); transition: width var(--zli-duration-base) var(--zli-ease); }
-.goal-card-count { color: var(--zli-dim); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.goal-card-jobs { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.goal-card-job { display: flex; min-width: 0; align-items: center; gap: 6px; color: var(--zli-muted); font-size: var(--zli-text-xs); }
-.goal-card-job-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.goal-card-job.is-working .goal-card-job-line, .goal-card-job.is-preparing .goal-card-job-line { color: var(--zli-blue); }
-.goal-card-job.is-needs_you .goal-card-job-line { color: var(--zli-amber); }
-.goal-card-job.is-failed .goal-card-job-line { color: var(--zli-red); }
-.goal-card-hint, .goal-card-summary { margin: 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: 1.45; }
-.goal-card-summary { color: var(--zli-muted); }
-.goal-card-needs { margin: 0; padding: 6px 8px; border-radius: 8px; background: var(--zli-amber-soft); color: var(--zli-amber-ink); font-size: var(--zli-text-xs); }
-.goal-card-actions { display: flex; gap: 6px; }
-
 /* ---------- Rules and budget ---------- */
 .rule-group { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .rule-group-head { margin: 0; color: var(--zli-muted); font-size: var(--zli-text-xs); font-weight: 500; }
@@ -392,12 +350,12 @@ button.goal-card-lead:hover { color: var(--zli-text); }
 /* ---------- The buddy's screen ---------- */
 /* A small live picture of its browser beside the chat; a click opens it full size to take over. */
 .buddy-screen { display: flex; flex-direction: column; gap: 6px; }
-.buddy-screen-frame { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; padding: 6px; overflow: hidden; border: 1px solid var(--zli-border); border-radius: 14px; background: var(--zli-raised); color: var(--zli-dim); cursor: default; font: inherit; transition: border-color var(--zli-duration-fast) var(--zli-ease), transform var(--zli-duration-fast) var(--zli-ease); }
-.buddy-screen-frame:not(:disabled):hover { border-color: var(--zli-border-hover); }
+.buddy-screen-frame { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; padding: 4px; overflow: hidden; border: 0; border-radius: 12px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-dim); cursor: default; font: inherit; transition: box-shadow var(--zli-duration-fast) var(--zli-ease), transform var(--zli-duration-fast) var(--zli-ease); }
+.buddy-screen-frame:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--zli-border-hover); }
 .buddy-screen-frame:not(:disabled):active { transform: scale(0.99); }
 .buddy-screen-frame img { display: block; width: 100%; height: 100%; border-radius: 9px; object-fit: cover; object-position: top center; }
-.buddy-screen-empty { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 9px; background: var(--zli-surface); font-size: var(--zli-text-xs); text-align: center; }
-.buddy-screen-live { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: var(--zli-radius-pill); background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 11px; font-weight: 600; }
+.buddy-screen-empty { display: flex; height: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 9px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); font-size: var(--zli-text-xs); text-align: center; }
+.buddy-screen-live { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: var(--zli-radius-pill); background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 11px; font-weight: 600; }
 .buddy-screen-live::before { width: 6px; height: 6px; border-radius: 50%; background: var(--zli-red); content: ""; animation: buddy-screen-pulse 1.6s ease-in-out infinite; }
 @keyframes buddy-screen-pulse { 50% { opacity: 0.35; } }
 .buddy-screen-expand { position: absolute; right: 12px; bottom: 12px; display: grid; width: 26px; height: 26px; place-items: center; border-radius: 8px; background: rgba(0, 0, 0, 0.55); color: #fff; opacity: 0; transition: opacity var(--zli-duration-fast) var(--zli-ease); }
@@ -446,7 +404,7 @@ button.goal-card-lead:hover { color: var(--zli-text); }
 .chrome-load { position: absolute; bottom: -1px; left: 0; height: 2px; width: 40%; border-radius: 0 2px 2px 0; background: var(--zli-blue); animation: chrome-load 1.4s var(--zli-ease) infinite; }
 @keyframes chrome-load { 0% { left: 0; width: 0; } 50% { width: 55%; } 100% { left: 100%; width: 0; } }
 .chrome-menu-wrap { position: relative; }
-.chrome-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: 230px; padding: 6px; border: 1px solid var(--zli-border); border-radius: 12px; background: var(--zli-overlay); box-shadow: var(--zli-shadow-overlay, 0 16px 40px rgba(0, 0, 0, 0.5)); }
+.chrome-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: 230px; padding: 6px; border: 0; border-radius: 12px; background: var(--zli-glass-strong, var(--zli-overlay)); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge, transparent); -webkit-backdrop-filter: blur(var(--zli-blur, 18px)) saturate(1.4); backdrop-filter: blur(var(--zli-blur, 18px)) saturate(1.4); }
 .chrome-menu-item { display: flex; width: 100%; height: 32px; align-items: center; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--zli-text); cursor: default; font: inherit; font-size: var(--zli-text-sm); text-align: left; }
 .chrome-menu-item:hover:not(:disabled), .chrome-menu-item.is-on { background: var(--zli-hover); }
 .chrome-menu-item:disabled { color: var(--zli-dim); }
@@ -457,9 +415,9 @@ button.goal-card-lead:hover { color: var(--zli-text); }
 .chrome-ctl.is-you { background: var(--zli-amber-soft); color: var(--zli-amber-ink); }
 .chrome-ctl-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
 .chrome-ctl-step { min-width: 0; overflow: hidden; color: var(--zli-muted); text-overflow: ellipsis; white-space: nowrap; }
-.chrome-ctl-btn { height: 26px; flex: 0 0 auto; margin-left: auto; padding: 0 12px; border: 0; border-radius: 13px; background: var(--zli-text); color: var(--zli-canvas); cursor: default; font: inherit; font-size: var(--zli-text-xs); font-weight: 600; }
+.chrome-ctl-btn { height: 26px; flex: 0 0 auto; margin-left: auto; padding: 0 12px; border: 0; border-radius: 13px; background: var(--zli-primary); color: var(--zli-primary-ink); cursor: default; font: inherit; font-size: 11.5px; font-weight: 500; }
 .chrome-ctl.is-you .chrome-ctl-btn { background: var(--zli-amber); color: #1a1408; }
-.chrome-sites { position: absolute; top: calc(100% + 6px); right: 52px; z-index: 5; width: 300px; padding: 12px; border: 1px solid var(--zli-border); border-radius: 12px; background: var(--zli-overlay); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
+.chrome-sites { position: absolute; top: calc(100% + 6px); right: 52px; z-index: 5; width: 300px; padding: 12px; border: 0; border-radius: 12px; background: var(--zli-glass-strong, var(--zli-overlay)); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge, transparent); -webkit-backdrop-filter: blur(var(--zli-blur, 18px)) saturate(1.4); backdrop-filter: blur(var(--zli-blur, 18px)) saturate(1.4); }
 .chrome-sites-head { display: flex; align-items: center; justify-content: space-between; }
 .chrome-sites-head h4 { margin: 0; font-size: var(--zli-text-sm); }
 .chrome-sites-note { margin: 4px 0 10px; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: 1.4; }
@@ -508,19 +466,13 @@ button.goal-card-lead:hover { color: var(--zli-text); }
 /* ---------- Team chat ---------- */
 /* Several buddies talk in one thread, so each answer carries its face and name; the person's lines sit right. */
 .team-chat-line { display: flex; gap: 8px; margin: 12px 0; }
-.team-chat-line.is-you { flex-direction: column; align-items: flex-end; }
-.team-chat-line.is-you .team-chat-text { max-width: 80%; padding: 8px 12px; border-radius: 16px; background: var(--zli-raised); }
+.team-chat-line.is-you { flex-direction: column; align-items: flex-end; gap: 4px; }
+.team-chat-line.is-you .buddy-chat-you { max-width: 80%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .team-chat-body { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
-.team-chat-name { color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 600; }
+.team-chat-name { color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 500; }
 .team-chat-text { margin: 0; color: var(--zli-text); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .team-chat-line.is-unanswered .team-chat-text { color: var(--zli-muted); }
 .team-chat-to, .team-chat-waiting { color: var(--zli-muted); font-size: var(--zli-text-xs); }
-.team-chat-dock { gap: 6px; padding: 8px 12px 12px; }
-.team-chat-input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--zli-border); border-radius: 14px; background: var(--zli-raised); color: var(--zli-text); font: inherit; resize: none; }
-.team-chat-input:focus-visible { border-color: var(--zli-border-hover); outline: 2px solid var(--zli-border-strong); outline-offset: 1px; }
-.team-chat-send { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.team-chat-send button { min-height: 32px; padding: 0 14px; border: 1px solid var(--zli-border); border-radius: 10px; background: var(--zli-raised); color: var(--zli-text); font: inherit; }
-.team-chat-send button:disabled { opacity: 0.55; }
 
 /* The @ list in the team chat. */
 .mention-option { display: flex; flex-direction: row; align-items: center; gap: var(--zli-space-2); }
@@ -583,3 +535,11 @@ button.goal-card-lead:hover { color: var(--zli-text); }
 .buddy-write { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; }
 .buddy-write-body { display: flex; flex-direction: column; gap: var(--zli-space-2); }
 .buddy-write-area { min-height: 180px; resize: vertical; line-height: var(--zli-leading-normal); }
+
+/* ---------- Settings and Library in the same card language as Activity ---------- */
+.bset-here { border: 0; border-radius: 12px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.bset-here .bset-label { font-family: var(--zli-mono); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--zli-dim); }
+.bset-list, .blib-list { padding: 0 10px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--zli-border); }
+.bset-row.is-link { padding-right: 0; }
+.blib-heading { color: var(--zli-dim); font-family: var(--zli-mono); font-size: 10.5px; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; }
+.blib-ask { box-shadow: inset 0 0 0 1px var(--zli-border); }

@@ -364,7 +364,7 @@ export function useComposerMenu({
           ? "Skills"
           : "Commands";
   const list = open ? (
-    <div className="prompt-picker composer-menu">
+    <div className="prompt-picker composer-menu zli-glass">
       <div className="prompt-options" id={listId} role="listbox" aria-label={label} ref={listRef}>
         {loading && items.length === 0 ? (
           <p className="prompt-empty loading-line">

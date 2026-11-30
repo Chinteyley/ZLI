@@ -26,6 +26,10 @@ test("runs a chat under an API key account picked in the New agent dialog", asyn
     await page.getByRole("button", { name: "Settings" }).click();
     const settings = page.getByRole("dialog", { name: "Settings" });
     await settings.getByRole("tab", { name: "Providers" }).click();
+    // Providers lists the agents on the left and shows one agent's accounts at a time.
+    const codexTab = settings.getByRole("tablist", { name: "Agents" }).getByRole("tab", { name: /^Codex/u });
+    await codexTab.click();
+    await expect(codexTab).toHaveAttribute("aria-selected", "true");
     const codex = settings.getByRole("region", { name: "Codex accounts" });
     await codex.getByRole("button", { name: "Add Codex account" }).click();
     const form = settings.getByRole("form", { name: "New Codex account" });
@@ -40,7 +44,8 @@ test("runs a chat under an API key account picked in the New agent dialog", asyn
     await form.getByRole("button", { name: "Add account" }).click();
     await expect(form).toHaveCount(0);
     await expect(codex).toContainText("Work key");
-    await expect(codex).toContainText("API key …9876");
+    // The key shows only by its last four, on the line under the account's name.
+    await expect(codex).toContainText("•••• 9876");
     await expect(settings).not.toContainText(API_KEY);
 
     const file = join(root, "accounts.json");

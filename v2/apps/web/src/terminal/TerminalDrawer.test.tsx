@@ -540,6 +540,65 @@ describe("TerminalDrawer", () => {
     expect(creates[0]?.command).toMatchObject({ worktreeId, cwd: "C:/repo", title: "Terminal 1" });
   });
 
+  it("still starts a shell when the worktree only has a command's output, such as its setup script", async () => {
+    const { bridge, dispatched } = makeBridge();
+    await render(bridge, [
+      { terminalId: firstId, worktreeId, title: "pnpm install", status: "running", lastSequence: 0 },
+    ]);
+    const creates = dispatched.filter((request) => request.command.type === "terminal.create");
+    expect(creates).toHaveLength(1);
+    expect(creates[0]?.command).toMatchObject({ worktreeId, title: "Terminal 1" });
+  });
+
+  it("keeps a command's output in front when it starts a shell beside it", async () => {
+    const { bridge, dispatched } = makeBridge();
+    const output: TerminalProjection = {
+      terminalId: firstId,
+      worktreeId,
+      title: "Run a command",
+      status: "running",
+      lastSequence: 0,
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const show = async (terminals: TerminalProjection[]) => {
+      const projection = projectionWith(terminals);
+      await act(async () => {
+        root.render(
+          <RuntimeProvider bridge={bridge}>
+            <TerminalDrawer
+              projection={projection}
+              worktree={projection.worktrees[0]}
+              sessionId={undefined}
+              height={280}
+              maxHeight={600}
+              onHeightChange={() => undefined}
+              onClose={() => undefined}
+            />
+          </RuntimeProvider>,
+        );
+      });
+    };
+    await show([output]);
+    const create = dispatched.find((request) => request.command.type === "terminal.create")?.command;
+    const shell = TerminalId.parse(create?.terminalId);
+    // The new shell arrives last in the list, where the drawer would otherwise show it.
+    await show([output, { terminalId: shell, worktreeId, title: "Terminal 1", status: "running", lastSequence: 0 }]);
+    const selected = [...container.querySelectorAll('[role="tab"][aria-selected="true"]')];
+    expect(selected.map((tab) => tab.textContent?.trim())).toEqual(["Run a command"]);
+    await act(async () => root.unmount());
+  });
+
+  it("starts no second shell when the worktree already has one", async () => {
+    const { bridge, dispatched } = makeBridge();
+    await render(bridge, [
+      { terminalId: firstId, worktreeId, title: "pnpm install", status: "exited", lastSequence: 0 },
+      { terminalId: secondId, worktreeId, title: "Terminal 1", status: "running", lastSequence: 0 },
+    ]);
+    expect(dispatched.filter((request) => request.command.type === "terminal.create")).toHaveLength(0);
+  });
+
   it("offers to start a shell when something else opened it on a worktree with none", async () => {
     const { bridge, dispatched } = makeBridge();
     const container = await render(bridge, [], undefined, undefined, { autoStart: false });

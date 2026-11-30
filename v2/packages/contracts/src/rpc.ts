@@ -48,6 +48,7 @@ import {
   ThreadMessageProjection,
   ThreadProjection,
   ThreadRequestProjection,
+  ThreadVisual,
   TurnUsage,
   UsageLimitStop,
 } from "./provider.js";
@@ -250,6 +251,17 @@ export const RuntimeCommand = z.discriminatedUnion("type", [
    */
   z.object({ type: z.literal("thread.wake"), threadId: ThreadId }),
   z.object({ type: z.literal("thread.message"), message: ThreadMessageProjection }),
+  /**
+   * Shows a page or an image in the chat, from an agent's show_html or show_image call. It lands in the
+   * thread's running turn. The image bytes are stored before the command is recorded, as with thread.send.
+   */
+  z.object({
+    type: z.literal("thread.show"),
+    threadId: ThreadId,
+    messageId: z.string().min(1).max(200),
+    visual: ThreadVisual,
+    image: ThreadAttachmentUpload.optional(),
+  }),
   /** Reported by the runtime once the agent CLI names its own session, so a later process can resume it. */
   z.object({
     type: z.literal("thread.provider-session"),

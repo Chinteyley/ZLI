@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buddies Overview</title>
+<style>
+:root{
+  --fg:var(--foreground,#ededed);
+  --mut:var(--muted-foreground,#a3a3a3);
+  --line:var(--border,rgba(255,255,255,.1));
+  --box:var(--card,#121212);
+  --r:var(--radius,8px);
+  --st-blue:#a3b8f0;--st-green:#57c487;--st-amber:#e3b45f;--st-red:#ef7b7b;
+}
+body{font-family:var(--font-sans,Inter,system-ui,sans-serif);font-size:14px;line-height:1.5;color:var(--fg)}
+.wrap{display:flex;flex-direction:column;gap:28px}
+h2{font-size:16px;font-weight:600;margin:0 0 4px}
+.lead{color:var(--mut);margin:0 0 12px}
+code{font-family:var(--font-mono,ui-monospace,Consolas,monospace);font-size:12.5px}
+
+/* buddy face tile, from the reference image */
+.b{--c:#4aa8ff;--e:#16151a;--s:28px;width:var(--s);height:var(--s);border-radius:calc(var(--s)*.3);background:var(--c);position:relative;display:inline-block;flex:none}
+.b::before,.b::after{content:"";position:absolute;top:30%;width:13%;height:36%;border-radius:calc(var(--s)*.05);background:var(--e)}
+.b::before{left:30%}.b::after{right:30%}
+.b.working::before,.b.working::after{transform:translateX(35%)}
+.b.thinking::before,.b.thinking::after{top:20%;height:28%;transform:translateX(25%)}
+.b.idle::before,.b.idle::after{top:46%;height:9%}
+.b.needs::before,.b.needs::after{top:22%;height:46%}
+.b.failed{filter:saturate(.35)}
+.b i{position:absolute;right:-3px;bottom:-3px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px var(--background,#000)}
+.b.working i{background:var(--st-blue)}.b.needs i{background:var(--st-amber)}.b.done i{background:var(--st-green)}.b.failed i{background:var(--st-red)}
+
+.palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:12px 8px}
+.sw{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--mut);text-align:center}
+.sw .b{--s:40px}
+.moods{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 8px;margin-top:18px}
+.moods .b{--s:36px}
+.moods b{color:var(--fg);font-weight:500}
+.sizes{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;margin-top:18px;color:var(--mut);font-size:12px}
+.sizes div{display:flex;flex-direction:column;align-items:center;gap:6px}
+
+.can{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.can li{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;background:var(--box);border-radius:var(--r);padding:10px 12px}
+.can .n{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:600;color:var(--mut);border:1px solid var(--line)}
+.can b{font-weight:600}
+.can p{margin:2px 0 0;color:var(--mut)}
+.never{margin-top:10px;background:var(--box);border-radius:var(--r);padding:10px 12px}
+.never b{font-weight:600}
+.never ul{margin:4px 0 0;padding-left:18px;color:var(--mut)}
+
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;color:var(--mut);padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:500;width:30%}
+.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;border:1px solid var(--line);margin-left:4px;white-space:nowrap}
+.tag.new{color:var(--st-green);border-color:rgba(87,196,135,.4)}
+.tag.chg{color:var(--st-amber);border-color:rgba(227,180,95,.4)}
+
+.rule{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rule div{background:var(--box);border-radius:var(--r);padding:12px}
+.rule .k{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-weight:600}
+.rule p{margin:0;color:var(--mut)}
+.hud{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.hud li{padding:6px 12px;border-left:2px solid var(--line);color:var(--mut)}
+.hud li b{color:var(--fg);font-weight:500}
+@media (max-width:520px){.rule{grid-template-columns:1fr}td:first-child{width:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section>
+  <h2>1. How a buddy looks</h2>
+  <p class="lead">Every buddy is the same rounded square with two eyes. The animals and the 12 body shapes are gone. Only the color changes, and you pick it.</p>
+  <div class="palette">
+    <div class="sw"><span class="b" style="--c:#4aa8ff"></span>Sky</div>
+    <div class="sw"><span class="b" style="--c:#6f6cf6"></span>Indigo</div>
+    <div class="sw"><span class="b" style="--c:#c56ff0"></span>Orchid</div>
+    <div class="sw"><span class="b" style="--c:#ff7aa8"></span>Rose</div>
+    <div class="sw"><span class="b" style="--c:#ef5a47"></span>Tomato</div>
+    <div class="sw"><span class="b" style="--c:#ff8a3d"></span>Tangerine</div>
+    <div class="sw"><span class="b" style="--c:#f2cf5b"></span>Butter</div>
+    <div class="sw"><span class="b" style="--c:#a6d44f"></span>Lime</div>
+    <div class="sw"><span class="b" style="--c:#2fbf8f"></span>Jade</div>
+    <div class="sw"><span class="b" style="--c:#c9825b"></span>Clay</div>
+    <div class="sw"><span class="b" style="--c:#ece8df"></span>Paper</div>
+    <div class="sw"><span class="b" style="--c:#8a93a3"></span>Slate</div>
+  </div>
+  <div class="moods">
+    <div class="sw"><span class="b idle"></span><b>Free</b>eyes resting</div>
+    <div class="sw"><span class="b working"><i></i></span><b>Working</b>eyes on the work</div>
+    <div class="sw"><span class="b thinking"></span><b>Thinking</b>eyes up</div>
+    <div class="sw"><span class="b needs"><i></i></span><b>Needs you</b>wide eyes, hops</div>
+    <div class="sw"><span class="b done"><i></i></span><b>Done</b>green dot</div>
+    <div class="sw"><span class="b failed"><i></i></span><b>Failed</b>greyed, red dot</div>
+  </div>
+  <div class="sizes">
+    <div><span class="b" style="--c:#6f6cf6;--s:16px"></span>16 · menus</div>
+    <div><span class="b" style="--c:#6f6cf6;--s:22px"></span>22 · sidebar</div>
+    <div><span class="b" style="--c:#6f6cf6;--s:44px"></span>44 · chat header</div>
+    <div><span class="b" style="--c:#6f6cf6;--s:72px"></span>72 · empty chat</div>
+  </div>
+</section>
+
+<section>
+  <h2>2. What a buddy can do</h2>
+  <p class="lead">A buddy is a helper you set up once: a name, a color, which agent it uses (Claude, Codex…), and how it should work. It runs on your computer with your own agent account.</p>
+  <ol class="can">
+    <li><span class="n">1</span><div><b>Take a job from you</b><p>Type <code>@Sky fix the login bug</code> in any chat.</p></div></li>
+    <li><span class="n">2</span><div><b>Work in its own chat and branch</b><p>ZLI opens a new chat for it, so its work never mixes with yours or another buddy's.</p></div></li>
+    <li><span class="n">3</span><div><b>Show what it's doing</b><p>Its face in the sidebar shows the mood, with one line under it like "Running tests".</p></div></li>
+    <li><span class="n">4</span><div><b>Ask you when it's stuck</b><p>You get a question with buttons. Click one and it carries on.</p></div></li>
+    <li><span class="n">5</span><div><b>Bring back a result</b><p>A card with what changed, the files, and whether tests passed, plus an Open PR button.</p></div></li>
+    <li><span class="n">6</span><div><b>Remember things</b><p>Short notes per project, like "tests run with pnpm test". You can read and edit them.</p></div></li>
+    <li><span class="n">7</span><div><b>Work with other buddies</b><p>When a job needs two or more of them, they talk in a huddle (section 4).</p></div></li>
+    <li><span class="n">8</span><div><b>Lead buddy only: hand out work</b><p>Give it a big request. It splits it and gives each piece to the right buddy.</p></div></li>
+  </ol>
+  <div class="never"><b>A buddy never</b>
+    <ul>
+      <li>opens a PR or merges without your click</li>
+      <li>does more than its permission setting allows (Read only, Auto, Full access)</li>
+      <li>touches another project without asking you first</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>3. Chat today, and what changes</h2>
+  <p class="lead">Chat stays the place where you talk to an agent. Buddies add to it; nothing you use today goes away.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>What</th><th>Today</th><th>With buddies</th></tr></thead>
+    <tbody>
+      <tr><td>Talk to one agent</td><td>Pick agent, model, reasoning, permissions</td><td>Same</td></tr>
+      <tr><td>Attach files, a window, saved prompts</td><td>From the + menu</td><td>Same</td></tr>
+      <tr><td>Approve commands</td><td>Request cards in the chat</td><td>Same, and the sidebar shows which buddy is waiting</td></tr>
+      <tr><td>Best of N runs</td><td>Run 2–4, compare, keep one</td><td>Same</td></tr>
+      <tr><td><code>@Name message</code></td><td>The buddy joins this chat and answers here</td><td>The buddy gets its own chat and branch; its result card comes back here <span class="tag chg">changed</span></td></tr>
+      <tr><td>Have a buddy talk inside this chat</td><td>That's what @Name does</td><td>"Invite to this chat" in the + menu</td></tr>
+      <tr><td>Helpers an agent starts</td><td>Cards in the chat</td><td>Same, and they show in the buddies list</td></tr>
+      <tr><td>See every buddy at once</td><td>No</td><td>Buddies list at the top of the sidebar <span class="tag new">new</span></td></tr>
+      <tr><td>Get a result back</td><td>Only if the agent writes back</td><td>Always a result card <span class="tag new">new</span></td></tr>
+      <tr><td>Chat with the Lead buddy</td><td>No</td><td>One chat that works across all projects <span class="tag new">new</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>4. Huddles</h2>
+  <p class="lead">Keep them, but make them simpler. One rule decides where work happens:</p>
+  <div class="rule">
+    <div><div class="k"><span class="b" style="--s:18px"></span>One buddy</div><p>Use a chat. <code>@Sky do X</code>, and the result comes back to you.</p></div>
+    <div><div class="k"><span class="b" style="--s:18px"></span><span class="b" style="--c:#ff8a3d;--s:18px"></span><span class="b" style="--c:#2fbf8f;--s:18px"></span>Two or more together</div><p>Use a huddle. Buddies share one thread and see each other's answers.</p></div>
+  </div>
+  <ul class="hud">
+    <li><b>The Lead opens huddles for you</b> when buddies have to wait on each other, like an API in one project and a page in another.</li>
+    <li><b>You can still start one yourself.</b> Pick the buddies and write the goal.</li>
+    <li><b>You just write.</b> No more choosing ask, assign or note for your own posts. The Lead sorts that out.</li>
+    <li><b>Your answers become decisions</b> that every buddy in the huddle sees, as today.</li>
+    <li><b>Buddy faces everywhere:</b> posts and the member list use the new tiles with their mood.</li>
+    <li><b>Same safety:</b> the huddle still pauses after 8 buddy-to-buddy turns until you step in.</li>
+  </ul>
+</section>
+
+</div>
+</body>
+</html>

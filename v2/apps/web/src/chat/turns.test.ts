@@ -41,6 +41,43 @@ describe("groupTurns", () => {
     ]);
   });
 
+  it("keeps a shown page in view when its turn folds, and leaves it out of the reply to copy", () => {
+    const shown: TimelineItem = {
+      kind: "message",
+      message: {
+        messageId: "v1",
+        threadId,
+        role: "assistant",
+        text: "",
+        visual: { kind: "html", title: "Card", html: "<p>hi</p>", shownAt: "2026-11-29T10:00:00.000Z" },
+      },
+    };
+    const withPage: TimelineItem[] = [
+      message("u1", "user", "Mock up a card"),
+      work("w1", [activity("s1", "tool")]),
+      shown,
+      work("w2", [activity("r1", "file-read")]),
+      message("a1", "assistant", "Done."),
+    ];
+    const { rows, replies } = groupTurns(withPage, true);
+    expect(rows).toEqual([
+      { kind: "item", index: 0 },
+      { kind: "fold", key: "fold-w1", indexes: [1, 3], activities: [expect.anything(), expect.anything()] },
+      { kind: "item", index: 2 },
+      { kind: "item", index: 4 },
+    ]);
+    expect(replies.get(4)).toBe("Done.");
+  });
+
+  it("folds the latest turn too once the agent is done, leaving its answer in view", () => {
+    const { rows } = groupTurns(timeline, true);
+    expect(rows.slice(3)).toEqual([
+      { kind: "item", index: 4 },
+      { kind: "fold", key: "fold-w2", indexes: [5], activities: [expect.objectContaining({ activityId: "c1" })] },
+      { kind: "item", index: 6 },
+    ]);
+  });
+
   it("gives each turn's last part the whole reply to copy", () => {
     const { replies, latestStart } = groupTurns(timeline);
     expect(replies.get(3)).toBe("I'll look first.\n\nDone.");

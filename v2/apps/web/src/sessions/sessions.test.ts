@@ -164,6 +164,38 @@ describe("timeline", () => {
     expect(third[2]).not.toBe(second[2]);
   });
 
+  it("puts a shown page after the call that showed it and before the text that follows", () => {
+    const step = (id: string, textOffset: number, startedAt: string) => ({
+      ...activity(id, "t1", "tool"),
+      textOffset,
+      startedAt,
+    });
+    const messages = [
+      { messageId: "m1", threadId, turnId: "t1", role: "user" as const, text: "mock it up" },
+      { messageId: "m2", threadId, turnId: "t1", role: "assistant" as const, text: "Here:" },
+      {
+        messageId: "m3",
+        threadId,
+        turnId: "t1",
+        role: "assistant" as const,
+        text: "",
+        visual: { kind: "html" as const, title: "Card", html: "<p>hi</p>", shownAt: "2026-11-29T10:00:02.000Z" },
+      },
+      { messageId: "m4", threadId, turnId: "t1", role: "assistant" as const, text: " Done." },
+    ] as RuntimeProjection["messages"] & object;
+    const items = buildTimeline(messages, [
+      step("show", 5, "2026-11-29T10:00:01.000Z"),
+      step("after", 5, "2026-11-29T10:00:03.000Z"),
+    ]);
+    expect(
+      items.map((item) =>
+        item.kind === "work"
+          ? `work:${item.activities.map((entry) => entry.activityId).join("+")}`
+          : item.message.messageId,
+      ),
+    ).toEqual(["m1", "m2", "work:show", "m3", "work:after", "m4"]);
+  });
+
   it("splits a reply where each call started and puts later calls after it", () => {
     const at = (id: string, textOffset: number, kind: ThreadActivityProjection["kind"] = "file-read") => ({
       ...activity(id, "t1", kind, kind === "file-edit" ? ["a.ts"] : undefined),

@@ -97,9 +97,18 @@ describe("readAgentLogin", () => {
     const credentials = join(home, ".kimi-code", "credentials");
     await mkdir(credentials, { recursive: true });
     await writeFile(join(credentials, "kimi-code.json"), JSON.stringify({ access_token: "secret" }));
+    // A token whose sign-in never set the account up (config.toml still empty) cannot run.
+    await writeFile(join(home, ".kimi-code", "config.toml"), "# This file starts empty.\n");
+    expect(await readAgentLogin("kimi", { home, env: {} })).toEqual({ status: "signed-out" });
+    await writeFile(
+      join(home, ".kimi-code", "config.toml"),
+      '[providers.managed]\ntype = "kimi"\n\n[models.kimi-k2]\nprovider = "managed"\n',
+    );
     const kimi = await readAgentLogin("kimi", { home, env: {} });
     expect(kimi).toEqual({ status: "signed-in", method: "subscription" });
     expect(JSON.stringify(kimi)).not.toContain("secret");
+    await writeFile(join(home, ".kimi-code", "config.toml"), '[providers.moonshot]\napi_key = "sk-key"\n');
+    expect(await readAgentLogin("kimi", { home, env: {} })).toEqual({ status: "signed-in", method: "api-key" });
   });
 
   it("reads Grok's account email from GROK_HOME, falling back to XAI_API_KEY", async () => {
@@ -120,16 +129,48 @@ describe("readAgentLogin", () => {
     expect(JSON.stringify(grok)).not.toContain("secret");
   });
 
+  it("reads Qwen Code, Goose, GitHub Copilot, and Gemini's keychain sign-in", async () => {
+    const home = await mkdtemp(join(tmpdir(), "zli-login-more-"));
+    expect(await readAgentLogin("qwen", { home, env: {} })).toBeUndefined();
+    await mkdir(join(home, ".qwen"), { recursive: true });
+    await writeFile(
+      join(home, ".qwen", "subscription_credentials.json"),
+      JSON.stringify({ tokens: { access_token: "t" } }),
+    );
+    expect(await readAgentLogin("qwen", { home, env: {} })).toEqual({ status: "signed-in", method: "subscription" });
+
+    expect(await readAgentLogin("goose", { home, env: {} })).toBeUndefined();
+    await mkdir(join(home, ".config", "goose"), { recursive: true });
+    await writeFile(join(home, ".config", "goose", "config.yaml"), "GOOSE_PROVIDER: anthropic\nGOOSE_MODEL: x\n");
+    expect(await readAgentLogin("goose", { home, env: {} })).toEqual({ status: "signed-in", method: "api-key" });
+
+    expect(await readAgentLogin("copilot", { home, env: {} })).toBeUndefined();
+    expect(await readAgentLogin("copilot", { home, env: { GH_TOKEN: "gho_x" } })).toEqual({
+      status: "signed-in",
+      method: "subscription",
+    });
+    await mkdir(join(home, ".copilot"), { recursive: true });
+    await writeFile(join(home, ".copilot", "config.json"), JSON.stringify({ logged_in_users: [{ login: "kim" }] }));
+    expect(await readAgentLogin("copilot", { home, env: {} })).toEqual({ status: "signed-in", method: "subscription" });
+
+    // Encrypted storage moves Gemini's token to the keychain; the chosen sign-in stays in settings.json.
+    await mkdir(join(home, ".gemini"), { recursive: true });
+    expect(await readAgentLogin("gemini", { home, env: {} })).toBeUndefined();
+    await writeFile(
+      join(home, ".gemini", "settings.json"),
+      JSON.stringify({ security: { auth: { selectedType: "oauth-personal" } } }),
+    );
+    expect(await readAgentLogin("gemini", { home, env: {} })).toEqual({ status: "signed-in" });
+  });
+
   it("reads what cursor-agent status prints", () => {
     expect(parseCursorStatus("\u001b[32m✓ Login successful!\nLogged in as kim@example.com\n")).toEqual({
       status: "signed-in",
       method: "subscription",
       email: "kim@example.com",
     });
-    expect(parseCursorStatus("Logged in (unable to fetch user details)")).toEqual({
-      status: "signed-in",
-      method: "subscription",
-    });
+    // Seen when the session could not be used at all, so it is not taken as signed in.
+    expect(parseCursorStatus("Logged in (unable to fetch user details)")).toBeUndefined();
     expect(parseCursorStatus("Not logged in. Run cursor-agent login.")).toEqual({ status: "signed-out" });
     expect(parseCursorStatus("something else")).toBeUndefined();
   });

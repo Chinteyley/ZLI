@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI logo concepts</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Six marks for ZLI without the letter Z. Each shows as the app icon, the 20px sidebar mark, and with the name. */
+:root{
+  --ground:#ececeb;--card:#fff;--well:#f5f5f4;--line:#e7e7e5;--ink:#161616;--muted:#6b6b68;--faint:#9c9c98;
+  --go:#c2410c;--go2:#f97316;--go3:#fdba74;
+  --sans:Geist,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
+}
+[data-theme="dark"]{--ground:#0f0f0f;--card:#1a1a1a;--well:#141414;--line:#262626;--ink:#ededed;--muted:#a0a0a0;--faint:#6e6e6e;--go:#ff7a33}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ground)}
+body{font-family:var(--sans);color:var(--ink);font-size:13px;-webkit-font-smoothing:antialiased;padding:20px 16px 48px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.top{max-width:980px;margin:0 auto 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:17px;font-weight:600}
+.top p{color:var(--muted);flex:1;min-width:220px}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.seg button{height:26px;padding:0 12px;border-radius:999px;color:var(--muted);font-size:12.5px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.grid{max-width:980px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.c{background:var(--card);border-radius:18px;box-shadow:0 0 0 1px rgba(0,0,0,.04),0 8px 24px -12px rgba(0,0,0,.12);padding:16px;display:flex;flex-direction:column;gap:14px}
+[data-theme="dark"] .c{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.head{display:flex;align-items:center;gap:8px}
+.head b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--ink);color:var(--card);font-size:11px}
+.head span{font-weight:600}
+.head small{color:var(--faint);margin-left:auto;font-size:11.5px}
+.hero{display:flex;gap:12px;align-items:center;justify-content:center;padding:18px 0;border-radius:14px;background:var(--well)}
+.app{width:96px;height:96px;border-radius:24px;display:grid;place-items:center;position:relative;overflow:hidden}
+.app.dark{background:radial-gradient(120% 120% at 30% 0%,#2a2a2a 0%,#0c0c0c 60%);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 10px 24px -10px rgba(0,0,0,.5)}
+.app.light{background:linear-gradient(180deg,#ffffff,#f1f1ef);box-shadow:0 0 0 1px rgba(0,0,0,.06),0 10px 24px -12px rgba(0,0,0,.25)}
+.app.color{background:radial-gradient(120% 120% at 20% 0%,#fb923c 0%,#c2410c 55%,#7c2d12 100%);box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 10px 24px -10px rgba(194,65,12,.6)}
+.app svg{width:58px;height:58px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lockup{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:-.01em}
+.lockup svg{width:22px;height:22px}
+.side{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:var(--well);font-weight:600;font-size:13px}
+.side svg{width:18px;height:18px}
+.tiny{display:flex;gap:8px;align-items:center;color:var(--faint);font-size:11px}
+.tiny svg{width:16px;height:16px}
+.why{color:var(--muted);line-height:1.5;font-size:12.5px}
+.ink{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>ZLI logo concepts</h1>
+  <p>Six marks, none built on a letter. Each is shown as the app icon (dark, light, color), as the sidebar mark, and next to the name.</p>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" aria-pressed="true" data-theme-set="light">Light</button>
+    <button type="button" aria-pressed="false" data-theme-set="dark">Dark</button>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdba74"/><stop offset=".5" stop-color="#f97316"/><stop offset="1" stop-color="#c2410c"/></linearGradient>
+    <linearGradient id="g-wh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".72"/></linearGradient>
+  </defs>
+  <!-- 1 Relay: two rounded blocks passing work along, the gap is a prompt caret -->
+  <symbol id="m1" viewBox="0 0 64 64">
+    <rect x="6" y="10" width="30" height="30" rx="10" fill="currentColor" opacity=".38"/>
+    <rect x="28" y="24" width="30" height="30" rx="10" fill="currentColor"/>
+  </symbol>
+  <!-- 2 Caret: a prompt chevron with a cursor block, cut from one shape -->
+  <symbol id="m2" viewBox="0 0 64 64">
+    <path d="M12 16l20 16-20 16" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="38" y="40" width="16" height="9" rx="4.5" fill="var(--acc, currentColor)"/>
+  </symbol>
+  <!-- 3 Quartet: four tiles, agents side by side; one is lit -->
+  <symbol id="m3" viewBox="0 0 64 64">
+    <rect x="8" y="8" width="22" height="22" rx="7" fill="currentColor"/>
+    <rect x="34" y="8" width="22" height="22" rx="7" fill="currentColor" opacity=".35"/>
+    <rect x="8" y="34" width="22" height="22" rx="7" fill="currentColor" opacity=".35"/>
+    <rect x="34" y="34" width="22" height="22" rx="11" fill="var(--acc, currentColor)"/>
+  </symbol>
+  <!-- 4 Orbit: a core with a ring of work around it -->
+  <symbol id="m4" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="104 34" stroke-linecap="round" transform="rotate(-50 32 32)" opacity=".9"/>
+    <circle cx="32" cy="32" r="9" fill="var(--acc, currentColor)"/>
+    <circle cx="51" cy="18" r="4.5" fill="currentColor"/>
+  </symbol>
+  <!-- 5 Fold: a sheet folded into a forward arrow, steps folding into one answer -->
+  <symbol id="m5" viewBox="0 0 64 64">
+    <path d="M12 12h22l18 20-18 20H12l18-20z" fill="currentColor"/>
+    <path d="M12 12h22l18 20H30z" fill="#fff" opacity=".28"/>
+  </symbol>
+  <!-- 6 Spark ring: tick marks around a dot, the reasoning knob as a mark -->
+  <symbol id="m6" viewBox="0 0 64 64">
+    <g stroke="currentColor" stroke-width="4.5" stroke-linecap="round">
+      <path d="M32 6v9" /><path d="M32 49v9"/><path d="M6 32h9"/><path d="M49 32h9"/>
+      <path d="M13.6 13.6l6.4 6.4" opacity=".5"/><path d="M44 44l6.4 6.4" opacity=".5"/><path d="M13.6 50.4l6.4-6.4" opacity=".5"/><path d="M44 20l6.4-6.4"/>
+    </g>
+    <circle cx="32" cy="32" r="8.5" fill="var(--acc, currentColor)"/>
+  </symbol>
+</svg>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const marks = [
+  ["Relay", "Two blocks, one handing work to the next. Reads as agents passing a task along. Simplest of the six; works at 16px.", "m1"],
+  ["Prompt", "A terminal chevron and a cursor. Says \"command line\" at once, with an orange cursor for the accent.", "m2"],
+  ["Quartet", "Four tiles for agents working side by side, one lit. Matches the panel grid and the tile layout in the app.", "m3"],
+  ["Orbit", "A core with a ring of work around it and a small satellite. Feels like a running system.", "m4"],
+  ["Fold", "A sheet folded into an arrow: many steps folding into one answer, moving forward. The most premium-looking at large sizes.", "m5"],
+  ["Dial", "Tick marks around a dot, taken from the reasoning knob. Ties the logo to the app's own tick style.", "m6"],
+];
+const use = (id, style = "") => `<svg style="${style}"><use href="#${id}"/></svg>`;
+document.getElementById("grid").innerHTML = marks.map(([name, why, id], n) => `
+  <section class="c">
+    <div class="head"><b>${n + 1}</b><span>${name}</span><small>no letters</small></div>
+    <div class="hero">
+      <div class="app dark">${use(id, "color:#fff;--acc:#f97316")}</div>
+      <div class="app light">${use(id, "color:#161616;--acc:#c2410c")}</div>
+      <div class="app color">${use(id, "color:#fff;--acc:#fff")}</div>
+    </div>
+    <div class="row">
+      <span class="lockup">${use(id, "color:var(--ink);--acc:var(--go)")}ZLI</span>
+      <span class="side">${use(id, "color:var(--ink);--acc:var(--go)")}ZLI</span>
+      <span class="tiny">${use(id, "color:var(--ink);--acc:var(--go)")}16px</span>
+    </div>
+    <p class="why">${why}</p>
+  </section>`).join("");
+document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => {
+  document.documentElement.dataset.theme = b.dataset.themeSet === "dark" ? "dark" : "";
+  document.querySelectorAll("[data-theme-set]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+}));
+</script>
+</body>
+</html>

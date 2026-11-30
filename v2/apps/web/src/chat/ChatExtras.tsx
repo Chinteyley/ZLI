@@ -1,5 +1,5 @@
 import type { PullRequestInfo, ThreadActivityTodo } from "@zli-v2/contracts";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 
 import { openExternalLink } from "../review/links.js";
 import { usePullRequestEntry } from "../review/pullRequestStore.js";
@@ -77,14 +77,16 @@ export function PlanCard({
           {finished ? <Icon name="check" size={12} className="plan-card-done" /> : null}
           <span className="tray-title">{finished ? "Plan done" : "Plan"}</span>
           {!open && current ? <span className="plan-card-now">{current.text}</span> : <span className="tray-meta" />}
-          <span className="plan-card-steps" aria-hidden="true">
-            {todos.length <= 12
-              ? todos.map((todo, index) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: one tick per step, in the plan's own order.
-                  <span key={index} className={`plan-card-tick is-${todo.status}`} />
-                ))
-              : null}
-          </span>
+          <span
+            className="zli-ticks zli-ticks-sm plan-card-steps"
+            aria-hidden="true"
+            style={
+              {
+                "--p": `${Math.round((done / todos.length) * 100)}%`,
+                "--c": finished ? "var(--zli-green)" : "var(--zli-working)",
+              } as CSSProperties
+            }
+          />
           <span className="plan-card-count">
             {done}/{todos.length}
           </span>

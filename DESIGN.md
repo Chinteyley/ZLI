@@ -3,11 +3,14 @@
 ## Design read
 
 ZLI is a local workspace for developers who run several coding agents at once.
-The style is a near-black window with work islands on it, in the manner of a
-focused desktop tool. Dials: ENERGY 1,
-RHYTHM 2, MOTION 2. The interface stays quiet so agent output, diffs, and
-terminal text carry the contrast. Regions are told apart by tone and spacing,
-not by lines, so the chrome has very few borders.
+The style is a light gray ground with one white work card floating on it, in the
+manner of the product UIs collected on inspora.design. Groups inside the card sit
+in a light well holding white blocks (card > well > block). Type is small (12 to
+13px), numbers, paths, branches and timings are mono, status is a dot pill, and
+progress is drawn as segmented ticks or pixel grids. Primary buttons are small
+black pills; orange is the working color. Floating layers (menus, popovers, the
+palette, toasts) are frosted glass. The approved prototype is
+`docs/superpowers/specs/2026-11-28-minimal-redesign.html`.
 
 ## Identity
 
@@ -37,12 +40,12 @@ not cover, add it to the primitives instead of styling it locally.
 
 ## Palette
 
-- Colors come from themes. `v2/packages/ui/src/themes.ts` defines Midnight
-  (the default), Graphite, Sakura, Frost, Ember, Matrix, and Daylight, and the
+- Colors come from themes. `v2/packages/ui/src/themes.ts` defines Light
+  (`daylight`, the default), Midnight and Dark (`onyx`), and the
   chosen one is applied to the root element before the first render. Each
   theme sets every color token, the terminal palette, and the syntax colors,
   and a test holds every theme to the text contrast rule below. The values
-  in this section are Midnight's. Settings > Appearance and the command
+  in this section are Light's. Settings > Appearance and the command
   palette switch themes.
 - People can make their own themes in a theme editor that floats over the
   app, so changes show on the real interface as they are made. Its form has
@@ -59,22 +62,20 @@ not cover, add it to the primitives instead of styling it locally.
   colors, and a click opens the color it uses. "Pick a color from the app" lets the person click any part of the app
   to jump to the colors it uses. The editor warns while text falls below
   4.5:1.
-- The canvas `#000000` is the window itself: the sidebar, the top bar, and the
-  gutters between work regions all share it, with no border between them.
-- Work regions are islands of surface `#000000`, set apart by a hairline border: agent tiles, the terminal
-  drawer, the side panel, and the empty board. Terminals use the same color
-  so output sits on its tile without a seam.
-- Raised `#121212` is for controls, the composer, and dialogs; overlay
-  `#181818` is for tooltips, menus, and selected segments. Fields, code, and
-  logs sit in a translucent black well so they read as sunken on any surface.
-- Islands sit flat. Only popovers, dialogs, and the chat composer cast a
-  shadow, and raised surfaces catch a faint top highlight.
-- Borders are low-alpha white hairlines at three strengths: resting, strong,
-  and hover. Islands use the resting one.
+- The canvas (`#ececeb` in Light, the default) is the window itself: the sidebar
+  sits directly on it with no border.
+- The work area is one white card (`--zli-card`, radius `--zli-radius-card`,
+  `--zli-shadow-card`) inset 8px from the window. Inside it, regions meet at 1px
+  hairlines. Groups use `.zli-well` (light raised fill, inset hairline) holding
+  `.zli-block` white blocks.
+- Floating layers use `.zli-glass`: translucent `--zli-glass`, a
+  `--zli-blur` backdrop blur, `--zli-shadow-float` and a light top edge.
+- Progress is `.zli-ticks` (set `--p` and `--c`), small glyphs are `.zli-pixels`,
+  status is `.zli-pill` with `is-working`, `is-ok`, `is-warn`, `is-bad`, `is-info`.
 - Text has three readable steps (text, muted, dim). Each one passes WCAG AA
-  (4.5:1) on every surface, including the overlay. The disabled color is only
-  for disabled controls and decorative glyphs.
-- There is one accent per theme (Midnight's is blue `#4a6fdc`). It marks primary actions,
+  (4.5:1) on every surface. The disabled color is only for disabled controls.
+- Primary buttons are ink pills (`--zli-primary`, `--zli-primary-ink`).
+- There is one accent per theme (orange, `--zli-working`). It marks work in progress,
   keyboard focus, and the selected agent, and nothing else. Selected
   segments use a neutral raised fill, and selected choice cards get an accent
   edge, not a blue panel.
@@ -102,11 +103,14 @@ not cover, add it to the primitives instead of styling it locally.
 - Controls come in four heights: 20, 24, 28, and 32px. The top bar is 44px
   (also the desktop title bar height), pane headers and agent tile headers
   40px, and toolbars 36px.
-- Islands are separated by a 6px gutter, which is also where the panel and
-  drawer resize handles live. A handle shows a line only while hovered or
+- Regions inside the work card meet at 1px hairlines, which is also where the
+  panel and drawer resize handles live. A handle shows a line only while hovered or
   dragged.
-- Radii are 4 to 8px on controls, 12px on islands, and 16px on dialogs and
-  the composer. Pills are only for counts, switches, and the send button.
+- Radii are 6 to 8px on controls, 10px on blocks, 14px on the work card and
+  wells, and 16px on dialogs, the palette and the composer. Primary buttons,
+  status, tabs and segmented tracks are pills.
+- Icons come from Hugeicons (`@hugeicons/core-free-icons`) through
+  `v2/apps/web/src/ui/Icon.tsx`; nothing imports an icon package directly.
 
 ## Composition
 
@@ -294,6 +298,12 @@ not cover, add it to the primitives instead of styling it locally.
   their state and Boot or Shut down, the device frame and agent switches,
   then the Android SDK location and each tool it needs, and iPhone
   simulator support.
+- Settings > Providers is one box: every agent in a list on the left (logo,
+  name, a dot and its state; ready ones first, then the ones that need a
+  sign-in, then the ones not installed), and the picked agent on a white block
+  on the right: its header with version and path, accounts, plan limits, and
+  its own settings. Arrow keys move through the list. The sidebar usage and
+  compacting settings follow under the box.
 - The Mobile panel's bottom bar has three clusters: Type text and Open URL
   on the left, the system buttons (Back, Home, Recents) centered in a well
   like a phone's navigation bar, and Rotate, Save a screenshot, and the

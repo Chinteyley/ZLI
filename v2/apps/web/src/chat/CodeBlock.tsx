@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useCopyFeedback } from "../review/links.js";
 import { Button } from "../ui/Button.js";
 import { Segmented, type SegmentedOption } from "../ui/Segmented.js";
+import { VisualFrame } from "./VisualFrame.js";
 
 export type PreviewKind = "html" | "svg";
 
@@ -14,7 +15,7 @@ const VIEW_OPTIONS: readonly SegmentedOption<View>[] = [
   { value: "code", label: "Code" },
 ];
 
-/** Scripts, forms, and every network fetch stay off; inline styles and data: images still render. */
+/** For SVG previews: scripts, forms, and every network fetch stay off; inline styles and data: images still render. */
 const PREVIEW_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
 
 /** Longer blocks stay plain: coloring them on every streamed word would stall the reply. */
@@ -36,13 +37,10 @@ export function opensAsPreview(kind: PreviewKind, text: string): boolean {
   return /^\s*(<!doctype html|<html[\s>])/iu.test(text);
 }
 
-export function previewDocument(kind: PreviewKind, text: string): string {
+/** An SVG drawing centered on a white page. HTML blocks show in a VisualFrame instead. */
+export function previewDocument(text: string): string {
   const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PREVIEW_POLICY}">`;
-  if (kind === "svg") {
-    return `<!doctype html><html><head>${head}<style>html,body{height:100%;margin:0;background:#fff}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}</style></head><body>${text}</body></html>`;
-  }
-  // The policy goes first so it applies before any markup in the reply is parsed.
-  return `${head}<style>html{background:#fff;color:#111}</style>${text}`;
+  return `<!doctype html><html><head>${head}<style>html,body{height:100%;margin:0;background:#fff}body{display:grid;place-items:center}svg{max-width:100%;max-height:100%}</style></head><body>${text}</body></html>`;
 }
 
 type Colored = { text: string; nodes: ReactNode[] };
@@ -91,8 +89,9 @@ function useColored(lang: string, text: string): ReactNode {
   return colored.text.length === text.length ? colored.nodes : [...colored.nodes, text.slice(colored.text.length)];
 }
 
-export function CodeBlock({ lang, text }: { lang: string; text: string }) {
-  const kind = previewKind(lang, text);
+/** preview: false shows only the code, for HTML that already shows as a page beside it. */
+export function CodeBlock({ lang, text, preview = true }: { lang: string; text: string; preview?: boolean }) {
+  const kind = preview ? previewKind(lang, text) : undefined;
   const [view, setView] = useState<View>(() => (kind && opensAsPreview(kind, text) ? "preview" : "code"));
   const [copyState, copy] = useCopyFeedback();
   const [unfolded, setUnfolded] = useState(false);
@@ -126,13 +125,18 @@ export function CodeBlock({ lang, text }: { lang: string; text: string }) {
       </figcaption>
       {showPreview ? (
         <>
-          <iframe
-            className="md-preview"
-            title={kind === "svg" ? "SVG preview" : "HTML preview"}
-            sandbox=""
-            referrerPolicy="no-referrer"
-            srcDoc={previewDocument(kind, text)}
-          />
+          {kind === "html" ? (
+            // Grows to the page and gets the theme variables; only ZLI's sizing script runs in it.
+            <VisualFrame className="md-preview is-sized" html={text} title="HTML preview" mode="reply" />
+          ) : (
+            <iframe
+              className="md-preview"
+              title="SVG preview"
+              sandbox=""
+              referrerPolicy="no-referrer"
+              srcDoc={previewDocument(text)}
+            />
+          )}
           <p className="md-preview-note">Scripts and network requests are off in this preview.</p>
         </>
       ) : (

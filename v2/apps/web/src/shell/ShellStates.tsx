@@ -3,6 +3,7 @@ import type { ProjectProjection, RuntimeProjection } from "@zli-v2/contracts";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 
 import { useAccounts } from "../accounts/accounts.js";
+import { pickableDiscoveries, useOffList } from "../agent/agentsOff.js";
 import { providerDisplayName } from "../agent/providers.js";
 import { AgentModelPicker } from "../chat/AgentModelPicker.js";
 import { accountChoices, otherAgents } from "../chat/agentModels.js";
@@ -127,15 +128,18 @@ function StartChat({
     initialProject ??
     projection.projects[0];
   const defaults = resolveLaunchDefaults(readAppSettings(), project?.projectId);
-  const provider = choice.provider ?? defaultAgent(projection.providers ?? [], defaults.provider)?.provider;
+  const off = useOffList();
+  const pickable = pickableDiscoveries(projection.providers, off, accounts);
+  const provider = choice.provider ?? defaultAgent(pickable ?? [], defaults.provider)?.provider;
   const discovery = projection.providers?.find((entry) => entry.provider === provider);
   const models = discovery?.status === "found" ? discovery.models : undefined;
   const model = choice.model ?? (defaults.provider === provider ? defaults.model : undefined);
-  const others = accountChoices(otherAgents(projection.providers, ""), {
+  const others = accountChoices(otherAgents(pickable, ""), {
     accounts,
     readings,
     providers: projection.providers,
     current: { provider: provider ?? "", accountId: choice.accountId },
+    accountsOff: off.accounts,
   });
 
   const send = () => {

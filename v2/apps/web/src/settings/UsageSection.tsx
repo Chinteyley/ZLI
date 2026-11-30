@@ -65,7 +65,7 @@ export function UsageSection({ projection }: { projection: RuntimeProjection | u
         </p>
       ) : (
         <div className="usage-report" aria-busy={state.status === "loading"}>
-          <Totals report={report} />
+          <Totals report={report} metric={metric} />
           <DailyChart report={report} metric={metric} />
           <ProviderTable rows={report.providers} providers={providers} />
           <ModelTable rows={report.models} providers={providers} />
@@ -75,8 +75,38 @@ export function UsageSection({ projection }: { projection: RuntimeProjection | u
   );
 }
 
-function Totals({ report }: { report: UsageReport }) {
+/** The colors of the model shares, in order; anything past them is gathered as Other. */
+const SHARE_COLORS = ["var(--zli-working)", "var(--zli-amber)", "var(--zli-blue)", "var(--zli-green)"] as const;
+
+type Share = { key: string; label: string; value: number; color: string };
+
+/** The models by their part of the metric, largest first, with the tail folded into one Other share. */
+function modelShares(rows: readonly UsageModelRow[], metric: Metric): Share[] {
+  const valued = rows
+    .map((row) => ({
+      key: `${row.provider}:${row.model}`,
+      label: row.model,
+      value: metric === "cost" ? row.costUsd : totalTokens(row.tokens),
+    }))
+    .filter((row) => row.value > 0)
+    .sort((left, right) => right.value - left.value);
+  const shares: Share[] = valued
+    .slice(0, SHARE_COLORS.length)
+    .map((row, index) => ({ ...row, color: SHARE_COLORS[index] ?? "var(--zli-dim)" }));
+  const rest = valued.slice(SHARE_COLORS.length).reduce((sum, row) => sum + row.value, 0);
+  if (rest > 0) shares.push({ key: "other", label: "Other", value: rest, color: "var(--zli-dim)" });
+  return shares;
+}
+
+function percent(value: number, total: number): string {
+  return total > 0 ? `${Math.round((value / total) * 100)}%` : "0%";
+}
+
+function Totals({ report, metric }: { report: UsageReport; metric: Metric }) {
   const { tokens, costUsd, unpricedTokens } = report.totals;
+  const shares = modelShares(report.models, metric);
+  const whole = shares.reduce((sum, share) => sum + share.value, 0);
+  const headline = metric === "cost" ? formatUsd(costUsd) : formatTokens(totalTokens(tokens));
   const items: { label: string; value: string }[] = [
     { label: "Cost", value: formatUsd(costUsd) },
     { label: "Tokens", value: formatTokens(totalTokens(tokens)) },
@@ -87,6 +117,30 @@ function Totals({ report }: { report: UsageReport }) {
   ];
   return (
     <section className="usage-report-section" aria-label="Totals">
+      <div className="usage-card">
+        <p className="usage-card-big">
+          {headline} <small>{metric === "cost" ? "at API prices" : "tokens"}</small>
+        </p>
+        {whole > 0 ? (
+          <>
+            <div className="usage-card-stack" aria-hidden="true">
+              {shares.map((share) => (
+                <i key={share.key} style={{ flexGrow: share.value, background: share.color }} />
+              ))}
+            </div>
+            <ul className="usage-card-legend" aria-label="By model">
+              {shares.map((share) => (
+                <li key={share.key}>
+                  <i style={{ background: share.color }} />
+                  <span className="usage-card-legend-name">{share.label}</span>
+                  <span className="usage-card-legend-num">{percent(share.value, whole)}</span>
+                  <span className="usage-card-legend-num is-dim">{formatValue(share.value, metric)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </div>
       <dl className="usage-report-totals">
         {items.map((item) => (
           <div key={item.label} className="usage-report-total">

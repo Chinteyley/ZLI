@@ -158,32 +158,35 @@ export function PullRequestPane({
           ) : null}
         </div>
       </header>
-      <div className="pr-pane-tabs" role="tablist" aria-label="Pull request" onKeyDown={onTabKey}>
-        <button
-          type="button"
-          role="tab"
-          data-tab="summary"
-          aria-selected={tab === "summary"}
-          tabIndex={tab === "summary" ? 0 : -1}
-          className={`pr-pane-tab${tab === "summary" ? " is-on" : ""}`}
-          onClick={() => selectTab("summary")}
-        >
-          Summary
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-tab="code"
-          aria-selected={tab === "code"}
-          tabIndex={tab === "code" ? 0 : -1}
-          className={`pr-pane-tab${tab === "code" ? " is-on" : ""}`}
-          onClick={() => selectTab("code")}
-        >
-          Code
-          {pullRequest.changedFiles !== undefined ? (
-            <span className="pr-pane-tab-count">{pullRequest.changedFiles}</span>
-          ) : null}
-        </button>
+      <div className="pr-pane-tabs">
+        {/* The same small switch as the list's filter. */}
+        <div className="pr-pane-switch" role="tablist" aria-label="Pull request" onKeyDown={onTabKey}>
+          <button
+            type="button"
+            role="tab"
+            data-tab="summary"
+            aria-selected={tab === "summary"}
+            tabIndex={tab === "summary" ? 0 : -1}
+            className={`pr-pane-tab${tab === "summary" ? " is-on" : ""}`}
+            onClick={() => selectTab("summary")}
+          >
+            Summary
+          </button>
+          <button
+            type="button"
+            role="tab"
+            data-tab="code"
+            aria-selected={tab === "code"}
+            tabIndex={tab === "code" ? 0 : -1}
+            className={`pr-pane-tab${tab === "code" ? " is-on" : ""}`}
+            onClick={() => selectTab("code")}
+          >
+            Code
+            {pullRequest.changedFiles !== undefined ? (
+              <span className="pr-pane-tab-count">{pullRequest.changedFiles}</span>
+            ) : null}
+          </button>
+        </div>
         <span className="pr-pane-spacer" />
         {pullRequest.additions !== undefined && pullRequest.deletions !== undefined ? (
           <span className="pr-pane-size">

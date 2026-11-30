@@ -58,6 +58,8 @@ export const AGENT_CONTROL_ACTIONS = [
   "buddygoaldone",
   "buddyteamplan",
   "buddystartteam",
+  "showhtml",
+  "showimage",
 ] as const;
 export const AgentControlAction = z.enum(AGENT_CONTROL_ACTIONS);
 export type AgentControlAction = z.infer<typeof AgentControlAction>;
@@ -78,6 +80,9 @@ export const READ_AGENT_CONTROL_ACTIONS: readonly AgentControlAction[] = [
   // A lead closing its own goal, or handing in its team's plan, like a buddy reporting on its own job.
   "buddygoaldone",
   "buddyteamplan",
+  // Showing a page or picture in the caller's own chat changes nothing outside it.
+  "showhtml",
+  "showimage",
 ];
 
 /**

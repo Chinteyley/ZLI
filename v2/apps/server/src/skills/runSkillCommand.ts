@@ -1,7 +1,6 @@
 import type { ProjectId, SkillCommand, SkillScope } from "@zli-v2/contracts";
-
-import { SkillError } from "./skillFolders.js";
 import type { ProjectRef, ResolvedSkillScope, SkillStore } from "./SkillStore.js";
+import { SkillError } from "./skillFolders.js";
 
 /** Answers one skills command. Project ids are resolved to folders through `projectPath`. */
 export async function runSkillCommand(

@@ -360,6 +360,11 @@ const ACCESS: readonly PickerOption<PermissionMode>[] = [
   { value: "full-access", label: "Full access", description: "Works without stopping to ask" },
 ];
 
+/** What "Most it may do" is set to, in the words its picker uses. */
+export function accessLabel(mode: PermissionMode): string {
+  return ACCESS.find((entry) => entry.value === mode)?.label ?? mode;
+}
+
 type Voice = "default" | (typeof BUDDY_PERSONALITY_PRESETS)[number] | "custom";
 
 const VOICES: readonly PickerOption<Voice>[] = [

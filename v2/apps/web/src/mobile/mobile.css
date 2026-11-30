@@ -21,7 +21,7 @@
 .is-actual .mobile-zoom { position: relative; inset: auto; width: fit-content; margin: var(--zli-space-3) auto; }
 /* Absolute with auto margins lets the screen keep its aspect ratio while fitting both the width and the height. */
 .mobile-screen { position: absolute; inset: 0; max-width: 100%; max-height: 100%; margin: auto; border-radius: var(--zli-radius-lg); outline: none; box-shadow: 0 0 0 1px var(--zli-border-strong); cursor: default; touch-action: none; user-select: none; }
-.mobile-screen:focus-visible { box-shadow: 0 0 0 1px var(--zli-accent-line), 0 0 0 4px var(--zli-accent-soft); }
+.mobile-screen:focus-visible { box-shadow: 0 0 0 1px var(--zli-text), 0 0 0 4px var(--zli-hover); }
 .mobile-screen.is-blocked { cursor: not-allowed; }
 .is-actual .mobile-screen { position: relative; display: block; max-width: none; max-height: none; }
 /*
@@ -82,24 +82,25 @@
 .mobile-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--zli-space-2); height: 44px; flex: 0 0 auto; padding: 0 var(--zli-space-2); border-top: 1px solid var(--zli-border); }
 .mobile-controls-side { display: flex; min-width: 0; align-items: center; gap: 2px; }
 .mobile-controls-side.is-end { justify-content: flex-end; }
-.mobile-nav { display: flex; min-width: 0; align-items: center; gap: var(--zli-space-1); margin: 0; padding: 2px; border: 0; border-radius: var(--zli-radius-md); background: var(--zli-well); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.mobile-nav { display: flex; min-width: 0; align-items: center; gap: var(--zli-space-1); margin: 0; padding: 2px; border: 0; border-radius: var(--zli-radius-pill); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.mobile-nav .btn-icon { border-radius: var(--zli-radius-pill); }
 .mobile-nav .btn-icon { width: 40px; color: var(--zli-muted); }
 .mobile-nav .btn-icon:hover:not(:disabled) { color: var(--zli-text); }
 /* The notice fades in its last half second; reduced motion turns the fade off and it simply goes. */
 .mobile-notice .banner { animation: mobile-notice-fade 3s linear both; }
 @keyframes mobile-notice-fade { 0%, 83% { opacity: 1; } 100% { opacity: 0; } }
 .mobile-logs { flex: 0 0 auto; border-top: 1px solid var(--zli-border); }
-.mobile-logs-toggle { display: flex; align-items: center; gap: var(--zli-space-1-5); width: 100%; height: var(--zli-control-lg); padding: 0 var(--zli-space-3); border: 0; background: transparent; color: var(--zli-muted); cursor: default; font: inherit; font-size: var(--zli-text-sm); text-align: left; transition: color var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease); }
+.mobile-logs-toggle { display: flex; align-items: center; gap: var(--zli-space-1-5); width: 100%; height: var(--zli-control-lg); padding: 0 var(--zli-space-3); border: 0; background: transparent; color: var(--zli-muted); cursor: default; font: inherit; font-size: 12px; text-align: left; transition: color var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease); }
 .mobile-logs-toggle:hover { background: var(--zli-hover); color: var(--zli-text); }
 .mobile-logs-toggle:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -2px; }
-.mobile-logs-count { margin-left: auto; color: var(--zli-dim); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; }
+.mobile-logs-count { margin-left: auto; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
 .mobile-logs-panel { display: flex; flex-direction: column; gap: var(--zli-space-2); padding: 0 var(--zli-space-2) var(--zli-space-2); }
 .mobile-logs-query { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-1-5); }
 .mobile-logs-query .input { min-width: 0; flex: 1 1 96px; }
 .mobile-logs-query .mobile-logs-lines { flex: 0 0 72px; }
 .mobile-logs-auto { display: flex; align-items: center; gap: var(--zli-space-1); color: var(--zli-muted); font-size: var(--zli-text-xs); white-space: nowrap; }
 .mobile-logs-auto input { margin: 0; accent-color: var(--zli-accent); }
-.mobile-logs-list { height: 180px; margin: 0; padding: var(--zli-space-2) var(--zli-space-3); overflow: auto; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); background: var(--zli-well); color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); overflow-wrap: anywhere; white-space: pre-wrap; }
+.mobile-logs-list { height: 180px; margin: 0; padding: var(--zli-space-2) var(--zli-space-3); overflow: auto; border: 0; border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); overflow-wrap: anywhere; white-space: pre-wrap; }
 .mobile-logs-list:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -1px; }
 .mobile-logs-list .is-crash { color: var(--zli-red); }
 .mobile-logs-empty { margin: 0; padding: var(--zli-space-2) var(--zli-space-1); color: var(--zli-dim); font-size: var(--zli-text-xs); }
@@ -107,49 +108,53 @@
 .mobile-window { display: flex; height: 100%; flex-direction: column; overflow: hidden; background: var(--zli-canvas); }
 .mobile-window-bar { display: flex; align-items: center; gap: var(--zli-space-1-5); height: var(--zli-toolbar); flex: 0 0 auto; padding: 0 calc(var(--zli-space-2) + 100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)) 0 max(var(--zli-space-3), env(titlebar-area-x, 0px)); border-bottom: 1px solid var(--zli-border); color: var(--zli-muted); -webkit-app-region: drag; }
 .mobile-window-bar :is(button, [role="menu"], [role="radiogroup"]) { -webkit-app-region: no-drag; }
-.mobile-window-title { min-width: 0; overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.mobile-window-detail { min-width: 0; flex: 0 1000 auto; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.mobile-window-title { min-width: 0; overflow: hidden; color: var(--zli-text); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-window-detail { min-width: 0; flex: 0 1000 auto; overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 /* A portrait phone window leaves little room beside the native window controls, so the device name wins over its kind. */
 @media (max-width: 440px) { .mobile-window-detail { display: none; } }
 /* One quiet row: the full explanation of the agent tools lives in Settings > Mobile. */
 .mobile-footer { flex: 0 0 auto; padding: 0 var(--zli-space-3); border-top: 1px solid var(--zli-border); }
 .mobile-footer .switch-row { min-height: var(--zli-control-lg); padding: var(--zli-space-1) 0; }
-.mobile-footer .switch-label { color: var(--zli-muted); font-size: var(--zli-text-sm); }
+.mobile-footer .switch-label { color: var(--zli-muted); font-size: 12px; }
 .mobile-footer .switch-hint { color: var(--zli-red); line-height: var(--zli-leading-normal); }
 .mobile-setup { display: flex; flex-direction: column; gap: var(--zli-space-5); max-width: 560px; padding: var(--zli-space-4); }
 .mobile-setup-section { display: flex; flex-direction: column; gap: var(--zli-space-2-5); }
-.mobile-setup-card { padding: var(--zli-space-4); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-surface); }
+.mobile-setup-card { padding: 14px; border: 0; border-radius: var(--zli-radius-card); background: var(--zli-card); box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-border); }
 .mobile-setup-ios-note { margin: 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
 .mobile-empty-note { display: block; margin-top: var(--zli-space-2); color: var(--zli-dim); font-size: var(--zli-text-xs); overflow-wrap: anywhere; }
-.mobile-setup-title { margin: 0; color: var(--zli-text); font-size: var(--zli-text-base); font-weight: 600; }
+.mobile-setup-title { margin: 0; color: var(--zli-text); font-size: 13px; font-weight: 500; }
 .mobile-setup-body { display: flex; flex-direction: column; gap: var(--zli-space-2-5); }
-.mobile-setup-text { margin: 0; color: var(--zli-muted); font-size: var(--zli-text-sm); line-height: var(--zli-leading-relaxed); overflow-wrap: anywhere; }
+.mobile-setup-text { margin: 0; color: var(--zli-muted); font-size: 12.5px; line-height: var(--zli-leading-relaxed); overflow-wrap: anywhere; }
 .mobile-setup-text code { color: var(--zli-text); font-family: var(--zli-mono); font-size: var(--zli-text-xs); }
 .mobile-setup-hint { margin: 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
-.mobile-setup-ready { display: flex; align-items: center; gap: var(--zli-space-1-5); margin: 0; color: var(--zli-muted); font-size: var(--zli-text-sm); }
+.mobile-setup-ready { display: flex; align-items: center; gap: var(--zli-space-1-5); margin: 0; color: var(--zli-muted); font-size: 12px; }
 .mobile-setup-ready svg { color: var(--zli-green); }
-.mobile-setup-list { display: flex; flex-direction: column; gap: var(--zli-space-1); margin: 0; padding-left: var(--zli-space-5); color: var(--zli-text); font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); }
-.mobile-setup-steps { display: flex; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); list-style: none; }
-.mobile-setup-steps li { display: flex; align-items: baseline; gap: var(--zli-space-3); padding: var(--zli-space-2) var(--zli-space-3); color: var(--zli-text); font-size: var(--zli-text-sm); }
+.mobile-setup-list { display: flex; flex-direction: column; gap: var(--zli-space-1); margin: 0; padding-left: var(--zli-space-5); color: var(--zli-text); font-size: 12.5px; line-height: var(--zli-leading-normal); }
+.mobile-setup-steps { display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); list-style: none; }
+.mobile-setup-steps li { display: flex; align-items: baseline; gap: var(--zli-space-3); padding: 9px 12px; color: var(--zli-text); font-size: 12.5px; }
 .mobile-setup-steps li + li { border-top: 1px solid var(--zli-border); }
 .mobile-setup-steps li > span:first-child { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .mobile-setup-size { color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mobile-setup-actions { display: flex; flex-wrap: wrap; gap: var(--zli-space-2); }
-.mobile-setup-progress { width: 100%; height: 4px; accent-color: var(--zli-accent); }
-.mobile-avd-list { display: flex; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); list-style: none; }
-.mobile-avd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-2) var(--zli-space-3); padding: var(--zli-space-2) var(--zli-space-3); }
+/* Download progress in the app's tick style: orange ticks over gray ones. */
+.mobile-setup-progress { width: 100%; height: 8px; border: 0; border-radius: 0; background: repeating-linear-gradient(90deg, var(--zli-tick-off) 0 2px, transparent 2px 4px); appearance: none; }
+.mobile-setup-progress::-webkit-progress-bar { background: transparent; }
+.mobile-setup-progress::-webkit-progress-value { background: repeating-linear-gradient(90deg, var(--zli-working) 0 2px, transparent 2px 4px); }
+.mobile-setup-progress::-moz-progress-bar { background: repeating-linear-gradient(90deg, var(--zli-working) 0 2px, transparent 2px 4px); }
+.mobile-avd-list { display: flex; flex-direction: column; margin: 0; padding: 0; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-border); list-style: none; }
+.mobile-avd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-2) var(--zli-space-3); padding: 10px 12px; }
 .mobile-avd + .mobile-avd { border-top: 1px solid var(--zli-border); }
 .mobile-avd-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: var(--zli-space-0-5); }
-.mobile-avd-name { overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
-.mobile-avd-detail { color: var(--zli-dim); font-size: var(--zli-text-xs); overflow-wrap: anywhere; }
+.mobile-avd-name { overflow: hidden; color: var(--zli-text); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-avd-detail { color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; overflow-wrap: anywhere; }
 .mobile-avd-detail.is-warning { color: var(--zli-amber); }
 .mobile-avd-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-1-5); }
 fieldset.mobile-avd-actions { min-width: 0; margin: 0; padding: 0; border: 0; }
 .mobile-avd-confirm { color: var(--zli-muted); font-size: var(--zli-text-xs); }
 .mobile-license { display: flex; flex-direction: column; gap: var(--zli-space-1-5); }
-.mobile-license summary { color: var(--zli-muted); cursor: default; font-size: var(--zli-text-sm); }
+.mobile-license summary { color: var(--zli-muted); cursor: default; font-size: 12px; }
 .mobile-license summary:hover { color: var(--zli-text); }
-.mobile-license-text { max-height: 220px; margin: var(--zli-space-1-5) 0 0; padding: var(--zli-space-2) var(--zli-space-3); overflow: auto; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); background: var(--zli-well); color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); white-space: pre-wrap; }
+.mobile-license-text { max-height: 220px; margin: var(--zli-space-1-5) 0 0; padding: var(--zli-space-2) var(--zli-space-3); overflow: auto; border: 0; border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); white-space: pre-wrap; }
 .check-field.mobile-license-accept input { accent-color: var(--zli-accent); }
 
 /* Setup in three tabs: the emulator, a real phone, and the iPhone simulator. */
@@ -158,7 +163,7 @@ fieldset.mobile-avd-actions { min-width: 0; margin: 0; padding: 0; border: 0; }
 .phone-qr-step { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--zli-space-4); }
 .phone-qr { display: block; width: 168px; height: 168px; flex: 0 0 auto; border-radius: var(--zli-radius-md); }
 .phone-qr-copy { display: flex; min-width: 180px; flex: 1; flex-direction: column; align-items: flex-start; gap: var(--zli-space-2); }
-.phone-qr-status { display: flex; min-height: 20px; align-items: center; gap: var(--zli-space-2); margin: 0; color: var(--zli-muted); font-size: var(--zli-text-sm); }
+.phone-qr-status { display: flex; min-height: 20px; align-items: center; gap: var(--zli-space-2); margin: 0; color: var(--zli-muted); font-size: 12px; }
 .mobile-setup-actions[hidden] { display: none; }
 /* Room above and below the QR step, so it does not touch the choices above or the list below. */
 .phone-qr-step { margin: var(--zli-space-3) 0 var(--zli-space-2); }

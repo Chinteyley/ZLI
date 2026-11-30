@@ -1,10 +1,8 @@
 import type { PullRequestInfo, RuntimeProjection, WorktreeProjection } from "@zli-v2/contracts";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 
 import { useRuntime } from "../runtime/RuntimeProvider.js";
 import { relativeTime } from "../sessions/sessions.js";
-import { checksView } from "../shell/overview.js";
-import { ProjectMark } from "../sidebar/ProjectMark.js";
 import { Icon } from "../ui/Icon.js";
 import { MenuButton, type MenuItem } from "../ui/Menu.js";
 import { PullRequestPane } from "./PullRequestPane.js";
@@ -27,6 +25,47 @@ const SORTS: readonly { value: PullRequestSort; label: string; short: string; de
 ];
 const SORT_KEY = "zli.pullRequests.sort";
 
+export type PullRequestFilter = "all" | "open" | "merged" | "closed";
+const FILTERS: readonly { value: PullRequestFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "open", label: "Open" },
+  { value: "merged", label: "Merged" },
+  { value: "closed", label: "Closed" },
+];
+
+function inFilter(pullRequest: PullRequestInfo, filter: PullRequestFilter): boolean {
+  if (filter === "all") return true;
+  return pullRequest.state === filter.toUpperCase();
+}
+
+/** Standings worth a word on a row: a failed check to fix, a draft, an approval. The rest show in the icon's color. */
+const WORDED = new Set(["failed", "draft", "approved"]);
+
+/** How many checks passed out of the ones that count, and the tick bar's fill and color. */
+export function checkTicks(
+  pullRequest: PullRequestInfo,
+): { text: string; short: string; style: CSSProperties } | undefined {
+  const checks = (pullRequest.checks ?? []).filter((check) => check.state !== "skipped");
+  if (checks.length === 0) return undefined;
+  const passed = checks.filter((check) => check.state === "passed").length;
+  const failed = checks.some((check) => check.state === "failed");
+  const pending = checks.some((check) => check.state === "pending");
+  const color =
+    pullRequest.state === "MERGED"
+      ? "var(--zli-blue)"
+      : failed
+        ? "var(--zli-red)"
+        : pending
+          ? "var(--zli-working)"
+          : "var(--zli-green)";
+  const text = pending && !failed ? `Running, ${passed} of ${checks.length}` : `${passed} of ${checks.length} checks`;
+  return {
+    text,
+    short: `${passed}/${checks.length}`,
+    style: { "--p": `${Math.round((passed / checks.length) * 100)}%`, "--c": color } as CSSProperties,
+  };
+}
+
 /** Where a pull request stands, as a word, a tone, and a rank for sorting by status (lower needs you sooner). */
 export function standing(pullRequest: PullRequestInfo): { label: string; tone: string; rank: number } {
   if (pullRequest.state === "MERGED") return { label: "Merged", tone: "merged", rank: 4 };
@@ -35,7 +74,8 @@ export function standing(pullRequest: PullRequestInfo): { label: string; tone: s
   if (checks.some((check) => check.state === "failed")) return { label: "Checks failed", tone: "failed", rank: 0 };
   if (checks.some((check) => check.state === "pending")) return { label: "Checks running", tone: "pending", rank: 1 };
   if (pullRequest.isDraft) return { label: "Draft", tone: "draft", rank: 3 };
-  return { label: pullRequest.reviewDecision === "APPROVED" ? "Approved" : "Open", tone: "open", rank: 2 };
+  if (pullRequest.reviewDecision === "APPROVED") return { label: "Approved", tone: "approved", rank: 2 };
+  return { label: "Open", tone: "open", rank: 2 };
 }
 
 const STATUS_GROUPS = ["Checks failed", "Checks running", "Ready to review", "Drafts", "Merged and closed"];
@@ -131,6 +171,7 @@ export function PullRequestsPage({
   onShowAgent(sessionId: string): void;
 }) {
   const entries = usePullRequestEntries();
+  const [filter, setFilter] = useState<PullRequestFilter>("all");
   const [{ sort, direction }, setSortState] = useState<SavedSort>(readSort);
   const setSort = (next: SavedSort) => {
     setSortState(next);
@@ -148,7 +189,11 @@ export function PullRequestsPage({
     const project = projection.projects.find((entry) => entry.projectId === worktree.projectId)?.name;
     if (pullRequest) rows.push({ worktree, pullRequest, project });
   }
-  const groups = groupPullRequests(rows, sort, direction);
+  const groups = groupPullRequests(
+    rows.filter((row) => inFilter(row.pullRequest, filter)),
+    sort,
+    direction,
+  );
   const ordered = groups.flatMap((group) => group.rows);
   const selected =
     rows.find((row) => row.worktree.worktreeId === selectedId) ??
@@ -171,7 +216,7 @@ export function PullRequestsPage({
     const { worktree, pullRequest } = row;
     const project = projection.projects.find((entry) => entry.projectId === worktree.projectId);
     const state = standing(pullRequest);
-    const checks = pullRequest.state === "OPEN" ? checksView(pullRequest) : undefined;
+    const ticks = pullRequest.state === "CLOSED" ? undefined : checkTicks(pullRequest);
     const active = selected?.worktree.worktreeId === worktree.worktreeId;
     return (
       <li key={worktree.worktreeId}>
@@ -181,7 +226,9 @@ export function PullRequestsPage({
           aria-current={active ? "page" : undefined}
           onClick={() => onSelect(worktree.worktreeId)}
         >
-          <Icon name={pullRequest.state === "MERGED" ? "merge" : "pullRequest"} size={15} className="pr-list-icon" />
+          <span className="pr-list-tile" aria-hidden="true">
+            <Icon name={pullRequest.state === "MERGED" ? "merge" : "pullRequest"} size={15} />
+          </span>
           <span className="pr-list-text">
             <span className="pr-list-title">
               <span className="pr-list-name">{pullRequest.title ?? worktree.branch}</span>
@@ -190,21 +237,14 @@ export function PullRequestsPage({
               ) : null}
             </span>
             <span className="pr-list-meta">
+              {/* The icon's color says where it stands; words only when there is something to do or know. */}
+              {WORDED.has(state.tone) ? <span className={`pr-list-word is-${state.tone}`}>{state.label}</span> : null}
               <span className="pr-list-number">#{pullRequest.number}</span>
-              {project && sort !== "project" ? (
-                <span className="pr-list-project">
-                  <ProjectMark project={project} projection={projection} size={11} />
-                  <span>{project.name}</span>
-                </span>
-              ) : null}
-              <span className={`pr-list-state is-${state.tone}`}>{state.label}</span>
-              {checks ? (
-                <span className={`pr-checks-count is-${checks.tone}`} title={`Checks ${checks.headline}`}>
-                  <Icon
-                    name={checks.tone === "failed" ? "alert" : checks.tone === "pending" ? "loader" : "check"}
-                    size={11}
-                  />
-                  {checks.count}
+              {project && sort !== "project" ? <span className="pr-list-project">{project.name}</span> : null}
+              {ticks ? (
+                <span className="pr-list-checks" title={ticks.text}>
+                  <span className="zli-ticks zli-ticks-sm" style={ticks.style} aria-hidden="true" />
+                  <span>{ticks.short}</span>
                 </span>
               ) : null}
             </span>
@@ -245,12 +285,27 @@ export function PullRequestsPage({
             </div>
           ) : null}
         </header>
+        {rows.length > 0 ? (
+          <fieldset className="pr-filter" aria-label="Show pull requests">
+            {FILTERS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={filter === option.value}
+                onClick={() => setFilter(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </fieldset>
+        ) : null}
         <div className="pr-list-scroll">
           {rows.length === 0 ? (
             <p className="pr-list-empty">
               No pull requests yet. When an agent or a buddy opens one from its branch, it shows here.
             </p>
           ) : null}
+          {rows.length > 0 && groups.length === 0 ? <p className="pr-list-empty">No {filter} pull requests.</p> : null}
           {groups.map((group) => (
             <section key={group.label} className="pr-list-section" aria-label={group.label}>
               <h3 className="pr-list-heading">

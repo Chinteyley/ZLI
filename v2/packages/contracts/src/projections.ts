@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BrowserTabProjection } from "./browser.js";
 import {
+  BuddyGroup,
   BuddyMessage,
   BuddyProjection,
   BuddySettings,
@@ -153,6 +154,7 @@ export const RuntimeProjection = z.object({
   buddySettings: BuddySettings.optional(),
   buddyMessages: z.array(BuddyMessage).optional(),
   goals: z.array(GoalProjection).optional(),
+  buddyGroups: z.array(BuddyGroup).optional(),
 });
 export type RuntimeProjection = z.infer<typeof RuntimeProjection>;
 
@@ -215,16 +217,19 @@ export function removeSession(
   };
 }
 
-/** Streamed assistant text for one turn extends that turn's bubble instead of adding a new one. */
+/**
+ * Streamed assistant text for one turn extends that turn's bubble instead of adding a new one. A shown page
+ * or image stands alone: text after it starts a new bubble, so the reply reads in the order it came.
+ */
 export function appendThreadMessage(
   messages: readonly ThreadMessageProjection[],
   message: ThreadMessageProjection,
 ): ThreadMessageProjection[] {
-  if (message.role === "assistant" && message.turnId) {
+  if (message.role === "assistant" && message.turnId && !message.visual) {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const candidate = messages[index];
       if (!candidate || candidate.threadId !== message.threadId) continue;
-      if (candidate.role === "assistant" && candidate.turnId === message.turnId) {
+      if (candidate.role === "assistant" && candidate.turnId === message.turnId && !candidate.visual) {
         const merged = { ...candidate, text: candidate.text + message.text };
         return [...messages.slice(0, index), merged, ...messages.slice(index + 1)];
       }

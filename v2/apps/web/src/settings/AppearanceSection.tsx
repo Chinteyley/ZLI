@@ -83,6 +83,7 @@ const builtInChoices: readonly { id: string; name: string; hint: string; preview
   { id: "daylight", name: "Light", hint: "White", preview: [THEMES.daylight] },
   { id: "onyx", name: "Dark", hint: "Pure black", preview: [THEMES.onyx] },
   { id: "midnight", name: "Midnight", hint: "Soft charcoal", preview: [THEMES.midnight] },
+  { id: "tide", name: "Tide", hint: "ZLI's own blue", preview: [THEMES.tide] },
 ];
 
 /** A built-in choice. System shows Light and Dark split down the middle. */
@@ -198,11 +199,10 @@ function LayoutPreview({ layout }: { layout: WindowLayout }) {
 }
 
 const backdropHints: Record<BackdropStyle, string> = {
-  glow: "A faint wash of your color along the bottom edge.",
-  dots: "Fine dots of your color rise from the bottom of the chat.",
-  dither: "Square pixels of your color gather in the corners.",
-  aurora: "A soft glow of your color with fine grain.",
-  halftone: "Round dots that grow toward the corners.",
+  contour: "Thin map lines rising from the bottom right, fading before the text.",
+  dither: "A glow from the bottom and the top-right corner, in small square pixels of two shades.",
+  dial: "A large ring of ticks in the bottom-right corner, part of it lit.",
+  wave: "A wave of round dots along the bottom that grow with the swell.",
   image: "Your own picture, as a photo, blurred, dithered, or in halftone.",
   off: "The plain surface, with no background.",
 };
@@ -222,6 +222,9 @@ function resetBackdropColor() {
 /** Where Custom starts when the person had the theme color: a calm blue. */
 const THEME_ACCENT_FALLBACK = "#4a6fdc";
 
+/** Previews are drawn as a chat this wide, scaled down, so each shows its whole look. */
+const PREVIEW_FRAME_WIDTH = 560;
+
 /** A small view of one background, drawn the way the chat draws it. */
 function BackdropPreview({ backdrop, hasImage }: { backdrop: ChatBackdrop; hasImage: boolean }) {
   const empty = backdrop.style === "off" || (backdrop.style === "image" && !hasImage);
@@ -230,7 +233,7 @@ function BackdropPreview({ backdrop, hasImage }: { backdrop: ChatBackdrop; hasIm
       {empty ? (
         <span className="backdrop-preview-off">{backdrop.style === "image" ? "Your picture" : "None"}</span>
       ) : (
-        <BackdropCanvas backdrop={backdrop} />
+        <BackdropCanvas backdrop={backdrop} frameWidth={PREVIEW_FRAME_WIDTH} />
       )}
     </span>
   );
@@ -413,6 +416,14 @@ function ChatBackgroundSettings({ name }: { name: string }) {
               <span className="type-size-value">{chatBackdrop.intensity}%</span>
             </span>
           </SettingsRow>
+          {drawn ? (
+            <Switch
+              label="Animate while the agent works"
+              hint="The background drifts slowly while an agent is working and comes to rest when it stops. Off keeps it still. It also stays still when your system asks for less motion."
+              checked={chatBackdrop.animate}
+              onChange={(animate) => setBackdrop({ animate })}
+            />
+          ) : null}
         </SettingsGroup>
       )}
     </>

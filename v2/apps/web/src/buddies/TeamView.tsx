@@ -4,13 +4,11 @@ import {
   type GoalProjection,
   isBuddyHome,
   MAX_TEAM_TASKS,
-  primaryBuddy,
   type RuntimeProjection,
   type TaskProjection,
   type TeamPlanTask,
   type TeamState,
   type TeamTaskState,
-  teamDefaults,
   teamsOf,
   teamTaskState,
 } from "@zli-v2/contracts";
@@ -25,7 +23,6 @@ import { BuddyAvatar } from "../teammates/BuddyAvatar.js";
 import { lookOf } from "../teammates/pixelBuddies.js";
 import { Button, IconButton } from "../ui/Button.js";
 import { Select } from "../ui/Field.js";
-import { Switch } from "../ui/Switch.js";
 import { friendlySteps } from "./stepLabel.js";
 import type { Run } from "./useRun.js";
 import "./teamView.css";
@@ -596,136 +593,4 @@ function CombinedDiff({
       </ul>
     </div>
   );
-}
-
-/* ---------- New team ---------- */
-
-/**
- * Start a team: the goal, who works on it (or let the lead pick), where, and whether the plan starts at once.
- * Primary leads it.
- */
-export function NewTeam({
-  projection,
-  run,
-  projectId,
-  onCreated,
-}: {
-  projection: RuntimeProjection;
-  run: Run;
-  projectId: string | undefined;
-  onCreated(goalId: string): void;
-}) {
-  const people = buddiesInOrder(projection);
-  const lead = primaryBuddy(projection) ?? people[0];
-  const projects = projection.projects.filter((project) => !isBuddyHome(project));
-  const [text, setText] = useState("");
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [where, setWhere] = useState(
-    projectId && projects.some((project) => project.projectId === projectId)
-      ? projectId
-      : (projects[0]?.projectId ?? ""),
-  );
-  const [autoStart, setAutoStart] = useState(teamDefaults(projection.buddySettings).autoStart);
-  const [busy, setBusy] = useState(false);
-  const start = async () => {
-    const goal = text.trim();
-    if (!goal || !lead || !where || busy) return;
-    setBusy(true);
-    const goalId = makeCommandId();
-    const ok = await run({
-      type: "goal.create",
-      goal: {
-        goalId,
-        buddyId: lead.buddyId,
-        text: goal,
-        projectId: where,
-        team: { autoStart, ...(picked.size > 0 ? { buddyIds: [...picked] } : {}) },
-      },
-    });
-    setBusy(false);
-    if (ok) onCreated(goalId);
-  };
-  const toggle = (buddyId: string) =>
-    setPicked((current) => {
-      const next = new Set(current);
-      if (next.has(buddyId)) next.delete(buddyId);
-      else next.add(buddyId);
-      return next;
-    });
-  return (
-    <form
-      className="team-view team-new"
-      aria-label="New team"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void start();
-      }}
-    >
-      <header className="team-head">
-        <h2 className="team-goal">New team</h2>
-      </header>
-      <p className="team-hint">
-        {lead?.name ?? "Primary"} plans the goal into tasks, each buddy works in its own branch, and the work comes back
-        merged on one branch.
-      </p>
-      <textarea
-        className="input team-new-goal"
-        aria-label="Goal"
-        rows={3}
-        maxLength={4_000}
-        placeholder="What should the team do? Like: add dark mode to Settings, with tests"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <section className="team-section" aria-label="Who works on it">
-        <h3 className="team-heading">Who works on it</h3>
-        <div className="team-picks">
-          <button
-            type="button"
-            className={`team-pick${picked.size === 0 ? " is-on" : ""}`}
-            aria-pressed={picked.size === 0}
-            onClick={() => setPicked(new Set())}
-          >
-            Let {lead?.name ?? "Primary"} pick
-          </button>
-          {people
-            .filter((buddy) => buddy.buddyId !== lead?.buddyId)
-            .map((buddy) => (
-              <button
-                key={buddy.buddyId}
-                type="button"
-                className={`team-pick${picked.has(buddy.buddyId) ? " is-on" : ""}`}
-                aria-pressed={picked.has(buddy.buddyId)}
-                onClick={() => toggle(buddy.buddyId)}
-              >
-                <Face buddy={buddy} size={16} />
-                {buddy.name}
-              </button>
-            ))}
-        </div>
-      </section>
-      <div className="team-new-row">
-        {projects.length > 1 ? (
-          <Select
-            label="Project"
-            value={where}
-            className="team-plan-buddy"
-            options={projects.map((project) => ({ value: project.projectId, label: project.name }))}
-            onChange={setWhere}
-          />
-        ) : null}
-        <Switch checked={autoStart} onChange={setAutoStart} label="Start the plan without checking it first" />
-        <span className="team-spacer" />
-        <Button type="submit" variant="primary" loading={busy} disabled={!text.trim() || !where || !lead}>
-          Start team
-        </Button>
-      </div>
-      {projects.length === 0 ? <p className="team-hint">Add a project first. Teams work on code.</p> : null}
-    </form>
-  );
-}
-
-/** The teams going now, newest first, for the sidebar and the buddy list. */
-export function liveTeams(projection: RuntimeProjection): Team[] {
-  return teamsOf(projection).filter((team) => team.status === "working" || team.status === "needs_you");
 }

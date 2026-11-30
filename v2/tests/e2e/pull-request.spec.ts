@@ -14,6 +14,7 @@ import {
   openCreateWorktree,
   openNewAgentOptions,
   togglePanel,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 const execFileAsync = promisify(execFile);
@@ -153,9 +154,7 @@ test("creates a draft pull request from the Changes panel and opens it", async (
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("feature");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /feature/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "feature");
     const worktreePath = join(`${repo}-worktrees`, "feature");
     await writeFile(join(worktreePath, "greeting.txt"), "hello from the feature branch\n", "utf8");
 
@@ -255,9 +254,7 @@ test("shows a pull request's checks and sends a failed check's log to an agent",
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("checks");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /checks/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "checks");
 
     await openNewAgentOptions(page);
     const newAgent = page.getByRole("dialog", { name: "New agent" });
@@ -361,9 +358,7 @@ test("reads a pull request's review comments and sends the picked ones to an age
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("reviewed");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /reviewed/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "reviewed");
 
     await openNewAgentOptions(page);
     const newAgent = page.getByRole("dialog", { name: "New agent" });
@@ -466,9 +461,7 @@ test("replies to and resolves a review thread, approves, and turns auto-merge on
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("reviewing");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /reviewing/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "reviewing");
 
     await togglePanel(page, "Changes");
     await page.getByRole("button", { name: "Refresh changes" }).click();

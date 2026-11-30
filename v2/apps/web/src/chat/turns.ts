@@ -22,14 +22,17 @@ export type ChatTurns = {
 };
 
 const isUser = (item: TimelineItem) => item.kind === "message" && item.message.role === "user";
-const isReply = (item: TimelineItem) => item.kind === "message" && item.message.role === "assistant";
+const isReply = (item: TimelineItem) =>
+  item.kind === "message" && item.message.role === "assistant" && !item.message.visual;
+/** A page or image the agent showed. It never folds away with the steps around it. */
+const isShown = (item: TimelineItem) => item.kind === "message" && item.message.visual !== undefined;
 
 /**
- * Splits the timeline into turns at each message the person sent. In every turn but the latest,
- * the steps and the remarks between them fold into one row, so what stays in view is the question
- * and the answer. The latest turn stays open: it is the one being read or still running.
+ * Splits the timeline into turns at each message the person sent. Once a turn is done, its steps and the
+ * remarks between them fold into one row, so what stays in view is the question and the answer. The latest
+ * turn stays open while the agent is still on it, so its work can be watched.
  */
-export function groupTurns(timeline: readonly TimelineItem[]): ChatTurns {
+export function groupTurns(timeline: readonly TimelineItem[], latestDone = false): ChatTurns {
   const rows: ChatRow[] = [];
   const replies = new Map<number, string>();
   const prompts: ChatTurns["prompts"] = [];
@@ -59,7 +62,7 @@ export function groupTurns(timeline: readonly TimelineItem[]): ChatTurns {
       else if (isReply(item)) {
         lastReply = index;
         parts.push(item.message.text.trim());
-      } else others.push(index);
+      } else if (!isShown(item)) others.push(index);
     }
     if (first && isUser(first) && first.kind === "message" && parts.length > 0) {
       const prompt = prompts.find((entry) => entry.id === first.message.messageId);
@@ -69,13 +72,18 @@ export function groupTurns(timeline: readonly TimelineItem[]): ChatTurns {
     if (lastReply > lastWork && parts.length > 0) replies.set(lastReply, parts.join("\n\n"));
 
     // A note from another agent or the system in the middle of the steps keeps the turn open, so it is never hidden.
-    const foldEnd = !latest && foldable && lastWork >= bodyStart ? lastWork : -1;
+    const foldEnd = (!latest || latestDone) && foldable && lastWork >= bodyStart ? lastWork : -1;
+    const shownInFold: number[] = [];
     if (foldEnd >= 0) {
       const indexes: number[] = [];
       const activities: ThreadActivityProjection[] = [];
       for (let index = bodyStart; index <= foldEnd; index += 1) {
         const item = timeline[index];
         if (!item) continue;
+        if (isShown(item)) {
+          shownInFold.push(index);
+          continue;
+        }
         indexes.push(index);
         if (item.kind === "work") activities.push(...item.activities);
       }
@@ -87,6 +95,7 @@ export function groupTurns(timeline: readonly TimelineItem[]): ChatTurns {
         activities,
       });
     }
+    for (const index of shownInFold) rows.push({ kind: "item", index });
     for (let index = Math.max(bodyStart, foldEnd + 1); index < end; index += 1) rows.push({ kind: "item", index });
   });
   return { rows, replies, prompts, latestStart: starts.at(-1) ?? 0 };

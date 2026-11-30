@@ -11,6 +11,7 @@ import {
   launchDesktop,
   openCreateWorktree,
   togglePanel,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("creates, switches, renames, and deletes branches from the Changes panel", async () => {
@@ -29,9 +30,7 @@ test("creates, switches, renames, and deletes branches from the Changes panel", 
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("feature");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /feature/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "feature");
     const worktreePath = join(`${repo}-worktrees`, "feature");
     // The app reads this worktree's status in the background, and git refuses to write while it holds index.lock,
     // so each commit is tried again until the lock is free.
@@ -49,7 +48,7 @@ test("creates, switches, renames, and deletes branches from the Changes panel", 
     await togglePanel(page, "Changes");
     await expect(page.getByRole("button", { name: "Push, 1 to push" })).toBeVisible({ timeout: 30_000 });
 
-    // A new branch, checked out at once; the sidebar follows the worktree onto it.
+    // A new branch, checked out at once; the branch button follows the worktree onto it.
     await page.getByRole("button", { name: "Branch feature" }).click();
     const menu = page.getByRole("dialog", { name: "Branches" });
     await expect(menu.getByRole("option", { name: /feature/u }).first()).toContainText("↑1");
@@ -59,7 +58,6 @@ test("creates, switches, renames, and deletes branches from the Changes panel", 
     await expect(menu).toHaveCount(0);
     await expect(page.getByText("Created topic and switched to it.")).toBeVisible();
     await expect.poll(() => git(worktreePath, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("topic");
-    await expect(page.locator(".worktree-name", { hasText: "topic" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Branch topic" })).toBeVisible();
 
     // main is checked out in the project folder, so it can be neither checked out nor deleted here.
@@ -72,7 +70,7 @@ test("creates, switches, renames, and deletes branches from the Changes panel", 
     await menu.getByLabel("Find a branch").press("Enter");
     await expect(menu).toHaveCount(0);
     await expect.poll(() => git(worktreePath, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("feature");
-    await expect(page.locator(".worktree-name", { hasText: "feature" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Branch feature" })).toBeVisible();
 
     await page.getByRole("button", { name: "Branch feature" }).click();
     await menu.getByLabel("Find a branch").fill("topic");
