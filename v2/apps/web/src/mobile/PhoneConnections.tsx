@@ -9,11 +9,11 @@ import {
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import type { MobileBridge } from "../runtime/bridge.js";
+import { qrPath } from "../settings/mobileAccessView.js";
 import { Button } from "../ui/Button.js";
 import { Field } from "../ui/Field.js";
 import { Icon } from "../ui/Icon.js";
 import { Segmented } from "../ui/Segmented.js";
-import { qrPath } from "../settings/mobileAccessView.js";
 import { connectionLabel, deviceStateLabel, errorText, phoneStateHint } from "./mobile.js";
 
 type Mode = "qr" | "pair" | "connect";

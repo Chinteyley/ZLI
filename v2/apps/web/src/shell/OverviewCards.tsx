@@ -7,11 +7,9 @@ import type {
   ThreadProjection,
   WorktreeProjection,
 } from "@zli-v2/contracts";
-import { type ReactNode, useCallback, useId, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useCallback, useId, useMemo, useState } from "react";
 
 import { providerDisplayName } from "../agent/providers.js";
-import { type CompactAction, useCompactActionFor } from "../chat/compactAction.js";
-import { withKnownWindow } from "../chat/compaction.js";
 import { OpenInButton } from "../files/OpenInButton.js";
 import { changeTotals } from "../review/changes.js";
 import { openExternalLink } from "../review/links.js";
@@ -24,7 +22,6 @@ import { Button, IconButton } from "../ui/Button.js";
 import { Collapse } from "../ui/Collapse.js";
 import { Icon, type IconName } from "../ui/Icon.js";
 import { modelOptions } from "../ui/ModelMark.js";
-import { type ContextUsage, formatTokens, latestContext } from "../usage/usage.js";
 import {
   type ChecksView,
   checksView,
@@ -33,21 +30,18 @@ import {
   mcpUsage,
   type OverviewCardId,
   type PullRequestTone,
-  percent,
   pullRequestStateLabel,
   pullRequestTone,
   readCollapsedCards,
-  sessionTokens,
-  type TokenRow,
   writeCollapsedCards,
 } from "./overview.js";
 import { type RunningEntry, useRunning } from "./running.js";
 import "./overview.css";
 
-/** Past this share of the window the agent will soon compact or stop, so the bar turns amber. */
-const NEARLY_FULL = 0.85;
 /** Checks shown before "Show more". */
 const CHECKS_SHOWN = 5;
+/** Changed files listed under the totals; the rest are a click away in Changes. */
+const TOP_FILES = 3;
 
 type Tone = "accent" | "green" | "red" | "amber" | "muted";
 
@@ -68,19 +62,27 @@ export type OverviewData = {
   changes?: {
     pullRequest?: PullRequestInfo | undefined;
     /** Files changed in the worktree and not committed yet, with their line counts when the review has them. */
-    local?: { files: number; additions?: number; deletions?: number } | undefined;
+    local?:
+      | {
+          files: number;
+          additions?: number;
+          deletions?: number;
+          /** The files with the most changed lines, most first, when the review has them. */
+          top?: readonly ChangedFile[];
+        }
+      | undefined;
     conflicts?: number | undefined;
     /** Commits the tracked branch does not have yet. */
     toPush?: number | undefined;
   };
   checks?: ChecksView | undefined;
-  context?: ContextUsage | undefined;
-  tokens?: { total: number; rows: TokenRow[] } | undefined;
-  compact?: CompactAction | undefined;
   mcps: McpUse[];
   /** Servers, apps, and long commands running for the chat. */
   running: readonly RunningEntry[];
 };
+
+/** One changed file and its line counts. */
+export type ChangedFile = { path: string; additions: number; deletions: number };
 
 /** Where the overview's data comes from: the chat in view and its worktree. */
 export type OverviewSource = {
@@ -114,16 +116,11 @@ export function useOverviewData({ worktree, project, session, accountName, revie
     () => (thread ? conversationThreads(thread, threads).map((entry) => entry.threadId) : []).join(" "),
     [thread, threads],
   );
-  const usage = useRuntimeSelector(
-    useCallback((value: RuntimeProjection | undefined) => entriesForThreads(value?.usage, chainKey), [chainKey]),
-    shallowArrayEqual,
-  );
   const activities = useRuntimeSelector(
     useCallback((value: RuntimeProjection | undefined) => entriesForThreads(value?.activities, chainKey), [chainKey]),
     shallowArrayEqual,
   );
   const pullRequestStatus = usePullRequestEntry(worktree?.worktreeId)?.status;
-  const compact = useCompactActionFor(thread?.threadId);
   const running = useRunning({
     worktreeId: worktree?.worktreeId,
     chainKey,
@@ -132,11 +129,6 @@ export function useOverviewData({ worktree, project, session, accountName, revie
   });
 
   return useMemo(() => {
-    const threadId = thread?.threadId;
-    // The context is the current thread's: an earlier agent's window says nothing about this one.
-    const context = threadId
-      ? withKnownWindow(latestContext(usage.filter((record) => record.threadId === threadId)), thread?.model)
-      : undefined;
     const modelLabel = thread?.model
       ? (() => {
           const found = providers?.find((entry) => entry.provider === thread.provider);
@@ -151,6 +143,13 @@ export function useOverviewData({ worktree, project, session, accountName, revie
       threads.find((entry) => entry.threadId === chainKey.split(" ")[0])?.createdAt ?? session?.createdAt;
     const files = review ? review.files.length : pullRequestStatus?.uncommittedFiles;
     const lines = review && review.files.length > 0 ? changeTotals(review.files) : undefined;
+    const top = review
+      ? review.files
+          .filter((file) => !file.binary && file.additions + file.deletions > 0)
+          .sort((left, right) => right.additions + right.deletions - (left.additions + left.deletions))
+          .slice(0, TOP_FILES)
+          .map(({ path, additions, deletions }) => ({ path, additions, deletions }))
+      : [];
     const pullRequest = pullRequestStatus?.pullRequest;
     const conflicts = review?.state === "conflicted" ? review.conflictFiles.length : undefined;
     const toPush = pullRequestStatus?.upstream?.ahead;
@@ -186,7 +185,13 @@ export function useOverviewData({ worktree, project, session, accountName, revie
             changes: {
               pullRequest,
               ...(files !== undefined && files > 0
-                ? { local: { files, ...(lines ? { additions: lines.additions, deletions: lines.deletions } : {}) } }
+                ? {
+                    local: {
+                      files,
+                      ...(lines ? { additions: lines.additions, deletions: lines.deletions } : {}),
+                      ...(top.length > 0 ? { top } : {}),
+                    },
+                  }
                 : {}),
               ...(conflicts ? { conflicts } : {}),
               ...(toPush ? { toPush } : {}),
@@ -194,9 +199,6 @@ export function useOverviewData({ worktree, project, session, accountName, revie
           }
         : {}),
       checks: checksView(pullRequest),
-      context,
-      tokens: sessionTokens(usage),
-      compact,
       mcps: mcpUsage(activities),
       running,
     };
@@ -205,11 +207,9 @@ export function useOverviewData({ worktree, project, session, accountName, revie
     session,
     threads,
     chainKey,
-    usage,
     activities,
     providers,
     pullRequestStatus,
-    compact,
     worktree,
     project,
     accountName,
@@ -240,7 +240,7 @@ export type OverviewGit = {
 
 /**
  * The overview's cards, one column of them: where the chat runs, what runs for it, what it changed, how its
- * checks went, how full its context is, and what it reached for. A card shows only when something reports it,
+ * checks went, and what it reached for. How full the context is lives in the composer's ring. A card shows only when something reports it,
  * and a folded card stays folded. The chat's computer column renders these.
  */
 export function OverviewCards({
@@ -270,20 +270,13 @@ export function OverviewCards({
     if (bridge) void openExternalLink(bridge, url);
   };
 
-  const card = (id: OverviewCardId, title: string, meta: ReactNode, body: ReactNode, action?: ReactNode) => (
-    <OverviewCard
-      key={id}
-      title={title}
-      meta={meta}
-      action={action}
-      collapsed={collapsed.has(id)}
-      onToggle={() => toggle(id)}
-    >
+  const card = (id: OverviewCardId, title: string, meta: ReactNode, body: ReactNode) => (
+    <OverviewCard key={id} title={title} meta={meta} collapsed={collapsed.has(id)} onToggle={() => toggle(id)}>
       {body}
     </OverviewCard>
   );
 
-  const { environment, checks, context, tokens, compact, mcps, running } = data;
+  const { environment, checks, mcps, running } = data;
   const openUrl = onOpenUrl ?? openLink;
   const stopTerminal = (terminalId: string) =>
     dispatch({ protocolVersion: 1, commandId: makeCommandId(), command: { type: "terminal.stop", terminalId } });
@@ -345,15 +338,6 @@ export function OverviewCards({
     checks
       ? card("checks", "Checks", <ChecksCount checks={checks} />, <ChecksBody checks={checks} onOpenLink={openLink} />)
       : null,
-    context
-      ? card(
-          "context",
-          "Context",
-          null,
-          <ContextBody context={context} tokens={tokens} compact={compact} />,
-          compact ? <CompactButton action={compact} /> : null,
-        )
-      : null,
     mcps.length > 0
       ? card(
           "mcps",
@@ -379,14 +363,12 @@ export function OverviewCards({
 function OverviewCard({
   title,
   meta,
-  action,
   collapsed,
   onToggle,
   children,
 }: {
   title: string;
   meta: ReactNode;
-  action?: ReactNode;
   collapsed: boolean;
   onToggle(): void;
   children: ReactNode;
@@ -406,7 +388,6 @@ function OverviewCard({
           <Icon name="chevronDown" size={12} className="ov-card-chevron" />
           {meta ? <span className="ov-card-meta">{meta}</span> : null}
         </button>
-        {action ? <span className="ov-card-action">{action}</span> : null}
       </header>
       <Collapse open={!collapsed}>
         <div className="ov-card-body" id={bodyId}>
@@ -574,7 +555,7 @@ function ChangesBody({
           </li>
         ) : null}
         {local ? (
-          <li>
+          <li className="ov-local">
             <button type="button" className="ov-row is-button" onClick={() => onOpen("review")}>
               <Icon name="diff" size={14} className="ov-row-icon" />
               <span className="ov-row-name">
@@ -587,6 +568,18 @@ function ChangesBody({
                 </span>
               ) : null}
             </button>
+            <DiffTicks additions={local.additions} deletions={local.deletions} />
+            {local.top ? (
+              <ul className="ov-files" aria-label="Most changed files">
+                {local.top.map((file) => (
+                  <li key={file.path} className="ov-file" data-tooltip={file.path}>
+                    <span className="ov-file-name">{fileName(file.path)}</span>
+                    <span className="ov-add">+{count(file.additions)}</span>
+                    <span className="ov-del">−{count(file.deletions)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </li>
         ) : null}
         {toPush ? (
@@ -610,6 +603,67 @@ function ChangesBody({
       </ul>
       {foot ? <div className="ov-card-foot">{foot}</div> : null}
     </>
+  );
+}
+
+/** The last part of a path, which is what tells changed files apart at a glance. */
+function fileName(path: string): string {
+  return path.split(/[\\/]/u).filter(Boolean).at(-1) ?? path;
+}
+
+/** Added lines against deleted ones as one tick bar: green ticks for the added share, red for the rest. */
+function DiffTicks({ additions, deletions }: { additions: number | undefined; deletions: number | undefined }) {
+  if (additions === undefined) return null;
+  const total = additions + (deletions ?? 0);
+  if (total === 0) return null;
+  return (
+    <span
+      className="zli-ticks zli-ticks-sm ov-diff-ticks"
+      aria-hidden="true"
+      style={{ "--p": `${Math.round((additions / total) * 1000) / 10}%` } as CSSProperties}
+    />
+  );
+}
+
+/**
+ * The changes as a white block in the computer column's well: the pull request, what is not committed yet with
+ * the most changed files, and Review, which opens the Changes panel.
+ */
+export function ChangesBlock({
+  changes,
+  reading,
+  pullRequestAction,
+  onOpen,
+}: {
+  changes: NonNullable<OverviewData["changes"]>;
+  reading: boolean;
+  pullRequestAction?: ReactNode;
+  onOpen(pane: "review" | "pullRequest"): void;
+}) {
+  return (
+    <section className="zli-block env-block env-changes" aria-label="Changes">
+      <header className="env-block-head">
+        <h3 className="env-block-title">Changes</h3>
+        {changes.pullRequest ? <PullRequestState pullRequest={changes.pullRequest} /> : null}
+        <Button
+          size="xs"
+          variant="ghost"
+          className="env-block-action"
+          aria-label="Review changes"
+          tooltip="Open the Changes panel"
+          onClick={() => onOpen("review")}
+        >
+          Review
+        </Button>
+      </header>
+      <ChangesBody
+        changes={changes}
+        reading={reading}
+        pullRequestAction={pullRequestAction}
+        foot={null}
+        onOpen={onOpen}
+      />
+    </section>
   );
 }
 
@@ -661,80 +715,6 @@ function ChecksBody({ checks, onOpenLink }: { checks: ChecksView; onOpenLink(url
         </button>
       ) : null}
     </>
-  );
-}
-
-export function CompactButton({ action }: { action: CompactAction }) {
-  return (
-    <Button
-      size="xs"
-      variant="ghost"
-      disabled={action.status !== "ready"}
-      loading={action.status === "compacting"}
-      tooltip={action.status === "unavailable" ? action.note : undefined}
-      onClick={action.run}
-    >
-      {action.status === "compacting" ? "Compacting…" : "Compact now"}
-    </Button>
-  );
-}
-
-export function ContextBody({
-  context,
-  tokens,
-  compact,
-}: {
-  context: ContextUsage;
-  tokens: OverviewData["tokens"];
-  compact: CompactAction | undefined;
-}) {
-  const share = context.window ? Math.min(1, context.tokens / context.window) : undefined;
-  const note =
-    compact && compact.status !== "unavailable"
-      ? (compact.note ??
-        (compact.autoAt !== undefined ? `Compacts by itself at ${Math.round(compact.autoAt * 100)}%.` : undefined))
-      : undefined;
-  return (
-    <div className="ov-context">
-      <div className="ov-context-line">
-        <span className="ov-context-big">
-          {share !== undefined ? `${percent(share)} used` : `${formatTokens(context.tokens)} used`}
-        </span>
-        {context.window ? (
-          <span className="ov-context-of">
-            {formatTokens(context.tokens)} / {formatTokens(context.window)}
-          </span>
-        ) : null}
-      </div>
-      {share !== undefined ? (
-        <div
-          className={`ov-bar${share >= NEARLY_FULL ? " is-full" : ""}`}
-          // The share is written out above; the bar only draws it.
-          aria-hidden="true"
-        >
-          <span style={{ width: `${Math.max(share * 100, 1)}%` }} />
-        </div>
-      ) : null}
-      {note ? <p className="ov-note">{note}</p> : null}
-      {tokens ? (
-        <div className="ov-tokens">
-          <div className="ov-tokens-head">
-            <span>Session usage</span>
-            <span className="ov-num">{formatTokens(tokens.total)} tokens</span>
-          </div>
-          <ul className="ov-rows">
-            {tokens.rows.map((row) => (
-              <li key={row.id} className="ov-row">
-                <span className={`ov-token-dot is-${row.id}`} aria-hidden="true" />
-                <span className="ov-row-name">{row.label}</span>
-                <span className="ov-row-value ov-num">{formatTokens(row.tokens)}</span>
-                <span className="ov-row-share ov-num">{percent(row.share)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -796,8 +776,10 @@ export function RunningBody({
             )}
             {terminalId ? (
               <Button
-                variant="ghost"
+                variant="danger"
                 size="xs"
+                icon="stop"
+                className="ov-stop"
                 loading={stopping.has(terminalId)}
                 tooltip="Stop the terminal that runs it"
                 onClick={() => stop(terminalId)}

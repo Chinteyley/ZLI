@@ -79,7 +79,7 @@ export function BestOfPopover({
 
   const count = runs.length;
   return (
-    <div ref={ref} className="best-of" role="dialog" aria-label="Send as Best of N" onKeyDown={onKeyDown}>
+    <div ref={ref} className="best-of zli-glass" role="dialog" aria-label="Send as Best of N" onKeyDown={onKeyDown}>
       <div className="best-of-head">
         <Icon name="split" size={14} />
         <span className="best-of-title">Best of N</span>

@@ -23,6 +23,7 @@ import type {
   ProviderSessionStart,
   ProviderTurnInput,
 } from "./ProviderService.js";
+import type { ReasoningState } from "./ReasoningMemory.js";
 import { type ProviderActivity, toolActivity } from "./toolActivity.js";
 
 export type AcpProviderKind = Exclude<ProviderKind, "codex" | "claude-code" | "cursor-agent" | "droid">;
@@ -61,7 +62,7 @@ type AcpSessionClient = Pick<
   AcpClient,
   "sendTurn" | "interruptTurn" | "respondToPermission" | "transcript" | "subscribe" | "close"
 > &
-  Partial<Pick<AcpClient, "reasoningEfforts" | "agentSessionId">>;
+  Partial<Pick<AcpClient, "reasoningEfforts" | "reasoningEffort" | "modelId" | "agentSessionId">>;
 type ClientStart = Pick<
   ProviderSessionStart,
   "cwd" | "permissionMode" | "model" | "worktreeId" | "account" | "resumeSessionId" | "trustedProjectPath"
@@ -142,10 +143,7 @@ export class AcpProviderAdapter implements ProviderAdapter {
       ...(input.resumeSessionId ? { resumeSessionId: input.resumeSessionId } : {}),
       ...(input.trustedProjectPath ? { trustedProjectPath: input.trustedProjectPath } : {}),
     });
-    // Agents name their own levels; only ones the runtime can carry and pass back are offered.
-    const reasoningEfforts = (client.reasoningEfforts ?? [])
-      .filter((level) => ReasoningEffort.safeParse(level).success)
-      .slice(0, 20);
+    const reasoningEfforts = offeredLevels(client);
     const providerSessionId = client.agentSessionId;
     const session: ProviderSession = {
       threadId: input.threadId,
@@ -158,6 +156,18 @@ export class AcpProviderAdapter implements ProviderAdapter {
     const unsubscribe = client.subscribe((event) => this.onAcpEvent(input.threadId, input.cwd, event));
     this.sessions.set(input.threadId, { session, client, unsubscribe });
     return session;
+  }
+
+  /** The model the session runs now and the levels it takes; both can change when a turn switches models. */
+  reasoningState(input: { threadId: ThreadId }): ReasoningState | undefined {
+    const client = this.sessions.get(input.threadId)?.client;
+    if (!client) return undefined;
+    const current = client.reasoningEffort;
+    return {
+      model: client.modelId,
+      levels: offeredLevels(client),
+      ...(current && current !== AGENT_DEFAULT_LEVEL ? { current } : {}),
+    };
   }
 
   async sendTurn(input: ProviderTurnInput): Promise<{ turnId: string }> {
@@ -331,3 +341,19 @@ function chosenOption(decision: unknown): string | undefined {
   const optionId = (decision as Record<string, unknown>).optionId;
   return typeof optionId === "string" && optionId.length > 0 ? optionId : undefined;
 }
+
+/** OpenCode lists "default" among its levels for "the model's own"; ZLI offers that as sending no level. */
+const AGENT_DEFAULT_LEVEL = "default";
+
+/**
+ * Agents name their own levels; only ones the runtime can carry and pass back are offered. A list that is only
+ * "off" (Goose, for a model that cannot think) is no choice at all, so nothing is offered.
+ */
+function offeredLevels(client: Partial<Pick<AcpClient, "reasoningEfforts">>): string[] {
+  const levels = (client.reasoningEfforts ?? [])
+    .filter((level) => level !== AGENT_DEFAULT_LEVEL && ReasoningEffort.safeParse(level).success)
+    .slice(0, 20);
+  return levels.every((level) => NO_REASONING.has(level.toLowerCase())) ? [] : levels;
+}
+
+const NO_REASONING = new Set(["off", "none"]);

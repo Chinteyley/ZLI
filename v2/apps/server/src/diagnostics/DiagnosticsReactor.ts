@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { CommandId, type RuntimeEventEnvelope } from "@zli-v2/contracts";
 
 import type { Engine } from "../orchestration/Engine.js";
-import { createSupportBundle, SupportBundleError } from "./SupportBundle.js";
 import { StructuredLogger } from "./StructuredLogger.js";
+import { createSupportBundle, SupportBundleError } from "./SupportBundle.js";
 
 export class DiagnosticsReactor {
   private readonly tasks = new Set<Promise<void>>();

@@ -36,15 +36,17 @@ test("shows each step live between the reply's text, and stops a turn from the c
     await expect(status).toHaveCount(0, { timeout: 20_000 });
 
     const log = page.getByRole("log", { name: "Agent conversation" });
-    const order = await log.locator(".chat-message-assistant, .work-steps").evaluateAll((nodes) =>
-      nodes.map((node) => {
-        if (node.classList.contains("work-steps")) return "steps";
-        // The reply's footer ("Worked for 15s") is not part of its text.
-        const text = node.cloneNode(true) as HTMLElement;
-        for (const footer of text.querySelectorAll(".chat-reply-time")) footer.remove();
-        return (text.textContent ?? "").trim();
-      }),
-    );
+    // A finished turn folds its steps and remarks under "Worked for …"; opening it shows them in order.
+    const fold = log.locator(".turn-fold-row");
+    await expect(fold).toContainText("Worked for");
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(log.locator(".turn-fold-body .work-steps")).toHaveCount(2);
+    const order = await log
+      .locator(".chat-message-assistant, .work-steps")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => (node.classList.contains("work-steps") ? "steps" : (node.textContent ?? "").trim())),
+      );
     expect(order).toEqual([
       "I'll look at the routes first.",
       "steps",
@@ -52,12 +54,12 @@ test("shows each step live between the reply's text, and stops a turn from the c
       "steps",
       "Done. The route now handles empty input and the tests pass.",
     ]);
-    const explored = log.getByRole("button", { name: /Explored 2 files, 1 search/u });
+    const explored = log.getByRole("button", { name: /^Explored 2 files, 1 search/u });
     await explored.click();
     await expect(log.getByText("Read src/routes.ts")).toBeVisible();
     await expect(log.getByRole("button", { name: "Open src/routes.ts" })).toContainText("+4-1");
     await expect(log.getByText("Edit 5 lines")).toBeVisible();
-    await log.getByRole("button", { name: /Run the tests/u }).click();
+    await log.getByRole("button", { name: /^Run the tests/u }).click();
     await expect(log.locator(".step-detail")).toHaveText("$ npm test\n2 passed");
 
     await sendChatMessage(page, "[hold] keep working");

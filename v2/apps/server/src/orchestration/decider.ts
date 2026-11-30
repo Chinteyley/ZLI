@@ -19,6 +19,7 @@ import {
   type ThreadAttachment,
   type ThreadAttachmentUpload,
   type ThreadId,
+  type ThreadMessageProjection,
   type ThreadProjection,
   type ThreadQueuedMessage,
   type TurnUsage,
@@ -65,6 +66,9 @@ export type DomainErrorCode =
   | "routine_missing"
   | "goal_missing"
   | "goal_limit"
+  | "group_limit"
+  | "group_missing"
+  | "group_lead"
   | "goal_closed"
   | "plan_started"
   | "plan_full"
@@ -497,9 +501,10 @@ export function decide(projection: RuntimeProjection, command: RuntimeCommand): 
       }
       // Steering cuts only a running turn short. An agent waiting on an answer keeps the message queued.
       if (command.steer && thread.status === "working" && !readyForNext(projection, thread)) {
-        if (steersNatively(thread, message)) return [{ ...sendRequested(projection, message), steer: true }];
+        if (steersNatively(thread, message))
+          return [{ ...sendRequested(projection, message), steer: true, steered: true }];
         return [
-          { type: "thread.queued", message },
+          { type: "thread.queued", message: { ...message, steered: true } },
           { type: "thread.queue.prioritized", threadId: command.threadId, queueId: command.queueId },
           {
             type: "thread.interrupt.requested",
@@ -526,9 +531,10 @@ export function decide(projection: RuntimeProjection, command: RuntimeCommand): 
       if (steersNatively(thread, queued))
         return [
           { type: "thread.queue.removed", threadId: queued.threadId, queueId: queued.queueId },
-          { ...sendRequested(projection, queued), steer: true },
+          { ...sendRequested(projection, queued), steer: true, steered: true },
         ];
       return [
+        { type: "thread.queued", message: { ...queued, steered: true } },
         { type: "thread.queue.prioritized", threadId: command.threadId, queueId: command.queueId },
         {
           type: "thread.interrupt.requested",
@@ -644,6 +650,8 @@ export function decide(projection: RuntimeProjection, command: RuntimeCommand): 
     case "thread.message":
       assertThread(projection, command.message.threadId);
       return [{ type: "thread.message.appended", message: command.message }];
+    case "thread.show":
+      return [{ type: "thread.message.appended", message: shownMessage(projection, command) }];
     case "thread.usage":
       return decideUsage(projection, command);
     case "thread.checkpoint":
@@ -1025,6 +1033,36 @@ function assertPermissionChange(thread: ThreadProjection | undefined, mode: Perm
   }
 }
 
+/**
+ * A page or image an agent showed, as an assistant message of the turn the thread is on, so it sits among
+ * that turn's steps. A thread between turns gets it at the end of the chat.
+ */
+function shownMessage(
+  projection: RuntimeProjection,
+  command: Extract<RuntimeCommand, { type: "thread.show" }>,
+): ThreadMessageProjection {
+  assertThread(projection, command.threadId);
+  if ((command.visual.kind === "image") !== (command.image !== undefined))
+    throw new DomainError(
+      "unsupported_command",
+      command.image ? "Only an image can carry a file." : "An image needs its file.",
+    );
+  if (command.image && command.image.mimeType === "text/plain")
+    throw new DomainError("unsupported_command", "show_image takes image files only.");
+  const turnId = (projection.turns ?? []).findLast(
+    (turn) => turn.threadId === command.threadId && !turn.completedAt,
+  )?.turnId;
+  return {
+    messageId: command.messageId,
+    threadId: command.threadId,
+    role: "assistant",
+    text: "",
+    ...(turnId ? { turnId } : {}),
+    ...(command.image ? { attachments: storedAttachments([command.image]) } : {}),
+    visual: command.visual,
+  };
+}
+
 /** The RPC layer writes uploaded bytes to disk first, so the event log never stores image data. */
 function storedAttachments(attachments: readonly ThreadAttachmentUpload[] | undefined): ThreadAttachment[] {
   return (attachments ?? []).map((attachment) => {
@@ -1044,6 +1082,7 @@ function sendRequested(
     permissionMode?: PermissionMode | undefined;
     attachments?: readonly ThreadAttachment[] | undefined;
     context?: string | undefined;
+    steered?: true | undefined;
   },
 ): Extract<DomainDecision, { type: "thread.send.requested" }> {
   const thread = projection.threads.find((entry) => entry.threadId === input.threadId);
@@ -1061,6 +1100,7 @@ function sendRequested(
       : {}),
     ...(attachments.length > 0 ? { attachments: [...attachments] } : {}),
     ...(input.context ? { context: input.context } : {}),
+    ...(input.steered ? { steered: true as const } : {}),
   };
 }
 

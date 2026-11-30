@@ -27,6 +27,8 @@ describe("app settings", () => {
           fileTreePosition: "top",
           sidebarLimits: { enabled: "yes", hidden: ["codex", "goose", 4], pinned: "goose" },
           theme: "neon",
+          agentsOff: "codex",
+          accountsOff: [42],
         }),
       ),
     ).toEqual({
@@ -51,10 +53,40 @@ describe("app settings", () => {
       sidebarView: "activity",
       sidebarLook: DEFAULT_SIDEBAR_LOOK,
       typography: DEFAULT_TYPOGRAPHY,
-      chatBackdrop: { style: "glow", intensity: 60, imageEffect: "photo" },
+      chatBackdrop: { style: "off", intensity: 60, imageEffect: "photo", animate: true },
       pinnedAgents: [],
       pinnedModels: [],
       autoCompact: { enabled: true, at: 0.85 },
+      agentsOff: [],
+      accountsOff: [],
+    });
+  });
+
+  it("starts with every agent and login on, and keeps only known ones switched off", () => {
+    expect(DEFAULT_SETTINGS.agentsOff).toEqual([]);
+    expect(DEFAULT_SETTINGS.accountsOff).toEqual([]);
+    const parsed = parseAppSettings(
+      JSON.stringify({
+        agentsOff: ["droid", "codex", "nope", 7, "codex"],
+        accountsOff: [
+          "codex:usual",
+          "codex:work",
+          "codex:work",
+          "nope:work",
+          "codex:",
+          ":work",
+          "codex",
+          null,
+          `codex:${"x".repeat(300)}`,
+        ],
+      }),
+    );
+    // Agents come back in the list's order, each once.
+    expect(parsed.agentsOff).toEqual(["codex", "droid"]);
+    expect(parsed.accountsOff).toEqual(["codex:usual", "codex:work"]);
+    expect(parseAppSettings(JSON.stringify({ agentsOff: { codex: true }, accountsOff: "codex:usual" }))).toMatchObject({
+      agentsOff: [],
+      accountsOff: [],
     });
   });
 

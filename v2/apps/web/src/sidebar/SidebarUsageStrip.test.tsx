@@ -46,7 +46,9 @@ async function render(
     hidden?: string[];
     pinned?: string;
     onOpenSettings?: () => void;
-    open?: boolean;
+    onOpenUsage?: () => void;
+    /** The agent whose ring to open, by name. */
+    open?: string;
   } = {},
 ) {
   const container = document.createElement("div");
@@ -63,24 +65,45 @@ async function render(
         pinned={options.pinned}
         timeZone="UTC"
         onOpenSettings={options.onOpenSettings ?? (() => undefined)}
+        onOpenUsage={options.onOpenUsage}
       />,
     );
   });
-  if (options.open) await act(async () => toggle(container).click());
+  if (options.open) await act(async () => ring(container, options.open as string).click());
   return container;
 }
 
-function toggle(container: HTMLElement): HTMLButtonElement {
-  const found = container.querySelector<HTMLButtonElement>(".usage-strip-toggle");
-  if (!found) throw new Error("No limits card");
+function ring(container: ParentNode, name: string): HTMLButtonElement {
+  const found = container.querySelector<HTMLButtonElement>(`button[aria-label="${name} plan limits"]`);
+  if (!found) throw new Error(`No ring for ${name}`);
   return found;
 }
 
-// Intl puts a narrow no-break space before AM and PM.
-const plain = (text: string | null | undefined) => (text ?? "").replace(/\u202f/gu, " ");
+/** The rings in order, by the agent their mark shows. */
+const rings = (container: ParentNode) =>
+  [...container.querySelectorAll(".usage-ring")].map((entry) =>
+    [...(entry.querySelector(".provider-mark")?.classList ?? [])]
+      .find((name) => name.startsWith("provider-mark-"))
+      ?.slice("provider-mark-".length),
+  );
 
-function description(target: HTMLButtonElement): string {
-  const id = target.getAttribute("aria-describedby");
+/** How full each of an agent's rings is drawn, outer (weekly) first, from 0 to 1. */
+function fills(target: Element): number[] {
+  return [...target.querySelectorAll(".usage-ring-fill")].map((circle) => {
+    const [filled, total] = (circle.getAttribute("stroke-dasharray") ?? "").split(" ").map(Number);
+    return Math.round(((filled ?? 0) / (total ?? 1)) * 100) / 100;
+  });
+}
+const circleTones = (target: Element) =>
+  [...target.querySelectorAll(".usage-ring-circle")].map((circle) =>
+    circle.classList.contains("is-full") ? "full" : circle.classList.contains("is-warning") ? "warning" : "ok",
+  );
+
+// Intl puts a narrow no-break space before AM and PM.
+const plain = (text: string | null | undefined) => (text ?? "").replace(/ /gu, " ");
+
+function description(container: HTMLElement): string {
+  const id = container.querySelector(".usage-rings")?.getAttribute("aria-describedby");
   return plain(id ? document.getElementById(id)?.textContent : "");
 }
 
@@ -96,17 +119,7 @@ const labels = (container: HTMLElement) =>
   [...container.querySelectorAll(".usage-strip-list .usage-strip-window-label")].map((label) => label.textContent);
 const names = (container: HTMLElement) =>
   [...container.querySelectorAll(".usage-strip-name")].map((name) => name.textContent);
-/** The folded line as "<agent of its mark> <text>", since the mark alone says whose limit it is. */
-function summary(container: HTMLElement): string {
-  const line = container.querySelector(".usage-strip-summary");
-  const mark = [...(line?.querySelector(".provider-mark")?.classList ?? [])]
-    .find((name) => name.startsWith("provider-mark-"))
-    ?.slice("provider-mark-".length);
-  const copy = line?.cloneNode(true) as Element | undefined;
-  for (const reset of copy?.querySelectorAll(".usage-strip-summary-reset") ?? []) reset.remove();
-  const text = copy?.textContent ?? "";
-  return `${mark} ${text}`;
-}
+const card = (container: ParentNode) => container.querySelector<HTMLElement>(".usage-card");
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -122,77 +135,101 @@ describe("SidebarUsageStrip", () => {
     expect((await render([apiKey, neverSignedIn])).innerHTML).toBe("");
   });
 
-  it("starts folded to one line with the fullest limit, and still describes every login", async () => {
+  it("draws the weekly limit outside and the 5-hour one inside, and still describes every login", async () => {
     const container = await render([
       reading("claude-code", [fiveHour(10), week(41)]),
       reading("codex", [fiveHour(86), week(12)]),
     ]);
-    const card = toggle(container);
-    expect(card.getAttribute("aria-label")).toBe("Plan limits");
-    expect(card.getAttribute("aria-expanded")).toBe("false");
-    // The folded line has no words: the mark, the share, and the time until the reset.
-    expect(summary(container)).toBe("codex 86%");
-    expect(container.querySelector(".usage-strip-summary-reset .reset-short")?.textContent).toBe("47m");
-    expect(container.querySelector(".usage-strip-summary-reset .reset-long")?.textContent).toBe("Resets in 47m");
-    expect(container.querySelector(".usage-strip-summary .usage-strip-window-label")).toBeNull();
-    expect(card.getAttribute("data-tooltip")).toBe("Codex, 5-hour limit: 86% used, resets in 47m");
-    expect(container.querySelector(".usage-strip-summary")?.classList.contains("is-warning")).toBe(true);
-    expect(container.querySelectorAll(".usage-strip-row")).toHaveLength(0);
-    expect(card.textContent).not.toMatch(/\$|tokens/iu);
-    expect(description(card)).toContain("Claude Code: 10% of the 5-hour limit used");
-    expect(description(card)).toContain("Codex: 86% of the 5-hour limit used");
-  });
-
-  it("sums up the selected agent's login at its 5-hour limit while folded", async () => {
-    const container = await render(
-      [reading("claude-code", [fiveHour(10), week(41)]), reading("codex", [fiveHour(86)])],
-      { currentKey: "claude-code:usual" },
+    expect(container.querySelector(".usage-rings")?.getAttribute("aria-label")).toBe("Plan limits");
+    expect(rings(container)).toEqual(["claude-code", "codex"]);
+    const codex = ring(container, "Codex");
+    expect(codex.getAttribute("aria-expanded")).toBe("false");
+    expect(fills(codex)).toEqual([0.12, 0.86]);
+    expect(codex.classList.contains("is-double")).toBe(true);
+    // Each ring warns on its own; the agent's alert follows its fullest limit.
+    expect(circleTones(codex)).toEqual(["ok", "warning"]);
+    expect(codex.classList.contains("is-warning")).toBe(true);
+    expect(codex.getAttribute("data-tooltip")).toBe(
+      "Codex: 5-hour limit 86% used, resets in 47m; weekly limit 12% used, resets in 2d 21h",
     );
-    expect(summary(container)).toBe("claude-code 5h10%wk41%");
-    expect(toggle(container).getAttribute("data-tooltip")).toBe(
-      "Claude Code, 5-hour limit: 10% used, resets in 47m; weekly limit: 41% used, resets in 2d 21h",
+    expect(fills(ring(container, "Claude Code"))).toEqual([0.41, 0.1]);
+    expect(ring(container, "Claude Code").getAttribute("data-tooltip")).toBe(
+      "Claude Code: 5-hour limit 10% used, resets in 47m; weekly limit 41% used, resets in 2d 21h",
     );
+    // The rings carry no words or numbers; the tooltip and the description say them.
+    expect(container.querySelector(".usage-rings")?.textContent).toBe(description(container));
+    expect(card(container)).toBeNull();
+    expect(description(container)).toContain("Claude Code: 10% of the 5-hour limit used");
+    expect(description(container)).toContain("Codex: 86% of the 5-hour limit used");
   });
 
-  it("falls back to the fullest limit for a selected agent with no 5-hour window, or one that just reset", async () => {
-    const month = { durationMinutes: 43_200, usedPercent: 52, resetsAt: at(20 * 1_440) };
-    const monthly = await render([reading("codex", [week(31), month]), reading("claude-code", [fiveHour(90)])], {
-      currentKey: "codex:usual",
-    });
-    expect(summary(monthly)).toBe("codex 52%");
+  it("puts the pinned agent first, then the selected one, until the pinned one has no login here", async () => {
+    const readings = [
+      reading("claude-code", [fiveHour(10)]),
+      reading("codex", [fiveHour(86)]),
+      reading("gemini", [fiveHour(5)]),
+    ];
+    const selected = await render(readings, { currentKey: "gemini:usual" });
+    expect(rings(selected)).toEqual(["gemini", "claude-code", "codex"]);
+    expect(ring(selected, "Gemini").classList.contains("is-current")).toBe(true);
     document.body.replaceChildren();
-    const reset = await render([reading("claude-code", [fiveHour(95, { resetsAt: at(-2) }), week(41)])], {
-      currentKey: "claude-code:usual",
-    });
-    expect(summary(reset)).toBe("claude-code 41%");
-  });
-
-  it("sums up the pinned agent over the selected and the fullest one, until it has no login here", async () => {
-    const readings = [reading("claude-code", [fiveHour(10), week(41)]), reading("codex", [fiveHour(86)])];
-    const pinned = await render(readings, { currentKey: "codex:usual", pinned: "claude-code" });
-    expect(summary(pinned)).toBe("claude-code 5h10%wk41%");
+    const pinned = await render(readings, { currentKey: "gemini:usual", pinned: "codex" });
+    expect(rings(pinned)).toEqual(["codex", "gemini", "claude-code"]);
     document.body.replaceChildren();
-    const gone = await render(readings, { currentKey: "codex:usual", pinned: "gemini" });
-    expect(summary(gone)).toBe("codex 86%");
+    const gone = await render(readings, { currentKey: "gemini:usual", pinned: "cursor-agent" });
+    expect(rings(gone)).toEqual(["gemini", "claude-code", "codex"]);
   });
 
-  it("keeps the agent's mark on the line when the model label is long", async () => {
-    const container = await render([reading("cursor-agent", [week(47, { scope: "Auto models" })])]);
-    expect(summary(container)).toBe("cursor-agent 47%");
+  it("goes red with a dot when a limit is spent, and skips a window that just reset", async () => {
+    const spent = await render([reading("claude-code", [fiveHour(86), week(100)])]);
+    const claude = ring(spent, "Claude Code");
+    expect(claude.classList.contains("is-full")).toBe(true);
+    expect(fills(claude)).toEqual([1, 0.86]);
+    expect(circleTones(claude)).toEqual(["full", "warning"]);
+    expect(claude.querySelector(".usage-ring-alert")).not.toBeNull();
+    document.body.replaceChildren();
+    const reset = await render([reading("codex", [fiveHour(95, { resetsAt: at(-2) }), week(12)])]);
+    const codex = ring(reset, "Codex");
+    // The 5-hour limit just reset, so only the weekly ring is left.
+    expect(fills(codex)).toEqual([0.12]);
+    expect(codex.classList.contains("is-double")).toBe(false);
+    expect(codex.classList.contains("is-warning")).toBe(false);
+    expect(codex.querySelector(".usage-ring-alert")).toBeNull();
   });
 
-  it("skips a window that just reset when summing up", async () => {
-    const container = await render([reading("codex", [fiveHour(95, { resetsAt: at(-2) }), week(12)])]);
-    expect(summary(container)).toBe("codex 12%");
+  it("draws one ring for a plan with one of the two, or its fullest limit when it has neither", async () => {
+    const day = (usedPercent: number, scope: string): PlanLimitWindow => ({
+      durationMinutes: 1_440,
+      usedPercent,
+      resetsAt: at(600),
+      scope,
+    });
+    const month = {
+      durationMinutes: 43_200,
+      usedPercent: 52,
+      resetsAt: at(20 * 1_440),
+      kind: "spend",
+    } as PlanLimitWindow;
+    const container = await render([
+      reading("codex", [week(31)]),
+      reading("gemini", [day(58, "2.5 Pro"), day(12, "2.5 Flash")]),
+      reading("cursor-agent", [month]),
+    ]);
+    expect(fills(ring(container, "Codex"))).toEqual([0.31]);
+    expect(fills(ring(container, "Gemini"))).toEqual([0.58]);
+    expect(ring(container, "Gemini").getAttribute("data-tooltip")).toMatch(/^Gemini: .*58% used/u);
+    expect(container.querySelectorAll(".usage-ring.is-double")).toHaveLength(0);
   });
 
-  it("marks a login with no numbers without words on the folded line", async () => {
+  it("dims an agent with no numbers and says why in its tooltip", async () => {
     const container = await render([
       reading("claude-code", [], { accountId: "work", state: "error", message: "Claude did not answer." }),
     ]);
-    expect(summary(container)).toBe("claude-code ");
-    expect(container.querySelector(".usage-strip-summary.is-stale .usage-strip-state")).not.toBeNull();
-    expect(toggle(container).getAttribute("data-tooltip")).toBe("Claude Code, Work: Could not check");
+    const claude = ring(container, "Claude Code");
+    expect(claude.classList.contains("is-stale")).toBe(true);
+    expect(fills(claude)).toEqual([0]);
+    expect(claude.querySelector(".usage-ring-alert")).not.toBeNull();
+    expect(claude.getAttribute("data-tooltip")).toBe("Claude Code: Could not check");
   });
 
   it("leaves out a saved login that is signed out or needs signing in again", async () => {
@@ -201,12 +238,19 @@ describe("SidebarUsageStrip", () => {
     expect((await render([signedOut, stale])).innerHTML).toBe("");
   });
 
-  it("unfolds to a circle per limit with one reset format, and remembers it", async () => {
-    const container = await render([reading("codex", [fiveHour(34), week(12)])], { open: true });
-    const card = toggle(container);
-    expect(card.getAttribute("aria-expanded")).toBe("true");
-    expect(card.getAttribute("aria-controls")).toBe(container.querySelector(".sidebar-usage-strip")?.id);
-    expect(summary(container)).toBe("codex 34%");
+  it("opens a ring's card with a circle per limit and one reset format", async () => {
+    const container = await render(
+      [reading("codex", [fiveHour(34), week(12)]), reading("claude-code", [fiveHour(10)])],
+      { open: "Codex" },
+    );
+    const codex = ring(container, "Codex");
+    expect(codex.getAttribute("aria-expanded")).toBe("true");
+    expect(codex.getAttribute("aria-controls")).toBe(card(container)?.id);
+    expect(codex.getAttribute("data-tooltip")).toBeNull();
+    expect(card(container)?.getAttribute("aria-label")).toBe("Codex usage");
+    // Only the opened agent's logins.
+    expect(names(container)).toEqual(["Codex"]);
+    expect(plain(card(container)?.querySelector(".usage-strip-big")?.textContent)).toBe("34%of the 5-hour limit");
     expect(container.querySelectorAll(".usage-strip-list .usage-strip-ring")).toHaveLength(2);
     expect(lines(container)).toEqual(["5h34%47m", "Week12%2d 21h"]);
     expect([...container.querySelectorAll(".usage-strip-window .reset-long")].map((node) => node.textContent)).toEqual([
@@ -218,25 +262,50 @@ describe("SidebarUsageStrip", () => {
       "Resets in 47m, at 12:47 PM",
       "Resets in 2d 21h, at Tue 9:00 AM",
     ]);
-    expect(labels(container).length).toBe(2);
     expect(
       [...container.querySelectorAll(".usage-strip-list .usage-strip-window-label")].map((label) =>
         label.getAttribute("data-tooltip"),
       ),
     ).toEqual(["5-hour limit", "Weekly limit"]);
-    expect(description(card)).toBe(
+    expect(description(container)).toContain(
       "Codex: 34% of the 5-hour limit used, resets in 47m at 12:47 PM; 12% of the weekly limit used, resets in 2d 21h at Tue 9:00 AM.",
     );
-
-    document.body.replaceChildren();
-    const again = await render([reading("codex", [fiveHour(34)])]);
-    expect(toggle(again).getAttribute("aria-expanded")).toBe("true");
-    await act(async () => toggle(again).click());
-    expect(toggle(again).getAttribute("aria-expanded")).toBe("false");
-    expect(window.localStorage.getItem("zli.sidebar.limitsOpen")).toBeNull();
   });
 
-  it("hands the line and the list to the caller to place, and nothing when there is nothing to show", async () => {
+  it("closes the card from its ring, Close, Escape, or a click outside, and switches between agents", async () => {
+    const container = await render([reading("codex", [fiveHour(34)]), reading("claude-code", [fiveHour(10)])], {
+      open: "Codex",
+    });
+    await act(async () => ring(container, "Codex").click());
+    expect(card(container)).toBeNull();
+    expect(ring(container, "Codex").getAttribute("aria-expanded")).toBe("false");
+
+    await act(async () => ring(container, "Codex").click());
+    await act(async () => ring(container, "Claude Code").click());
+    expect(card(container)?.getAttribute("aria-label")).toBe("Claude Code usage");
+    expect(ring(container, "Codex").getAttribute("aria-expanded")).toBe("false");
+
+    await act(async () => card(container)?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click());
+    expect(card(container)).toBeNull();
+
+    await act(async () => ring(container, "Codex").click());
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(card(container)).toBeNull();
+
+    await act(async () => ring(container, "Codex").click());
+    const outside = document.createElement("div");
+    document.body.append(outside);
+    await act(async () => {
+      outside.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(card(container)).toBeNull();
+    // Nothing about the card is kept for the next window.
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("hands the rings and the card to the caller to place, and nothing when there is nothing to show", async () => {
     const slots: { line: boolean; panel: boolean }[] = [];
     const container = document.createElement("div");
     document.body.append(container);
@@ -253,7 +322,12 @@ describe("SidebarUsageStrip", () => {
           >
             {({ line, panel }) => {
               slots.push({ line: Boolean(line), panel: Boolean(panel) });
-              return <footer>{line}</footer>;
+              return (
+                <footer>
+                  {panel}
+                  {line}
+                </footer>
+              );
             }}
           </SidebarUsageStrip>,
         ),
@@ -262,69 +336,81 @@ describe("SidebarUsageStrip", () => {
     expect(slots.at(-1)).toEqual({ line: false, panel: false });
     await draw([reading("codex", [fiveHour(34)])]);
     expect(slots.at(-1)).toEqual({ line: true, panel: false });
-    await act(async () => toggle(container).click());
+    await act(async () => ring(container, "Codex").click());
     expect(slots.at(-1)).toEqual({ line: true, panel: true });
-    expect(container.querySelector("footer .usage-strip-toggle")).not.toBeNull();
+    expect(container.querySelector("footer .usage-rings")).not.toBeNull();
     act(() => root.unmount());
   });
 
-  it("opens Settings from the unfolded card", async () => {
+  it("opens Settings and the usage report from the card, closing it", async () => {
     const onOpenSettings = vi.fn();
-    const container = await render([reading("codex", [fiveHour(34)])], { open: true, onOpenSettings });
-    const choose = [...container.querySelectorAll("button")].find((button) => button.textContent === "Choose agents");
-    await act(async () => choose?.click());
+    const onOpenUsage = vi.fn();
+    const container = await render([reading("codex", [fiveHour(34)])], {
+      open: "Codex",
+      onOpenSettings,
+      onOpenUsage,
+    });
+    const button = (text: string) =>
+      [...container.querySelectorAll("button")].find((entry) => entry.textContent === text);
+    await act(async () => button("Choose agents")?.click());
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(card(container)).toBeNull();
+    await act(async () => ring(container, "Codex").click());
+    await act(async () => button("Usage and cost")?.click());
+    expect(onOpenUsage).toHaveBeenCalledTimes(1);
   });
 
-  it("fills the circle by the share used and warns from 80%", async () => {
-    const container = await render([reading("claude-code", [fiveHour(86), week(100)])], { open: true });
+  it("fills each limit's circle by the share used and warns from 80%", async () => {
+    const container = await render([reading("claude-code", [fiveHour(86), week(100)])], { open: "Claude Code" });
     const [first, second] = container.querySelectorAll(".usage-strip-window");
     expect(first?.classList.contains("is-warning")).toBe(true);
     expect(second?.classList.contains("is-full")).toBe(true);
-    const fill = first?.querySelector(".usage-strip-ring-fill")?.getAttribute("stroke-dasharray") ?? "";
-    const [filled, total] = fill.split(" ").map(Number);
+    const dash = first?.querySelector(".usage-strip-ring-fill")?.getAttribute("stroke-dasharray") ?? "";
+    const [filled, total] = dash.split(" ").map(Number);
     expect((filled ?? 0) / (total ?? 1)).toBeCloseTo(0.86);
   });
 
   it("shows only the windows a plan has", async () => {
-    const container = await render([reading("codex", [week(31)])], { open: true });
+    const container = await render([reading("codex", [week(31)])], { open: "Codex" });
     expect(lines(container)).toEqual(["Week31%2d 21h"]);
   });
 
   it("explains a missing reset instead of making one up", async () => {
     const container = await render(
       [reading("claude-code", [fiveHour(0, { resetsAt: undefined }), week(40, { resetsAt: undefined })])],
-      { open: true },
+      { open: "Claude Code" },
     );
     expect(lines(container)).toEqual(["5h0%Starts when used", "Week40%Reset time unknown"]);
   });
 
   it("hides an old share once its window has reset", async () => {
     const container = await render([reading("codex", [fiveHour(95, { resetsAt: at(-2) }), week(12)])], {
-      open: true,
+      open: "Codex",
     });
     expect(lines(container)[0]).toBe("5h–Reset, checking");
-    expect(description(toggle(container))).toContain("the 5-hour limit just reset");
+    expect(description(container)).toContain("the 5-hour limit just reset");
   });
 
   it("adds the model limit that will stop the agent first", async () => {
     const container = await render(
       [reading("claude-code", [fiveHour(10), week(41), week(92, { scope: "Fable" }), week(5, { scope: "Sonnet" })])],
-      { open: true },
+      { open: "Claude Code" },
     );
     expect(labels(container)).toEqual(["5h", "Week", "Fable"]);
   });
 
   it("names the usual login only beside another login of the same agent", async () => {
-    const container = await render(
-      [
-        reading("claude-code", [fiveHour(10)]),
-        reading("claude-code", [week(63)], { accountId: "work" }),
-        reading("codex", [fiveHour(34)]),
-      ],
-      { open: true },
-    );
-    expect(names(container)).toEqual(["Claude CodeUsual login", "Claude CodeWork", "Codex"]);
+    const readings = [
+      reading("claude-code", [fiveHour(10)]),
+      reading("claude-code", [week(63)], { accountId: "work" }),
+      reading("codex", [fiveHour(34)]),
+    ];
+    const claude = await render(readings, { open: "Claude Code" });
+    expect(rings(claude)).toEqual(["claude-code", "codex"]);
+    expect(names(claude)).toEqual(["Claude CodeUsual login", "Claude CodeWork"]);
+    document.body.replaceChildren();
+    const codex = await render(readings, { open: "Codex" });
+    expect(names(codex)).toEqual(["Codex"]);
   });
 
   it("says why a saved login has no numbers, and dims old ones", async () => {
@@ -333,15 +419,17 @@ describe("SidebarUsageStrip", () => {
         reading("claude-code", [], { accountId: "work", state: "expired", message: "Sign in again, please." }),
         reading("codex", [fiveHour(34)], { state: "error", message: "Codex did not answer." }),
       ],
-      { open: true },
+      { open: "Codex" },
     );
+    expect(rings(container)).toEqual(["codex"]);
+    expect(ring(container, "Codex").classList.contains("is-stale")).toBe(true);
     expect(names(container)).toEqual(["CodexCould not check"]);
     const rows = container.querySelectorAll(".usage-strip-row");
     expect(rows[0]?.classList.contains("is-stale")).toBe(true);
     expect(rows[0]?.getAttribute("title")).toBe("Codex did not answer.");
   });
 
-  it("lists every login once unfolded and marks the selected agent's", async () => {
+  it("lists every login of the agent in its card and marks the selected one", async () => {
     const container = await render(
       [
         reading("claude-code", [fiveHour(1)]),
@@ -350,13 +438,16 @@ describe("SidebarUsageStrip", () => {
         reading("codex", [fiveHour(4)], { accountId: "spare" }),
         reading("codex", [fiveHour(5)], { accountId: "other" }),
       ],
-      { currentKey: "codex:other", open: true },
+      { currentKey: "codex:other", open: "Codex" },
     );
+    expect(rings(container)).toEqual(["codex", "claude-code"]);
+    expect(ring(container, "Codex").classList.contains("is-current")).toBe(true);
+    expect(fills(ring(container, "Codex"))).toEqual([0.05]);
     const rows = container.querySelectorAll(".usage-strip-row");
-    expect(rows).toHaveLength(5);
-    expect(rows[4]?.classList.contains("is-current")).toBe(true);
-    expect(container.querySelectorAll(".is-current")).toHaveLength(1);
-    expect(description(toggle(container))).toContain("selected agent");
+    expect(rows).toHaveLength(3);
+    expect(rows[2]?.classList.contains("is-current")).toBe(true);
+    expect(container.querySelectorAll(".usage-strip-row.is-current")).toHaveLength(1);
+    expect(description(container)).toContain("selected agent");
   });
 
   it("leaves out a usual login whose limits were never read, and agents switched off", async () => {
@@ -367,8 +458,9 @@ describe("SidebarUsageStrip", () => {
         reading("claude-code", [fiveHour(10)]),
         reading("gemini", [fiveHour(5)]),
       ],
-      { hidden: ["gemini"], open: true },
+      { hidden: ["gemini"], open: "Claude Code" },
     );
+    expect(rings(container)).toEqual(["claude-code"]);
     expect(names(container)).toEqual(["Claude Code"]);
   });
 });
@@ -418,20 +510,34 @@ describe("SidebarPlanLimits", () => {
 
   it("shows the agents left on once turned on in Settings", async () => {
     updateAppSettings((current) => ({ ...current, sidebarLimits: { enabled: true, hidden: ["codex"] } }));
-    window.localStorage.setItem("zli.sidebar.limitsOpen", "1");
     const { container, dispatch, root } = await mount();
     expect(dispatch).toHaveBeenCalled();
-    expect(names(container)).toEqual(["Claude Code"]);
+    expect(rings(container)).toEqual(["claude-code"]);
     act(() => root.unmount());
   });
 
-  it("sums up the agent pinned in Settings", async () => {
+  it("puts the agent pinned in Settings first", async () => {
     updateAppSettings((current) => ({
       ...current,
-      sidebarLimits: { enabled: true, hidden: [], pinned: "claude-code" },
+      sidebarLimits: { enabled: true, hidden: [], pinned: "codex" },
     }));
     const { container, root } = await mount();
-    expect(summary(container)).toBe("claude-code 10%");
+    expect(rings(container)).toEqual(["codex", "claude-code"]);
+    act(() => root.unmount());
+  });
+
+  it("drops the rings of an agent or login switched off in Providers, and brings them back once on", async () => {
+    updateAppSettings((current) => ({ ...current, agentsOff: ["codex"] }));
+    const { container, root } = await mount();
+    expect(rings(container)).toEqual(["claude-code"]);
+    await act(async () => {
+      updateAppSettings((current) => ({ ...current, agentsOff: [], accountsOff: ["claude-code:usual"] }));
+    });
+    expect(rings(container)).toEqual(["codex"]);
+    await act(async () => {
+      updateAppSettings((current) => ({ ...current, accountsOff: [] }));
+    });
+    expect(rings(container)).toEqual(["claude-code", "codex"]);
     act(() => root.unmount());
   });
 });

@@ -1,4 +1,4 @@
-import { reasoningLabel, reasoningHint } from "@zli-v2/client-runtime";
+import { reasoningHint, reasoningLabel } from "@zli-v2/client-runtime";
 import type { ProviderModelOption } from "@zli-v2/contracts";
 
 import type { PickerOption } from "../ui/Picker.js";

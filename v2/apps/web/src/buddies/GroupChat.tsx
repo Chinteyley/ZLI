@@ -1,0 +1,351 @@
+import {
+  type BuddyGroup,
+  type BuddyMessage,
+  type BuddyProjection,
+  type GoalProjection,
+  groupMembers,
+  groupTargets,
+  isTeam,
+  type RuntimeProjection,
+  type TeamState,
+} from "@zli-v2/contracts";
+import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from "react";
+import { fileName, splitAttachedFiles, withAttachedFiles } from "../chat/attachedFiles.js";
+import { useDockHeight } from "../chat/useDockHeight.js";
+import { getBridge } from "../runtime/bridge.js";
+import { makeCommandId } from "../runtime/commandId.js";
+import { BuddyAvatar } from "../teammates/BuddyAvatar.js";
+import { lookOf } from "../teammates/pixelBuddies.js";
+import { IconButton } from "../ui/Button.js";
+import { Icon } from "../ui/Icon.js";
+import { type MentionOption, useMentionPicker } from "./MentionPicker.js";
+import { teamPageId, teamStatus } from "./TeamView.js";
+import type { Run } from "./useRun.js";
+import "./buddyChat.css";
+
+type Work = GoalProjection & { team: TeamState };
+
+export type GroupChatLine =
+  | { kind: "you"; key: string; text: string; at: string; to: BuddyProjection[] }
+  | { kind: "buddy"; key: string; text: string; at: string; buddy: BuddyProjection | undefined; unanswered: boolean }
+  | { kind: "work"; key: string; at: string; work: Work };
+
+/** Work started in the group, newest first. */
+export function groupWork(projection: RuntimeProjection, groupId: string): Work[] {
+  return (projection.goals ?? [])
+    .filter((goal): goal is Work => isTeam(goal) && goal.groupId === groupId)
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+}
+
+/**
+ * A group's chat as one thread. Each buddy keeps its own copy of the person's message, so the copies show as one
+ * line, followed by each buddy's answer under its own name. Work started there shows where it began.
+ */
+export function groupChatLines(projection: RuntimeProjection, groupId: string): GroupChatLine[] {
+  const byId = new Map((projection.buddies ?? []).map((buddy) => [buddy.buddyId, buddy]));
+  const lines: GroupChatLine[] = [];
+  const asked = new Map<string, Extract<GroupChatLine, { kind: "you" }>>();
+  for (const message of projection.buddyMessages ?? []) {
+    if (!message.team) continue;
+    const buddy = byId.get(message.buddyId);
+    if (message.role === "you") {
+      if (message.group !== groupId) continue;
+      const line = asked.get(message.team);
+      if (line) {
+        if (buddy) line.to.push(buddy);
+        continue;
+      }
+      const next = {
+        kind: "you" as const,
+        key: message.team,
+        text: message.text,
+        at: message.at,
+        to: buddy ? [buddy] : [],
+      };
+      asked.set(message.team, next);
+      lines.push(next);
+    } else if (!message.to && asked.has(message.team)) {
+      lines.push({
+        kind: "buddy",
+        key: message.messageId,
+        text: message.text,
+        at: message.at,
+        buddy,
+        unanswered: message.unanswered === true,
+      });
+    }
+  }
+  const work = groupWork(projection, groupId).map(
+    (entry): GroupChatLine => ({ kind: "work", key: `work:${entry.goalId}`, at: entry.createdAt, work: entry }),
+  );
+  // Messages keep the order they came in; each piece of work goes after the last line that came before it.
+  const merged = [...lines];
+  for (const line of work.reverse()) {
+    const after = merged.findLastIndex((entry) => entry.at <= line.at);
+    merged.splice(after + 1, 0, line);
+  }
+  return merged;
+}
+
+/** Members still working on a message sent in the group: a copy with no final answer after it. */
+export function groupChatWaiting(projection: RuntimeProjection, group: BuddyGroup): BuddyProjection[] {
+  const messages = projection.buddyMessages ?? [];
+  return groupMembers(projection, group).filter((buddy) => {
+    const own = messages.filter((message: BuddyMessage) => message.buddyId === buddy.buddyId);
+    const lastAnswer = own.findLastIndex((message) => message.role === "buddy" && !message.progress);
+    return own.slice(lastAnswer + 1).some((message) => message.role === "you" && message.group === group.groupId);
+  });
+}
+
+export function GroupChat({
+  projection,
+  group,
+  run,
+  onSelect,
+}: {
+  projection: RuntimeProjection;
+  group: BuddyGroup;
+  run: Run;
+  /** Opens a page of the Buddies view: a piece of work started here. */
+  onSelect(pageId: string): void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  // Set before the first await, so a second Enter or click in the same moment cannot send the draft again.
+  const sendingNow = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Files go as their paths at the end of the message, as in a buddy's chat; each buddy it reaches opens them.
+  const [files, setFiles] = useState<string[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
+  const attach = (list: FileList | null) => {
+    const bridge = getBridge();
+    const paths = [...(list ?? [])].flatMap((file) => {
+      const path = bridge?.pathForFile?.(file);
+      return path ? [path] : [];
+    });
+    setFiles((current) => [...current, ...paths.filter((path) => !current.includes(path))]);
+  };
+  const members = groupMembers(projection, group);
+  const lead = members.find((buddy) => buddy.buddyId === group.leadId) ?? members[0];
+  const options: MentionOption[] = members.map((buddy) => ({
+    name: buddy.name,
+    buddy: buddy.color,
+    provider: "",
+    detail: buddy.buddyId === lead?.buddyId ? "Lead" : (buddy.title ?? "Buddy"),
+  }));
+  const mention = useMentionPicker({ draft, setDraft, textareaRef, options });
+  const lines = groupChatLines(projection, group.groupId);
+  const waiting = groupChatWaiting(projection, group);
+  const goesTo = draft.trim() ? groupTargets(projection, group, draft) : [];
+  // The box floats over the end of the chat like a buddy's, and the chat keeps to its newest line.
+  const view = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
+  useDockHeight(view, dock, log);
+  const count = lines.length + waiting.length;
+  useEffect(() => {
+    const element = log.current;
+    if (element && count >= 0) element.scrollTop = element.scrollHeight;
+  }, [count]);
+
+  const send = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const sent = draft;
+    const typed = sent.trim();
+    const attached = files;
+    if ((!typed && attached.length === 0) || sendingNow.current) return;
+    const text = withAttachedFiles(attached, typed || "Look at these files.");
+    sendingNow.current = true;
+    setSending(true);
+    try {
+      // Text typed while it was sending stays: only the part that was sent is cleared.
+      if (await run({ type: "buddies.team.send", messageId: makeCommandId(), text, groupId: group.groupId })) {
+        setDraft((current) => (current.startsWith(sent) ? current.slice(sent.length).trimStart() : current));
+        setFiles((current) => current.filter((path) => !attached.includes(path)));
+      }
+    } finally {
+      sendingNow.current = false;
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="buddy-chat team-chat" ref={view}>
+      <div className="buddy-chat-log" role="log" aria-label={`${group.name} chat`} ref={log}>
+        <div className="buddy-chat-column">
+          {lines.length === 0 ? (
+            <div className="buddy-chat-empty">
+              <h3>{group.name}</h3>
+              <p>
+                {lead
+                  ? `Say what you need. ${lead.name} leads: it answers, or plans the work and hands parts to the group. Type @ and a name to ask one member.`
+                  : "Add a buddy to this group in its details first."}
+              </p>
+            </div>
+          ) : null}
+          {lines.map((line) =>
+            line.kind === "you" ? (
+              <div key={line.key} className="team-chat-line is-you">
+                <YouLine text={line.text} />
+                {line.to.length > 0 ? (
+                  <span className="team-chat-to">To {line.to.map((buddy) => buddy.name).join(", ")}</span>
+                ) : null}
+              </div>
+            ) : line.kind === "work" ? (
+              <button
+                key={line.key}
+                type="button"
+                className={`group-work-card is-${line.work.status}`}
+                onClick={() => onSelect(teamPageId(line.work.goalId))}
+              >
+                <span className="group-work-icon" aria-hidden="true">
+                  <Icon name="users" size={15} />
+                </span>
+                <span className="group-work-text">
+                  <span className="group-work-title">{line.work.text}</span>
+                  <span className="group-work-line">
+                    {teamStatus(line.work)}
+                    {line.work.team.plan.length > 0
+                      ? ` · ${line.work.team.plan.length} task${line.work.team.plan.length === 1 ? "" : "s"}`
+                      : ""}
+                  </span>
+                </span>
+                <Icon name="chevronRight" size={14} className="group-work-go" />
+              </button>
+            ) : (
+              <div key={line.key} className={`team-chat-line is-buddy${line.unanswered ? " is-unanswered" : ""}`}>
+                {line.buddy ? (
+                  <BuddyAvatar
+                    buddy={line.buddy.color}
+                    look={lookOf(line.buddy)}
+                    image={line.buddy.image}
+                    size={28}
+                    name={line.buddy.name}
+                  />
+                ) : null}
+                <div className="team-chat-body">
+                  <span className="team-chat-name">{line.buddy?.name ?? "A removed buddy"}</span>
+                  <p className="team-chat-text">{line.text}</p>
+                </div>
+              </div>
+            ),
+          )}
+          {waiting.length > 0 ? (
+            <p className="team-chat-waiting" aria-live="polite">
+              {waiting.map((buddy) => buddy.name).join(", ")} {waiting.length === 1 ? "is" : "are"} answering
+            </p>
+          ) : null}
+          <div className="buddy-chat-end" />
+        </div>
+      </div>
+      <div className="buddy-chat-dock" ref={dock}>
+        {goesTo.length > 0 ? (
+          <p className="group-chat-to" aria-live="polite">
+            Goes to {goesTo.map((buddy) => buddy.name).join(", ")}
+          </p>
+        ) : null}
+        <form
+          className="buddy-chat-composer prompt-anchor"
+          // The send button wears the lead's color, as a buddy's box wears its own.
+          style={{ "--buddy": "var(--zli-accent)", "--buddy-ink": "var(--zli-accent-ink)" } as CSSProperties}
+          onSubmit={send}
+          onDragOver={(event) => {
+            if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            attach(event.dataTransfer.files);
+          }}
+        >
+          {mention.list}
+          {files.length > 0 ? (
+            <ul className="buddy-chat-files" aria-label="Attachments">
+              {files.map((path) => (
+                <li key={path} title={path}>
+                  <Icon name="file" size={12} />
+                  <span>{fileName(path)}</span>
+                  <IconButton
+                    label={`Remove ${fileName(path)}`}
+                    icon="x"
+                    size="xs"
+                    onClick={() => setFiles((current) => current.filter((entry) => entry !== path))}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="buddy-chat-row">
+            <IconButton
+              label="Attach files"
+              tooltip="Attach files. You can also drop them here"
+              icon="plus"
+              className="buddy-chat-attach"
+              disabled={members.length === 0}
+              onClick={() => picker.current?.click()}
+            />
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                attach(event.target.files);
+                event.target.value = "";
+              }}
+            />
+            <textarea
+              ref={textareaRef}
+              className="buddy-chat-input"
+              aria-label={`Message ${group.name}`}
+              placeholder={`Message ${group.name}, or @ a member`}
+              rows={1}
+              maxLength={4_000}
+              value={draft}
+              disabled={members.length === 0}
+              onChange={(event) => {
+                setDraft(event.currentTarget.value);
+                mention.trackCaret(event);
+              }}
+              onSelect={mention.trackCaret}
+              onKeyDown={(event) => {
+                if (mention.onKeyDown(event)) return;
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) void send(event);
+              }}
+              {...mention.inputProps}
+            />
+            <button
+              className="send-button"
+              type="submit"
+              aria-label="Send"
+              data-tooltip="Send"
+              data-shortcut="Enter"
+              disabled={(!draft.trim() && files.length === 0) || sending}
+            >
+              <Icon name="arrowUp" size={15} />
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/** What you sent: the words in a bubble, and the files you attached under it. */
+function YouLine({ text }: { text: string }) {
+  const { text: body, paths } = splitAttachedFiles(text);
+  return (
+    <>
+      {body ? <div className="buddy-chat-you">{body}</div> : null}
+      {paths.length > 0 ? (
+        <ul className="buddy-chat-files is-sent" aria-label="Attached files">
+          {paths.map((path) => (
+            <li key={path} title={path}>
+              <Icon name="file" size={12} />
+              <span>{fileName(path)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
+  );
+}

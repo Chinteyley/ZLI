@@ -1,6 +1,8 @@
 import type { ListedProviderKind, RuntimeProjection, WorktreeProjection } from "@zli-v2/contracts";
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
 
+import { useSavedAccounts } from "../accounts/accounts.js";
+import { pickableDiscoveries, useOffList } from "../agent/agentsOff.js";
 import { listedDiscoveries, providerDisplayName } from "../agent/providers.js";
 import { Button } from "../ui/Button.js";
 import { ChoiceSegmented, FormSection, ProviderOptions } from "../ui/Choice.js";
@@ -34,9 +36,14 @@ export function HandoffDialog({
   onSubmit(request: HandoffRequest): Promise<string | undefined>;
 }) {
   const fromName = providerDisplayName(session.provider, projection.providers);
+  const accounts = useSavedAccounts();
+  const off = useOffList();
   const installed = useMemo(
-    () => listedDiscoveries(projection.providers).filter((entry) => entry.status === "found"),
-    [projection.providers],
+    () =>
+      listedDiscoveries(pickableDiscoveries(projection.providers, off, accounts)).filter(
+        (entry) => entry.status === "found",
+      ),
+    [projection.providers, off, accounts],
   );
   const [provider, setProvider] = useState<ListedProviderKind | undefined>(
     () => (installed.find((entry) => entry.provider !== session.provider) ?? installed[0])?.provider,

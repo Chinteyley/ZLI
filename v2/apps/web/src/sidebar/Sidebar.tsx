@@ -26,6 +26,7 @@ import { limitKey } from "../limits/limits.js";
 import { projectStats, removalDetail } from "../projects/removal.js";
 import { trackDescription, trackText } from "../review/branches.js";
 import { ConfirmDialog } from "../review/ConfirmDialog.js";
+import { ChatPullRequestMark } from "../review/PullRequestStack.js";
 import { type PullRequestEntry, usePullRequestEntries } from "../review/pullRequestStore.js";
 import type { RunGroup, RunState } from "../sessions/bestOf.js";
 import { runStateLabel } from "../sessions/bestOf.js";
@@ -48,7 +49,6 @@ import { setupBadge, worktreeSetup } from "../setup/setup.js";
 import { useShortcut } from "../shell/keybindings.js";
 import { BuddyAvatar } from "../teammates/BuddyAvatar.js";
 import { assignChatBuddies } from "../teammates/chatBuddies.js";
-import { ChatPullRequestMark } from "../review/PullRequestStack.js";
 import { lookOf } from "../teammates/pixelBuddies.js";
 import { Button, IconButton } from "../ui/Button.js";
 import { Icon } from "../ui/Icon.js";
@@ -786,9 +786,13 @@ export function Sidebar({
           <span className="worktree-name">{worktree.branch}</span>
           <span className="worktree-meta">
             <WorktreeTrack entry={prEntries.get(worktree.worktreeId)} branch={worktree.branch} />
-            {info.checkout ? <span className="worktree-kind">checkout</span> : null}
             <WorktreePrBadge entry={prEntries.get(worktree.worktreeId)} />
-            <span className={`worktree-status${info.statusClass}`}>{info.statusText}</span>
+            {/* Ready goes without saying; screen readers still hear it. Anything else shows. */}
+            <span
+              className={`worktree-status${info.statusClass}${worktree.status === "ready" && !info.setupProblem ? " sr-only" : ""}`}
+            >
+              {info.statusText}
+            </span>
             {info.changed ? (
               <span className="count" title={`${info.changed} changed files`}>
                 {info.changed}
@@ -897,8 +901,10 @@ export function Sidebar({
     const agentName = sessionAgentName(session);
     const runName = runIndex === undefined ? title : `Run ${runIndex}`;
     const name = agentName ? `${agentName}, ${runName}` : runName;
-    // The project's own folder needs no branch; a chat in a worktree of its own names it on its second line.
-    const branchLine = runIndex === undefined && !grouped && worktree && worktree.kind !== "checkout" && info;
+    // The project's own folder needs no branch; a chat in a worktree of its own names it on its second line,
+    // except in the folder view, which keeps to chats.
+    const branchLine =
+      sidebarStyle !== "tree" && runIndex === undefined && !grouped && worktree && worktree.kind !== "checkout" && info;
     // A live agent says what it is doing, or what it asked, on a line of its own.
     const live =
       runIndex === undefined && session.thread && (session.status === "working" || session.status === "waiting")
@@ -1401,7 +1407,8 @@ export function Sidebar({
       );
     return groups.map((group) => (
       <section key={group.key} className="activity-group" aria-label={group.label}>
-        <h3 className="activity-heading">{group.label}</h3>
+        {/* Each row shows its own time, so only pinned chats get a heading. */}
+        {group.key === "pinned" ? <h3 className="activity-heading">{group.label}</h3> : null}
         <ul className="session-list">{group.chats.map(renderActivityRow)}</ul>
       </section>
     ));
@@ -1611,50 +1618,61 @@ export function Sidebar({
           <span className="wordmark">ZLI</span>
         </span>
       </div>
-      {/* The menu: one line each, icon and words, like the places the app has. */}
+      {/* The menu: New chat, with search and Add project beside it, then the places the app has. */}
       <nav className="sidebar-primary sidebar-nav" aria-label="Menu">
-        <div className="sidebar-primary-row">
+        <div className={`sidebar-actions${query ? " is-searching" : ""}`}>
           <button
             type="button"
             className="sidebar-nav-item sidebar-new-agent"
             aria-label="New chat"
             aria-keyshortcuts={newAgentShortcut ? ariaShortcut(newAgentShortcut) : undefined}
+            data-tooltip={newAgentShortcut ? `New chat, ${shortcutText(newAgentShortcut)}` : undefined}
             // Branches narrowed to one project starts the chat there.
             onClick={() => onNewAgent(sidebarStyle === "branches" ? branchesProject : undefined)}
           >
-            <Icon name="squarePen" size={16} />
+            <Icon name="squarePen" size={15} />
             <span className="sidebar-nav-label">New chat</span>
-            {newAgentShortcut ? <span className="sidebar-nav-key">{shortcutText(newAgentShortcut)}</span> : null}
+          </button>
+          {projects.length > 0 ? (
+            // A square until it is used: focus or a query opens it over the row.
+            <label className="sidebar-search" data-tooltip="Search chats">
+              <Icon name="search" size={15} />
+              <input
+                ref={searchRef}
+                type="search"
+                placeholder="Search chats"
+                aria-label="Find a chat"
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setQuery("");
+                    event.currentTarget.blur();
+                    return;
+                  }
+                  if (event.key === "ArrowDown" || event.key === "Enter") {
+                    const first = asideRef.current?.querySelector<HTMLButtonElement>(
+                      ".sidebar-scroll .session-row, .sidebar-scroll .shelf-row",
+                    );
+                    if (!first) return;
+                    event.preventDefault();
+                    if (event.key === "Enter") first.click();
+                    else first.focus();
+                  }
+                }}
+              />
+            </label>
+          ) : null}
+          <button
+            type="button"
+            className="sidebar-nav-item sidebar-add-project"
+            aria-label="Add project"
+            data-tooltip="Add project"
+            onClick={onOpenProject}
+          >
+            <Icon name="folderPlus" size={15} />
           </button>
         </div>
-        {projects.length > 0 ? (
-          <label className="sidebar-nav-item sidebar-search">
-            <Icon name="search" size={16} />
-            <input
-              ref={searchRef}
-              type="search"
-              placeholder="Search chats"
-              aria-label="Find a chat"
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  setQuery("");
-                  return;
-                }
-                if (event.key === "ArrowDown" || event.key === "Enter") {
-                  const first = asideRef.current?.querySelector<HTMLButtonElement>(
-                    ".sidebar-scroll .session-row, .sidebar-scroll .shelf-row",
-                  );
-                  if (!first) return;
-                  event.preventDefault();
-                  if (event.key === "Enter") first.click();
-                  else first.focus();
-                }
-              }}
-            />
-          </label>
-        ) : null}
         {onOpenBuddies ? (
           <SidebarBuddies projection={projection} onOpen={onOpenBuddies} active={activeBuddyId} />
         ) : null}
@@ -1665,22 +1683,11 @@ export function Sidebar({
             aria-current={pullRequestsOpen ? "page" : undefined}
             onClick={onOpenPullRequests}
           >
-            <Icon name="pullRequest" size={16} />
+            <Icon name="pullRequest" size={15} />
             <span className="sidebar-nav-label">Pull requests</span>
             {openPullRequests > 0 ? <span className="sidebar-nav-count">{openPullRequests}</span> : null}
           </button>
         ) : null}
-        <div className="sidebar-primary-row">
-          <button
-            type="button"
-            className="sidebar-nav-item sidebar-add-project"
-            aria-label="Add project"
-            onClick={onOpenProject}
-          >
-            <Icon name="folderPlus" size={16} />
-            <span className="sidebar-nav-label">Add project</span>
-          </button>
-        </div>
       </nav>
       {sidebarStyle === "branches" && !searching && projects.length > 0 ? (
         <BranchesView
@@ -1761,11 +1768,10 @@ export function Sidebar({
                 const idle = projectWorktrees.filter(
                   (worktree) => !projectSessions.some((session) => session.worktreeId === worktree.worktreeId),
                 );
-                // Worktrees without a chat stay out of the list, except the one the person is in and any that
-                // is busy or needs them, such as a setup that failed.
+                // The folder view lists chats, not branches: a worktree without a chat shows only while it is busy
+                // or needs the person, such as a setup that failed. A branch just made is open already.
                 const idleShown = idle.filter(
                   (worktree) =>
-                    worktree.worktreeId === activeWorktreeId ||
                     worktree.worktreeId === confirmRemoveId ||
                     worktree.status !== "ready" ||
                     worktreeInfo(worktree).needsAttention,
@@ -1830,6 +1836,7 @@ export function Sidebar({
                           <ProjectMark
                             project={project}
                             projection={projection}
+                            size={13}
                             state={waiting ? "waiting" : busy ? "working" : "idle"}
                           />
                           <span className="project-name">{project.name}</span>
@@ -1979,35 +1986,38 @@ export function Sidebar({
             {updateCard}
             {panel}
             <div className="sidebar-footer">
-              <span className="sr-only" role="status">
-                {projection ? "Runtime connected" : ""}
-              </span>
-              {!projection ? (
-                <span className="sidebar-waiting">
-                  <span className="connection-dot" aria-hidden="true" />
-                  Waiting for runtime
+              {/* One row: each agent's usage ring, then Settings. The runtime's state is spoken, not shown, while it is up. */}
+              <div className="sidebar-foot-row">
+                <span className="sr-only" role="status">
+                  {projection ? "Runtime connected" : ""}
                 </span>
-              ) : (
-                (line ?? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="gauge"
-                    className="sidebar-usage-open"
-                    tooltip="Usage and cost"
-                    onClick={onOpenUsage}
-                  >
-                    Usage
-                  </Button>
-                ))
-              )}
-              <IconButton
-                className="sidebar-settings"
-                label="Settings"
-                icon="settings"
-                shortcut={settingsShortcut}
-                onClick={() => onOpenSettings()}
-              />
+                {!projection ? (
+                  <span className="sidebar-waiting">
+                    <span className="connection-dot" aria-hidden="true" />
+                    Waiting for runtime
+                  </span>
+                ) : (
+                  (line ?? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="gauge"
+                      className="sidebar-usage-open"
+                      tooltip="Usage and cost"
+                      onClick={onOpenUsage}
+                    >
+                      Usage
+                    </Button>
+                  ))
+                )}
+                <IconButton
+                  className="sidebar-settings"
+                  label="Settings"
+                  icon="settings"
+                  shortcut={settingsShortcut}
+                  onClick={() => onOpenSettings()}
+                />
+              </div>
             </div>
           </div>
         )}

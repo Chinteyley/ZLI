@@ -20,12 +20,10 @@ describe("code block previews", () => {
     expect(opensAsPreview("svg", "<svg></svg>")).toBe(true);
   });
 
-  it("puts a no-script, no-network policy ahead of the reply's markup", () => {
-    const html = previewDocument("html", "<script>alert(1)</script><p>hi</p>");
-    expect(html.indexOf("Content-Security-Policy")).toBeLessThan(html.indexOf("<script>"));
-    expect(html).toContain("default-src 'none'");
-    expect(html).not.toContain("script-src");
-    const svg = previewDocument("svg", "<svg></svg>");
+  it("puts a no-script, no-network policy ahead of an SVG drawing", () => {
+    const svg = previewDocument("<svg></svg>");
     expect(svg.indexOf("Content-Security-Policy")).toBeLessThan(svg.indexOf("<svg>"));
+    expect(svg).toContain("default-src 'none'");
+    expect(svg).not.toContain("script-src");
   });
 });

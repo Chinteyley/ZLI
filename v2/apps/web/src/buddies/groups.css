@@ -1,0 +1,67 @@
+/* Groups: stacked member faces on rows and headers, the group's chat, and its work and members beside it. */
+.group-faces { display: inline-flex; align-items: center; }
+.group-face { display: grid; width: calc(var(--face, 20px) + 6px); height: calc(var(--face, 20px) + 6px); flex: 0 0 auto; place-items: center; border-radius: 8px; background: color-mix(in srgb, var(--buddy, var(--zli-accent)) 20%, var(--zli-card)); box-shadow: 0 0 0 2px var(--zli-card); }
+.group-face + .group-face { margin-left: -8px; }
+.group-face.is-empty { padding: 4px; color: var(--zli-dim); background: var(--zli-raised); }
+.group-face-more { margin-left: 4px; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
+
+/* In the list, the faces sit on a plain tile so a group reads apart from a buddy. */
+.buddy-list-tile.is-group { width: auto; min-width: 38px; padding: 0 4px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.buddy-list-tile.is-group .group-face { width: 24px; height: 24px; border-radius: 7px; box-shadow: 0 0 0 2px var(--zli-raised); }
+.buddy-list-row.is-active .buddy-list-tile.is-group .group-face { box-shadow: 0 0 0 2px var(--zli-raised); }
+.buddy-list-group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.group-view { --buddy: var(--zli-accent); }
+.group-view-tag .group-face { width: 40px; height: 40px; border-radius: 12px; }
+.group-view-tag .group-face + .group-face { margin-left: -12px; }
+.group-info-hero { gap: 8px; }
+.group-info-hero .group-face { width: 48px; height: 48px; border-radius: 14px; box-shadow: 0 0 0 3px var(--zli-card), 0 10px 18px -12px rgb(0 0 0 / .35); }
+.group-info-hero .group-face + .group-face { margin-left: -14px; }
+.group-info-name { margin: 4px 0 0; color: var(--zli-text); font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+.group-info-hero .buddy-info-pill { display: inline-flex; align-items: center; gap: 4px; }
+.group-info-section { display: flex; flex-direction: column; gap: 6px; }
+.group-info-section h4 { margin: 8px 0 0; }
+.group-info-empty { margin: 4px 0; color: var(--zli-muted); font-size: var(--zli-text-sm); line-height: 1.45; }
+.group-info-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* A piece of work: a card in the chat where it started, and a row in the details. */
+.group-work-card { display: flex; width: 100%; min-width: 0; align-items: center; gap: 10px; margin: 10px 0; padding: 10px 12px; border: 0; border-radius: 14px; background: var(--zli-card); box-shadow: inset 0 0 0 1px var(--zli-border); color: inherit; cursor: default; font: inherit; text-align: left; transition: box-shadow var(--zli-duration-fast) var(--zli-ease); }
+.group-info-section .group-work-card { margin: 0; }
+.group-work-card:hover { box-shadow: inset 0 0 0 1px var(--zli-border-hover); }
+.group-work-card:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+.group-work-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 9px; background: var(--zli-accent-soft); color: var(--zli-accent); }
+.group-work-card.is-needs_you .group-work-icon { background: color-mix(in srgb, var(--zli-amber) 16%, transparent); color: var(--zli-amber-ink); }
+.group-work-card.is-done .group-work-icon, .group-work-card.is-stopped .group-work-icon { background: var(--zli-raised); color: var(--zli-muted); }
+.group-work-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+.group-work-title { overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.group-work-line { color: var(--zli-muted); font-size: var(--zli-text-xs); }
+.group-work-card.is-needs_you .group-work-line { color: var(--zli-amber-ink); }
+.group-work-go { flex: 0 0 auto; color: var(--zli-dim); }
+
+/* Members: one row each, a click opens their own chat. */
+.group-members { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.group-member { display: flex; width: 100%; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent; color: inherit; cursor: default; font: inherit; text-align: left; }
+.group-member:hover { background: var(--zli-hover); }
+.group-member:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+
+/* The New group dialog: a member list to tick, then lead and project side by side. */
+.group-pick { display: flex; max-height: 248px; flex-direction: column; gap: 2px; margin: 0; padding: 4px; overflow-y: auto; border-radius: 12px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); list-style: none; }
+.group-pick-row { display: flex; width: 100%; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 9px; background: transparent; color: inherit; cursor: default; font: inherit; text-align: left; }
+.group-pick-row:hover { background: var(--zli-hover); }
+.group-pick-row.is-on { background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border); }
+.group-pick-row:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+.group-pick-tile { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--buddy) 18%, var(--zli-card)); }
+.group-pick-name { color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 500; }
+.group-member .zli-pill { margin-left: auto; height: 20px; padding: 0 8px; font-size: var(--zli-text-2xs); }
+.group-pick-role { min-width: 0; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.group-pick-check { display: grid; width: 18px; height: 18px; flex: 0 0 auto; margin-left: auto; place-items: center; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--zli-border-strong); color: var(--zli-accent-ink); }
+.group-pick-row.is-on .group-pick-check { background: var(--zli-accent); box-shadow: none; }
+.group-dialog-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+/* Who a message will reach, in a quiet line over the box while typing. */
+.group-chat-to { width: calc(100% - 2 * var(--zli-space-4)); max-width: 712px; margin: 0 auto -2px; padding: 0 14px; color: var(--zli-muted); font-size: var(--zli-text-xs); }
+
+/* Faces move with what each buddy is doing, so status needs no pill. Only Needs you also says it in words. */
+.buddy-needs { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; margin-left: auto; color: var(--zli-amber-ink); font-size: var(--zli-text-2xs); font-weight: 600; white-space: nowrap; }
+.buddy-needs::before { width: 6px; height: 6px; border-radius: 50%; background: var(--zli-amber); content: ""; }
+.buddy-view-chip .buddy-needs { margin-left: 2px; }

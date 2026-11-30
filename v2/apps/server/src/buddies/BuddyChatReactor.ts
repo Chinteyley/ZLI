@@ -4,6 +4,7 @@ import {
   type BuddyProjection,
   buddyNamed,
   CommandId,
+  groupMembers,
   guessProject,
   isBuddyHome,
   type PermissionMode,
@@ -194,6 +195,7 @@ export class BuddyChatReactor {
             ...(history ? { history } : {}),
             ...(this.options.now ? { now: this.options.now() } : {}),
             ask: message.text,
+            ...(message.group ? { groupId: message.group } : {}),
           }),
         } as RuntimeCommand,
         `buddy-chat-queue:${message.messageId}:${threadId}`,
@@ -513,10 +515,15 @@ export class BuddyChatReactor {
       started.push(`Buddies are paused, so ${queued === 1 ? "this job waits" : "these jobs wait"} until you resume.`);
     // A goal the buddy takes on: it leads it as a team. Only the person can set one, like a job.
     const goals = wordsOnly ? [] : parsed.goals.slice(0, 1);
+    // Work started in a group runs as a team of its members, in the group's project unless the goal names one.
+    const groupId = answered.findLast((message) => message.group)?.group;
+    const group = (state.buddyGroups ?? []).find((entry) => entry.groupId === groupId);
+    const members = group ? groupMembers(state, group).map((member) => member.buddyId) : [];
     for (const [index, goal] of goals.entries()) {
       const guessed = guessProject(goal.text, state.projects, state.tasks ?? [], buddy.buddyId, undefined);
       const project =
         placeNamed(state.projects, goal.project) ??
+        state.projects.find((entry) => entry.projectId === group?.projectId) ??
         state.projects.find((entry) => entry.projectId === guessed?.projectId) ??
         state.projects.find((entry) => isBuddyHome(entry));
       if (!project) {
@@ -531,8 +538,9 @@ export class BuddyChatReactor {
             buddyId: buddy.buddyId,
             text: goal.text.slice(0, 4_000),
             projectId: project.projectId,
+            ...(group ? { groupId: group.groupId } : {}),
             // A goal from the chat runs as a team: planned once, checked by the person, merged on one branch.
-            team: {},
+            team: members.length > 0 ? { buddyIds: members } : {},
           },
         } as RuntimeCommand,
         `buddy-chat-goal:${answer.messageId}:${index}`,

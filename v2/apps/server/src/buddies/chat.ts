@@ -3,6 +3,7 @@ import {
   type BuddyProjection,
   buddiesInOrder,
   firstSentence,
+  groupMembers,
   isBuddyHome,
   isOpenTask,
   keywordsOf,
@@ -187,6 +188,8 @@ export function chatBrief(options: {
   now?: Date;
   /** The message this brief goes with, matched against the buddy's past chats and jobs. */
   ask?: string;
+  /** The group the message was sent in. */
+  groupId?: string;
 }): string {
   const { buddy, state, guess } = options;
   const now = options.now ?? new Date();
@@ -269,6 +272,18 @@ export function chatBrief(options: {
     "## Right now",
     `Projects: ${projects.map((entry) => entry.name).join(", ") || "none yet"}; and "web" for work in a browser.`,
   ];
+  const group = (state.buddyGroups ?? []).find((entry) => entry.groupId === options.groupId);
+  if (group) {
+    const members = groupMembers(state, group);
+    const others = members.filter((entry) => entry.buddyId !== buddy.buddyId).map((entry) => entry.name);
+    const where = group.projectId ? project(group.projectId) : undefined;
+    lines.push(
+      `This message was sent in the group "${group.name}"${where ? `, which works on ${where}` : ""}. Its members: ${members.map((entry) => entry.name).join(", ")}.`,
+      group.leadId === buddy.buddyId
+        ? `You lead it. For work that needs more than you, start a goal: ZLI runs it as a team of ${others.length > 0 ? others.join(", ") : "the group"}${where ? `, in ${where} unless they name another place` : ""}.`
+        : "They @mentioned you there. Answer what they asked you.",
+    );
+  }
   if (goals.length > 0)
     lines.push(
       "Goals the team is on:",

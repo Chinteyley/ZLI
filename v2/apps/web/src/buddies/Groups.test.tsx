@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+
+import type { BuddyGroup, BuddyMessage, BuddyProjection, GoalProjection, RuntimeProjection } from "@zli-v2/contracts";
+import { act } from "react";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+
+import { cleanupRuntimeRenders, renderWithRuntime, typeInto } from "../review/testRuntime.js";
+import { BuddiesPane } from "./BuddiesPane.js";
+import { groupChatLines } from "./GroupChat.js";
+import { groupPageId } from "./Groups.js";
+import { SidebarBuddies } from "./SidebarBuddies.js";
+import { teamPageId } from "./TeamView.js";
+import { buttonNamed, typeInput } from "./testDom.js";
+
+afterEach(async () => {
+  await cleanupRuntimeRenders();
+});
+
+const at = "2026-11-30T09:00:00.000Z";
+const buddy = (buddyId: string, name: string, order: number, role: "primary" | "buddy" = "buddy"): BuddyProjection => ({
+  buddyId,
+  name,
+  color: "jade",
+  role,
+  order,
+  engine: { mode: "auto" },
+  permissionMode: "full-access",
+  maxActiveJobs: 2,
+  handoffs: [],
+  memory: [],
+  pendingMemory: [],
+  createdAt: at,
+  updatedAt: at,
+});
+const team = [buddy("b1", "Pip", 0, "primary"), buddy("b2", "Builder", 1), buddy("b3", "Tester", 2)];
+const checkout: BuddyGroup = {
+  groupId: "g1",
+  name: "Checkout revamp",
+  buddyIds: ["b2", "b3"],
+  leadId: "b2",
+  projectId: "p1",
+  createdAt: at,
+  updatedAt: at,
+};
+const work = (extra: Partial<GoalProjection> = {}): GoalProjection => ({
+  goalId: "w1",
+  buddyId: "b2",
+  text: "Rebuild the payment step",
+  projectId: "p1",
+  status: "working",
+  rounds: 1,
+  resumes: 0,
+  groupId: "g1",
+  team: { phase: "planning", autoStart: false, reviewRounds: 1, buddyIds: ["b2", "b3"], plan: [] },
+  createdAt: "2026-11-30T09:05:00.000Z",
+  updatedAt: at,
+  ...extra,
+});
+
+function projection(overrides: Partial<RuntimeProjection> = {}): RuntimeProjection {
+  return {
+    environment: {
+      environmentId: "00000000-0000-4000-8000-000000000001",
+      label: "Local",
+      protocolVersion: 1,
+      capabilities: {},
+    },
+    projects: [{ projectId: "p1", path: "/work/shop", name: "shop" }],
+    worktrees: [],
+    threads: [],
+    terminals: [],
+    browserTabs: [],
+    attention: [],
+    lastSequence: 1,
+    buddies: team,
+    ...overrides,
+  } as unknown as RuntimeProjection;
+}
+
+async function render(state: RuntimeProjection, selectedId?: string) {
+  const handlers = { onSelect: vi.fn(), onOpenThread: vi.fn(), onOpenPullRequest: vi.fn() };
+  const commands = await renderWithRuntime(
+    <BuddiesPane projection={state} selectedId={selectedId} projectId="p1" {...handlers} />,
+    () => ({ result: {} }),
+  );
+  return { commands, ...handlers };
+}
+
+describe("Groups", () => {
+  it("opens the Primary's chat when there are no groups, and has no team board", async () => {
+    await render(projection());
+    expect(document.querySelector(".buddy-view-name")?.textContent).toBe("Pip");
+    expect(document.body.textContent).not.toContain("Team board");
+    expect(document.body.textContent).not.toContain("Team chat");
+  });
+
+  it("makes a group from New group with its members, lead and project, then opens it", async () => {
+    const { commands, onSelect } = await render(projection());
+    await act(async () => buttonNamed("New group").click());
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    // A name and at least one buddy are needed.
+    await act(async () => buttonNamed("Create group", dialog).click());
+    expect(dialog.textContent).toContain("Name the group.");
+    await typeInput(dialog.querySelector("input") as HTMLInputElement, "Checkout revamp");
+    await act(async () => buttonNamed("Create group", dialog).click());
+    expect(dialog.textContent).toContain("Pick at least one buddy.");
+    await act(async () => dialog.querySelector<HTMLButtonElement>('.group-pick-row[aria-pressed="false"]')?.click());
+    const rows = [...dialog.querySelectorAll<HTMLButtonElement>(".group-pick-row")];
+    await act(async () => rows.find((row) => row.textContent?.includes("Builder"))?.click());
+    await act(async () => buttonNamed("Create group", dialog).click());
+    const create = commands.find((entry) => entry.type === "buddies.group.create") as
+      | { group: { groupId: string; name: string; buddyIds: string[]; leadId: string; projectId?: string } }
+      | undefined;
+    // The first one picked leads; the only project is where its work goes.
+    expect(create?.group).toMatchObject({
+      name: "Checkout revamp",
+      buddyIds: ["b1", "b2"],
+      leadId: "b1",
+      projectId: "p1",
+    });
+    expect(onSelect).toHaveBeenLastCalledWith(groupPageId(create?.group.groupId ?? ""));
+  });
+
+  it("opens the first group when nothing is picked, and sends to its lead unless a member is named", async () => {
+    const { commands } = await render(projection({ buddyGroups: [checkout] }));
+    expect(document.querySelector(".buddy-view-name")?.textContent).toBe("Checkout revamp");
+    const box = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Checkout revamp"]');
+    if (!box) throw new Error("no group box");
+    await typeInto(box, "Plan the new payment step");
+    expect(document.querySelector(".group-chat-to")?.textContent).toContain("Goes to Builder");
+    await typeInto(box, "@Tester check the coupon field");
+    expect(document.querySelector(".group-chat-to")?.textContent).toContain("Goes to Tester");
+    await act(async () => buttonNamed("Send").click());
+    expect(commands.at(-1)).toMatchObject({
+      type: "buddies.team.send",
+      text: "@Tester check the coupon field",
+      groupId: "g1",
+    });
+  });
+
+  it("attaches picked files and sends their paths with the message, shown as files under it", async () => {
+    const path = "C:workcheckout-spec.pdf";
+    const file = new File(["%PDF"], "checkout-spec.pdf", { type: "application/pdf" });
+    // Only the desktop app can see a picked file's path.
+    vi.stubGlobal("zli", { pathForFile: (picked: File) => (picked === file ? path : "") });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const { commands } = await render(projection({ buddyGroups: [checkout] }), groupPageId("g1"));
+    const input = document.querySelector<HTMLInputElement>('.buddy-chat-composer input[type="file"]');
+    await act(async () => {
+      Object.defineProperty(input, "files", { configurable: true, value: [file] });
+      input?.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(document.querySelector('[aria-label="Attachments"]')?.textContent).toContain("checkout-spec.pdf");
+    // Files alone can be sent.
+    await act(async () => buttonNamed("Send").click());
+    const send = commands.at(-1) as { type: string; text: string; groupId: string };
+    expect(send).toMatchObject({ type: "buddies.team.send", groupId: "g1" });
+    expect(send.text).toContain("Look at these files.");
+    expect(send.text).toContain(path);
+    expect(document.querySelector('[aria-label="Attachments"]')).toBeNull();
+  });
+
+  it("shows the group's chat only, with work it started as a card that opens the team page", async () => {
+    const said = (extra: Partial<BuddyMessage> & Pick<BuddyMessage, "messageId" | "buddyId">): BuddyMessage => ({
+      role: "you",
+      text: "Rebuild the payment step",
+      at,
+      ...extra,
+    });
+    const state = projection({
+      buddyGroups: [checkout],
+      goals: [work()],
+      buddyMessages: [
+        said({ messageId: "m1:b2", buddyId: "b2", team: "m1", group: "g1" }),
+        said({ messageId: "r1", buddyId: "b2", role: "buddy", text: "On it, planning now.", team: "m1" }),
+        said({ messageId: "m2:b1", buddyId: "b1", text: "Another room", team: "m2" }),
+      ],
+    });
+    expect(groupChatLines(state, "g1").map((line) => line.kind)).toEqual(["you", "buddy", "work"]);
+    const { onSelect } = await render(state, groupPageId("g1"));
+    const log = document.querySelector('[role="log"]')?.textContent ?? "";
+    expect(log).toContain("On it, planning now.");
+    expect(log).not.toContain("Another room");
+    const card = document.querySelector<HTMLButtonElement>(".buddy-chat-log .group-work-card");
+    expect(card?.textContent).toContain("Rebuild the payment step");
+    await act(async () => card?.click());
+    expect(onSelect).toHaveBeenLastCalledWith(teamPageId("w1"));
+    // The details list it too, under what is going now.
+    const details = document.querySelector('[aria-label="Work"]')?.textContent ?? "";
+    expect(details).toContain("Going now");
+    expect(details).toContain("Rebuild the payment step");
+  });
+
+  it("edits and deletes a group from its members tab", async () => {
+    const { commands } = await render(projection({ buddyGroups: [checkout] }), groupPageId("g1"));
+    await act(async () => buttonNamed("Members").click());
+    expect(document.querySelector(".group-members")?.textContent).toContain("Lead");
+    await act(async () => buttonNamed("Delete group").click());
+    await act(async () => buttonNamed("Delete").click());
+    expect(commands.at(-1)).toEqual({ type: "buddies.group.remove", groupId: "g1" });
+  });
+
+  it("keeps groups off the sidebar: Buddies is one line, lit while a group is open", async () => {
+    const onOpen = vi.fn();
+    const state = projection({ buddyGroups: [checkout], goals: [work({ status: "needs_you" })] });
+    await renderWithRuntime(<SidebarBuddies projection={state} onOpen={onOpen} active={groupPageId("g1")} />, () => ({
+      result: {},
+    }));
+    expect(document.body.textContent).not.toContain("Checkout revamp");
+    const line = document.querySelector<HTMLButtonElement>(".sidebar-team");
+    expect(line?.getAttribute("aria-current")).toBe("page");
+    await act(async () => line?.click());
+    expect(onOpen).toHaveBeenLastCalledWith();
+  });
+});

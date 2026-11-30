@@ -20,7 +20,7 @@ export function cx(...names: (string | false | null | undefined)[]): string {
 
 const iconSizes: Record<ButtonSize, number> = { xs: 12, sm: 13, md: 14, lg: 15 };
 
-/** A text button. Its shortcut shows in the tooltip, never as key caps inside the button. */
+/** A text button. Its shortcut shows in the tooltip, never inside the button. */
 export function Button({
   variant = "secondary",
   size = "md",

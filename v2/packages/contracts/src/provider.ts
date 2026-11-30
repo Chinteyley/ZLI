@@ -184,8 +184,11 @@ export type ThreadProjection = z.infer<typeof ThreadProjection>;
 export const ImageMimeType = z.enum(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 export type ImageMimeType = z.infer<typeof ImageMimeType>;
 
-/** Images, plus plain text for long pastes that would bury the message they belong to. */
-export const AttachmentMimeType = z.enum([...ImageMimeType.options, "text/plain"]);
+/**
+ * Images, plus plain text for long pastes that would bury the message they belong to. SVG only comes from
+ * show_image: agents cannot read it as an image, so it is never in ImageMimeType.
+ */
+export const AttachmentMimeType = z.enum([...ImageMimeType.options, "image/svg+xml", "text/plain"]);
 export type AttachmentMimeType = z.infer<typeof AttachmentMimeType>;
 
 export function isImageMimeType(value: string): value is ImageMimeType {
@@ -232,6 +235,36 @@ export const ThreadAttachmentData = z.object({
 });
 export type ThreadAttachmentData = z.infer<typeof ThreadAttachmentData>;
 
+/** The most HTML one show_html call can put in the chat. */
+export const MAX_VISUAL_HTML_CHARS = 512 * 1024;
+
+/**
+ * Where the desktop app serves the empty page that show_html frames load, with its own content policy:
+ * a frame written into the app's page would inherit the app's policy, which keeps inline scripts off.
+ */
+export const VISUAL_FRAME_URL = "zli-v2://frame/visual.html";
+
+/**
+ * Something an agent put in its chat with show_html or show_image. An image's file is the message's one
+ * attachment. shownAt places it among the turn's steps.
+ */
+export const ThreadVisual = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("html"),
+    title: z.string().trim().min(1).max(120),
+    html: z.string().min(1).max(MAX_VISUAL_HTML_CHARS),
+    /** The agent's guess at the page's height in pixels, used until the page reports its own. */
+    height: z.number().int().min(40).max(4_000).optional(),
+    shownAt: z.string().datetime({ offset: true }),
+  }),
+  z.object({
+    kind: z.literal("image"),
+    caption: z.string().trim().min(1).max(1_000).optional(),
+    shownAt: z.string().datetime({ offset: true }),
+  }),
+]);
+export type ThreadVisual = z.infer<typeof ThreadVisual>;
+
 export const ThreadMessageProjection = z.object({
   messageId: z.string().min(1),
   threadId: ThreadId,
@@ -241,6 +274,10 @@ export const ThreadMessageProjection = z.object({
   /** Sending thread when role is "agent". The text is untrusted. */
   sourceThreadId: ThreadId.optional(),
   attachments: z.array(ThreadAttachment).max(8).optional(),
+  /** The person sent it while the agent worked, to join its turn or cut it short. */
+  steered: z.literal(true).optional(),
+  /** An assistant message with no text of its own: a page or image the agent showed. */
+  visual: ThreadVisual.optional(),
 });
 export type ThreadMessageProjection = z.infer<typeof ThreadMessageProjection>;
 
@@ -267,6 +304,8 @@ export const ThreadQueuedMessage = z.object({
    * before the message; the chat shows only the message.
    */
   context: z.string().min(1).max(200_000).optional(),
+  /** Steered: it cut the running turn short and goes next. */
+  steered: z.literal(true).optional(),
   queuedAt: z.string().datetime({ offset: true }).optional(),
 });
 export type ThreadQueuedMessage = z.infer<typeof ThreadQueuedMessage>;

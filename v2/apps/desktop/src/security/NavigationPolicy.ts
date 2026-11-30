@@ -1,3 +1,5 @@
+import { VISUAL_FRAME_URL } from "@zli-v2/contracts";
+
 const SAFE_BROWSER_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
 
 /**
@@ -15,7 +17,8 @@ export const RENDERER_CONTENT_SECURITY_POLICY = [
   "font-src 'self' data:",
   "connect-src 'self' data: blob:",
   "worker-src 'self' blob:",
-  "frame-src 'self'",
+  // The empty page show_html frames load; see VISUAL_FRAME_POLICY.
+  "frame-src 'self' zli-v2://frame",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -30,15 +33,60 @@ export function withRendererPolicy(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+/**
+ * The policy of the page show_html frames load. Frames are sandboxed without allow-same-origin, so a page runs in
+ * an opaque origin with no preload API and no way into the app. Its inline scripts run; it may load fonts and files
+ * from a few CDNs, and nothing can be sent anywhere.
+ */
+export const VISUAL_FRAME_POLICY = [
+  "default-src 'none'",
+  "script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com",
+  "style-src 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com",
+  "font-src data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com",
+  "img-src data: blob:",
+  "media-src data: blob:",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join("; ");
+
+/**
+ * Takes one document from the chat, which is the frame's parent, writes it, and is gone: writing the page
+ * clears this listener, so nothing can write the frame again.
+ */
+const VISUAL_FRAME_PAGE = `<!doctype html><html><head><meta charset="utf-8"><script>
+addEventListener("message", (event) => {
+  const data = event.data;
+  if (event.source !== parent || !data || data.zli !== "render" || typeof data.html !== "string") return;
+  document.open();
+  document.write(data.html);
+  document.close();
+});
+parent.postMessage({ zli: "ready" }, "*");
+</script></head><body></body></html>`;
+
+/** The page at VISUAL_FRAME_URL, or undefined for any other address. */
+export function visualFrameResponse(candidate: string): Response | undefined {
+  if (candidate !== VISUAL_FRAME_URL) return undefined;
+  return new Response(VISUAL_FRAME_PAGE, {
+    status: 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "Content-Security-Policy": VISUAL_FRAME_POLICY,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 export function isAllowedMainNavigation(candidate: string, appOrigin: string): boolean {
   const url = parse(candidate);
   const origin = parse(appOrigin);
   return url !== undefined && origin !== undefined && url.origin === origin.origin && url.protocol === origin.protocol;
 }
 
-/** Frames inside the app window only ever show inline documents. */
+/** Frames inside the app window only ever show inline documents, or the page show_html frames start from. */
 export function isAllowedSubframeNavigation(candidate: string): boolean {
-  return candidate === "about:srcdoc" || candidate === "about:blank";
+  return candidate === "about:srcdoc" || candidate === "about:blank" || candidate === VISUAL_FRAME_URL;
 }
 
 export function isAllowedBrowserNavigation(candidate: string): boolean {

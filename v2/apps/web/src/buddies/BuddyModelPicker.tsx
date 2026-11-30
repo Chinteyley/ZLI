@@ -1,5 +1,6 @@
 import type { BuddyEngine, BuddyQuality, ProviderDiscovery, ProviderKind } from "@zli-v2/contracts";
-
+import { useSavedAccounts } from "../accounts/accounts.js";
+import { pickableDiscoveries, useOffList } from "../agent/agentsOff.js";
 import { AgentModelPicker } from "../chat/AgentModelPicker.js";
 import { otherAgents } from "../chat/agentModels.js";
 
@@ -29,6 +30,9 @@ export function BuddyModelPicker({
   field?: boolean;
 }) {
   const current = engine.mode === "auto" ? undefined : engine.provider;
+  const accounts = useSavedAccounts();
+  // Agents switched off in Settings are not offered; a buddy already set to one keeps it.
+  const pickable = pickableDiscoveries(providers, useOffList(), accounts);
   const discovery = providers.find((entry) => entry.provider === current);
   const lock = (provider: string, model: string | undefined) =>
     onChange({ mode: "locked", provider: provider as ProviderKind, ...(model ? { model } : {}) });
@@ -38,7 +42,7 @@ export function BuddyModelPicker({
       agentName={discovery?.displayName ?? current ?? "Auto"}
       models={discovery?.status === "found" ? discovery.models : undefined}
       model={engine.mode === "locked" ? engine.model : undefined}
-      others={otherAgents(providers, current ?? "")}
+      others={otherAgents(pickable, current ?? "")}
       locked={false}
       tooltip="Auto, or the agent and model this buddy always runs"
       onModelChange={(model) => current && lock(current, model)}

@@ -11,6 +11,7 @@ import {
   openCreateWorktree,
   openNewAgentOptions,
   togglePanel,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("zooms the app between 50% and 300% without the layout scrolling sideways", async () => {
@@ -120,9 +121,7 @@ test("keeps the browser page on its pane when the app is zoomed", async () => {
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("zoom");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /zoom/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "zoom");
     await openNewAgentOptions(page);
     const newAgent = page.getByRole("dialog", { name: "New agent" });
     await newAgent.getByText("Codex", { exact: true }).click();

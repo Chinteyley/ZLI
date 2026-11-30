@@ -342,107 +342,110 @@ export function WelcomeDialog({
           Skip setup
         </button>
       </header>
-      {intro ? (
-        <main className="welcome-stage is-intro">
-          <WelcomeIntro
-            progress={introDone / 3}
-            status={introStatus(introChecks)}
-            ready={introReady}
-            onContinue={() => setIntro(false)}
-          />
-        </main>
-      ) : (
-        <>
-          {/* Focus lands on the page itself, so Tab reaches the step's controls in order and Enter can continue. */}
-          <main
-            ref={stage}
-            className="welcome-stage"
-            tabIndex={-1}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && event.target === event.currentTarget && !primary.current?.disabled) next();
-            }}
-          >
-            <div className="welcome-column" key={step}>
-              {step === "agents" ? (
-                <AgentsStep
-                  providers={providers}
-                  agent={agent}
-                  onPick={setChosenAgent}
-                  dispatch={dispatch}
-                  onRefreshed={(value) => {
-                    refreshed.current = true;
-                    setProviders(listedDiscoveries(value));
-                  }}
-                  forge={forge}
-                  onCheckForge={() => void loadForge(true)}
-                />
-              ) : step === "tour" ? (
-                <WelcomeTour />
-              ) : step === "style" ? (
-                <StyleStep value={style} agent={agent} onChange={setStyle} />
-              ) : (
-                <ProjectsStep
-                  folders={folders}
-                  selected={selected}
-                  added={added}
-                  branches={branches}
-                  onRetryBranch={(projectId) => void readBranch(projectId)}
-                  canPickFolder={pickFolder !== undefined}
-                  busy={busy}
-                  onToggle={(path) =>
-                    setSelected((current) => {
-                      const next = new Set(current);
-                      if (next.has(path)) next.delete(path);
-                      else next.add(path);
-                      return next;
-                    })
-                  }
-                  onAddFolder={() => void addFolder()}
-                  onSelectAll={(all) => setSelected(all && Array.isArray(folders) ? allFolders(folders) : new Set())}
-                  onRemoveFolder={(projectId) =>
-                    setAdded((current) => current.filter((project) => project.projectId !== projectId))
-                  }
-                  onRetry={() => void loadHistory()}
-                />
-              )}
-            </div>
+      {/* The white work card on the canvas: the step and its action bar. */}
+      <div className="welcome-card">
+        {intro ? (
+          <main className="welcome-stage is-intro">
+            <WelcomeIntro
+              progress={introDone / 3}
+              status={introStatus(introChecks)}
+              ready={introReady}
+              onContinue={() => setIntro(false)}
+            />
           </main>
-          <footer className="welcome-actions-bar">
-            <ol className="welcome-dots" aria-label={`Step ${index + 1} of ${WELCOME_STEPS.length}`}>
-              {WELCOME_STEPS.map((candidate, position) => (
-                <li
-                  key={candidate.id}
-                  className={position === index ? "is-current" : position < index ? "is-done" : undefined}
-                  aria-current={position === index ? "step" : undefined}
-                >
-                  <span className="welcome-visually-hidden">{candidate.label}</span>
-                </li>
-              ))}
-            </ol>
-            <span className="welcome-note" aria-live="polite">
-              {note}
-            </span>
-            {index > 0 ? (
-              <Button onClick={back} disabled={busy}>
-                Back
-              </Button>
-            ) : null}
-            <Button
-              ref={primary}
-              variant="primary"
-              loading={busy}
-              disabled={step === "agents" && installed.length === 0}
-              onClick={next}
+        ) : (
+          <>
+            {/* Focus lands on the page itself, so Tab reaches the step's controls in order and Enter can continue. */}
+            <main
+              ref={stage}
+              className="welcome-stage"
+              tabIndex={-1}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && event.target === event.currentTarget && !primary.current?.disabled) next();
+              }}
             >
-              {step !== "projects"
-                ? "Continue"
-                : projectCount > 0
-                  ? `Add ${projectCount} ${projectCount === 1 ? "project" : "projects"} and open`
-                  : "Open ZLI"}
-            </Button>
-          </footer>
-        </>
-      )}
+              <div className="welcome-column" key={step}>
+                {step === "agents" ? (
+                  <AgentsStep
+                    providers={providers}
+                    agent={agent}
+                    onPick={setChosenAgent}
+                    dispatch={dispatch}
+                    onRefreshed={(value) => {
+                      refreshed.current = true;
+                      setProviders(listedDiscoveries(value));
+                    }}
+                    forge={forge}
+                    onCheckForge={() => void loadForge(true)}
+                  />
+                ) : step === "tour" ? (
+                  <WelcomeTour />
+                ) : step === "style" ? (
+                  <StyleStep value={style} agent={agent} onChange={setStyle} />
+                ) : (
+                  <ProjectsStep
+                    folders={folders}
+                    selected={selected}
+                    added={added}
+                    branches={branches}
+                    onRetryBranch={(projectId) => void readBranch(projectId)}
+                    canPickFolder={pickFolder !== undefined}
+                    busy={busy}
+                    onToggle={(path) =>
+                      setSelected((current) => {
+                        const next = new Set(current);
+                        if (next.has(path)) next.delete(path);
+                        else next.add(path);
+                        return next;
+                      })
+                    }
+                    onAddFolder={() => void addFolder()}
+                    onSelectAll={(all) => setSelected(all && Array.isArray(folders) ? allFolders(folders) : new Set())}
+                    onRemoveFolder={(projectId) =>
+                      setAdded((current) => current.filter((project) => project.projectId !== projectId))
+                    }
+                    onRetry={() => void loadHistory()}
+                  />
+                )}
+              </div>
+            </main>
+            <footer className="welcome-actions-bar">
+              <ol className="welcome-dots" aria-label={`Step ${index + 1} of ${WELCOME_STEPS.length}`}>
+                {WELCOME_STEPS.map((candidate, position) => (
+                  <li
+                    key={candidate.id}
+                    className={position === index ? "is-current" : position < index ? "is-done" : undefined}
+                    aria-current={position === index ? "step" : undefined}
+                  >
+                    <span className="welcome-visually-hidden">{candidate.label}</span>
+                  </li>
+                ))}
+              </ol>
+              <span className="welcome-note" aria-live="polite">
+                {note}
+              </span>
+              {index > 0 ? (
+                <Button onClick={back} disabled={busy}>
+                  Back
+                </Button>
+              ) : null}
+              <Button
+                ref={primary}
+                variant="primary"
+                loading={busy}
+                disabled={step === "agents" && installed.length === 0}
+                onClick={next}
+              >
+                {step !== "projects"
+                  ? "Continue"
+                  : projectCount > 0
+                    ? `Add ${projectCount} ${projectCount === 1 ? "project" : "projects"} and open`
+                    : "Open ZLI"}
+              </Button>
+            </footer>
+          </>
+        )}
+      </div>
     </Dialog>
   );
 }

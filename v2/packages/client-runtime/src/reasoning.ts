@@ -2,6 +2,7 @@ import type { ProviderDiscovery, ProviderModelOption, ThreadProjection } from "@
 
 const LABELS: Readonly<Record<string, string>> = {
   off: "Off",
+  on: "On",
   none: "None",
   minimal: "Minimal",
   low: "Low",

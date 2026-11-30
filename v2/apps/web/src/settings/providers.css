@@ -1,0 +1,144 @@
+/*
+ * Settings > Providers is one box: the agents in a list on the left, on the box's light well, and the picked
+ * agent's detail on a white block on the right. The box has a fixed height so the detail scrolls on its own
+ * and the list stays put. In a narrow panel the list turns into a row of chips over the detail.
+ */
+.providers { container-type: inline-size; }
+.providers-box {
+  display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px;
+  height: clamp(420px, calc(90vh - 260px), 700px); min-height: 0;
+}
+
+.providers-list { display: flex; min-height: 0; flex-direction: column; gap: 2px; padding: 4px; overflow-y: auto; scrollbar-width: none; }
+.providers-tab {
+  display: flex; width: 100%; min-width: 0; align-items: center; gap: var(--zli-space-2-5); padding: 7px 10px;
+  border: 0; border-radius: 10px; background: transparent; color: var(--zli-text); font: inherit; text-align: left;
+  cursor: default; transition: background-color var(--zli-duration-fast) var(--zli-ease), box-shadow var(--zli-duration-fast) var(--zli-ease);
+}
+.providers-tab:hover { background: var(--zli-hover); }
+.providers-tab.is-selected { background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.providers-tab:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -2px; }
+.providers-tab-mark {
+  display: inline-flex; width: 28px; height: 28px; flex: 0 0 auto; align-items: center; justify-content: center;
+  border-radius: 8px; background: var(--zli-card); box-shadow: var(--zli-shadow-block);
+}
+.providers-tab.is-selected .providers-tab-mark { background: var(--zli-raised); box-shadow: none; }
+.providers-tab.is-missing .providers-tab-mark { opacity: .55; }
+.providers-tab-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
+.providers-tab-name { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.providers-tab.is-missing .providers-tab-name { color: var(--zli-muted); }
+.providers-tab-status {
+  display: inline-flex; min-width: 0; align-items: center; gap: 5px; overflow: hidden; color: var(--zli-dim);
+  font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap;
+}
+.providers-tab-status::before { content: ""; width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: var(--zli-tick-off); }
+.providers-tab-status.is-ok::before { background: var(--zli-green); }
+.providers-tab-status.is-warn::before { background: var(--zli-amber); }
+.providers-tab-status.is-working::before { background: var(--zli-working); }
+
+.providers-detail {
+  display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 14px; padding: 16px;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+}
+.providers-head { display: flex; min-width: 0; align-items: center; gap: var(--zli-space-3); }
+.providers-head-mark {
+  display: inline-flex; width: 44px; height: 44px; flex: 0 0 auto; align-items: center; justify-content: center;
+  border-radius: 12px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border);
+}
+.providers-head-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 3px; }
+.providers-head-title { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: var(--zli-space-2); }
+.providers-head-name { margin: 0; color: var(--zli-text); font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
+.providers-head-where {
+  overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap;
+}
+.providers-head-actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-1); }
+
+/* An agent switched off: its row in the list dims and says Off, and its detail keeps working so it can go back on. */
+.providers-tab.is-off .providers-tab-mark { opacity: .45; }
+.providers-tab.is-off .providers-tab-name { color: var(--zli-muted); }
+.providers-head-switch { min-height: 0; gap: var(--zli-space-2); margin-left: var(--zli-space-2); padding: 0 0 0 var(--zli-space-2); border-left: 1px solid var(--zli-border); }
+.providers-head-switch .switch-label { color: var(--zli-muted); font-size: 12px; white-space: nowrap; }
+
+/*
+ * Accounts: every login is a compact white block in the group's well, stacked full width. The first line says
+ * who it is and its state, with the switch and the "…" menu at the end; the email or key and plan sit under it in
+ * mono, then the login's plan limits as tick bars. Adding an account is a slim dashed row at the bottom.
+ */
+.account-list { display: flex; flex-direction: column; gap: 4px; margin: 0; list-style: none; }
+.account-list > .zli-block + .zli-block { margin-top: 0; }
+.account-list.is-agent-off > .account-row { opacity: .6; }
+.account-row {
+  display: flex; min-width: 0; flex-direction: column; gap: 6px; padding: 10px 10px 10px 12px;
+  transition: opacity var(--zli-duration-fast) var(--zli-ease);
+}
+.account-row.is-off { background: transparent; box-shadow: inset 0 0 0 1px var(--zli-border); }
+.account-row.is-off .account-row-avatar,
+.account-row.is-off .account-row-name,
+.account-row.is-off .account-row-detail,
+.account-row.is-off .account-row-limits { opacity: .55; }
+.account-row-top { display: flex; min-width: 0; align-items: center; gap: var(--zli-space-2-5); }
+.account-row-avatar {
+  display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; border-radius: 8px;
+  background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border);
+  color: var(--zli-text); font-size: 11px; font-weight: 600; letter-spacing: .02em;
+}
+.account-row-title { display: flex; min-width: 0; flex: 1; flex-wrap: wrap; align-items: center; gap: 6px; }
+.account-row-name { overflow: hidden; min-width: 0; max-width: 100%; color: var(--zli-text); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.account-row-kind {
+  display: inline-flex; height: 20px; align-items: center; padding: 0 7px; border-radius: var(--zli-radius-pill);
+  box-shadow: inset 0 0 0 1px var(--zli-border-strong); color: var(--zli-muted); font-size: 11px; white-space: nowrap;
+}
+.account-row-status.zli-pill { height: 20px; padding: 0 8px; font-size: 11px; }
+.account-row-default {
+  display: inline-flex; height: 20px; align-items: center; padding: 0 8px; border-radius: var(--zli-radius-pill);
+  background: var(--zli-primary); color: var(--zli-primary-ink); font-size: 11px; font-weight: 500; white-space: nowrap;
+}
+.account-row-info { display: inline-flex; color: var(--zli-dim); }
+.account-row-info:hover { color: var(--zli-text); }
+.account-row-controls { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2); }
+.account-row-menu-space { width: var(--zli-control-xs); }
+.account-row-detail {
+  overflow: hidden; padding-left: 38px; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.account-row-limits { display: flex; flex-direction: column; gap: 4px; padding: 2px 0 0 38px; }
+.account-limit {
+  display: grid; grid-template-columns: 44px minmax(48px, 1fr) 36px minmax(0, max-content); align-items: center;
+  gap: var(--zli-space-2-5); color: var(--zli-muted); font-family: var(--zli-mono); font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.account-limit-label { overflow: hidden; color: var(--zli-text); text-overflow: ellipsis; white-space: nowrap; }
+.account-limit-percent { color: var(--zli-text); text-align: right; }
+.account-limit-reset { overflow: hidden; color: var(--zli-dim); text-overflow: ellipsis; white-space: nowrap; }
+.account-row-note { margin: 0; padding-left: 38px; color: var(--zli-muted); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); overflow-wrap: anywhere; }
+.account-row-note.is-warning { color: var(--zli-amber); }
+.account-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--zli-space-1); }
+.account-row-ask { margin-right: auto; padding-left: 38px; color: var(--zli-text); font-size: var(--zli-text-xs); }
+
+.account-add > button {
+  display: flex; width: 100%; min-height: 40px; align-items: center; gap: var(--zli-space-2); padding: 0 12px;
+  border: 1px dashed var(--zli-border-strong); border-radius: 10px; background: transparent;
+  color: var(--zli-muted); cursor: default; font: inherit; font-size: 12.5px; text-align: left;
+  transition: background-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease), border-color var(--zli-duration-fast) var(--zli-ease);
+}
+.account-add > button:hover:not(:disabled) { border-color: var(--zli-border-hover); background: var(--zli-card); color: var(--zli-text); }
+.account-add > button:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -2px; }
+.account-add > button:disabled { opacity: .5; }
+.account-add-label { color: inherit; font-weight: 500; }
+.account-add-hint { overflow: hidden; color: var(--zli-dim); text-overflow: ellipsis; white-space: nowrap; }
+.account-add-hint::before { content: "·"; margin-right: var(--zli-space-2); }
+
+/* Adding or editing a login: a white block in the same well, fields stacked, the ink pill to save. */
+.account-editor { display: flex; flex-direction: column; gap: var(--zli-space-3); padding: 14px; }
+.account-editor-actions { display: flex; justify-content: flex-end; gap: var(--zli-space-2); }
+
+@container (max-width: 560px) {
+  .providers-box { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; }
+  .providers-list { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .providers-tab { width: auto; flex: 0 0 auto; }
+  .providers-tab-copy { max-width: 150px; }
+  .providers-detail { overflow: visible; }
+  .providers-head { flex-wrap: wrap; }
+  .account-row-detail, .account-row-limits, .account-row-note, .account-row-ask { padding-left: 0; }
+  .account-limit { grid-template-columns: 40px minmax(40px, 1fr) 34px; }
+  .account-limit-reset { grid-column: 1 / -1; }
+}

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
-import { EnvironmentId, ProjectId, type RpcResponse, type RuntimeProjection } from "@zli-v2/contracts";
+import { type Account, EnvironmentId, ProjectId, type RpcResponse, type RuntimeProjection } from "@zli-v2/contracts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_SETTINGS, updateAppSettings } from "../settings/appSettings.js";
 import { NewAgentDialog, type NewAgentRequest } from "./NewAgentDialog.js";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -238,5 +239,97 @@ describe("NewAgentDialog project switch", () => {
     const request = onSubmit.mock.calls[0]?.[0];
     expect(request?.project.name).toBe("api");
     expect(request?.placement.kind).toBe("new");
+  });
+});
+
+describe("NewAgentDialog with agents and logins switched off", () => {
+  const accounts: Account[] = [
+    { id: "work", provider: "codex", label: "Work", kind: "sign-in", status: "signed-in", default: true },
+    { id: "home", provider: "codex", label: "Home", kind: "api-key", keyHint: "…1234" },
+  ];
+  const projection = (): RuntimeProjection => ({
+    ...projectionFor(true),
+    providers: [
+      { provider: "codex", displayName: "Codex", status: "found", path: "codex" },
+      { provider: "droid", displayName: "Droid", status: "found", path: "droid" },
+    ],
+  });
+
+  afterEach(() => {
+    updateAppSettings(() => structuredClone(DEFAULT_SETTINGS));
+  });
+
+  async function open() {
+    const onSubmit = vi.fn(async (_request: NewAgentRequest) => undefined);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    roots.push(root);
+    const shown = projection();
+    await act(async () => {
+      root.render(
+        <NewAgentDialog
+          projection={shown}
+          initialProject={shown.projects[0]}
+          initialWorktreeId={undefined}
+          accounts={accounts}
+          onClose={() => undefined}
+          onSubmit={onSubmit}
+        />,
+      );
+    });
+    return { onSubmit };
+  }
+  const agents = () =>
+    [...document.querySelectorAll<HTMLInputElement>('input[name="agent-provider"]')].map((input) => input.value);
+  const accountButton = () => document.querySelector<HTMLButtonElement>('button[aria-label^="Account:"]');
+
+  it("leaves an agent switched off out of the choices, and brings it back when it is on again", async () => {
+    updateAppSettings((current) => ({ ...current, agentsOff: ["droid"] }));
+    await open();
+    expect(agents()).toEqual(["codex"]);
+    await act(async () => {
+      updateAppSettings((current) => ({ ...current, agentsOff: [] }));
+    });
+    expect(agents()).toEqual(["codex", "droid"]);
+  });
+
+  it("counts an agent with every login off as off", async () => {
+    updateAppSettings((current) => ({ ...current, accountsOff: ["codex:usual", "codex:work", "codex:home"] }));
+    await open();
+    expect(agents()).toEqual(["droid"]);
+  });
+
+  it("does not offer a login switched off, and starts on the next one on when the default is off", async () => {
+    updateAppSettings((current) => ({ ...current, accountsOff: ["codex:work"] }));
+    const { onSubmit } = await open();
+    await act(async () => {
+      document.querySelector<HTMLInputElement>('input[name="agent-provider"][value="codex"]')?.click();
+    });
+    expect(accountButton()?.getAttribute("aria-label")).toBe("Account: Usual login");
+    await act(async () => accountButton()?.click());
+    expect([...document.querySelectorAll('[role="option"]')].map((option) => option.textContent)).toEqual([
+      "Usual login",
+      "Home",
+    ]);
+    await act(async () => accountButton()?.click());
+    await act(async () => {
+      document.querySelector("form")?.requestSubmit();
+    });
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ provider: "codex", accountId: "usual" });
+  });
+
+  it("starts on the first saved login still on when the usual login is off too", async () => {
+    updateAppSettings((current) => ({ ...current, accountsOff: ["codex:work", "codex:usual"] }));
+    const { onSubmit } = await open();
+    await act(async () => {
+      document.querySelector<HTMLInputElement>('input[name="agent-provider"][value="codex"]')?.click();
+    });
+    // One login left needs no picker.
+    expect(accountButton()).toBeNull();
+    await act(async () => {
+      document.querySelector("form")?.requestSubmit();
+    });
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ provider: "codex", accountId: "home" });
   });
 });

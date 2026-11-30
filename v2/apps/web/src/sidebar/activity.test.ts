@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { activityGroups } from "./activity.js";
 
 describe("activityGroups", () => {
-  it("groups chats by when they last moved, newest first, with pinned and busy chats on top", () => {
+  it("lists chats newest first in one group, with pinned ones apart and busy or recent ones on top", () => {
     const now = new Date(2026, 10, 17, 15, 0);
     const at = (days: number, hours = 0) => new Date(2026, 10, 17 - days, 15 - hours, 0).toISOString();
     const chats = [
@@ -18,11 +18,7 @@ describe("activityGroups", () => {
     const groups = activityGroups(chats, now, (id) => id === "pinned");
     expect(groups.map((group) => [group.label, group.chats.map((chat) => chat.sessionId)])).toEqual([
       ["Pinned", ["pinned"]],
-      ["Recent", ["just", "busy"]],
-      ["Today", ["today"]],
-      ["Yesterday", ["yesterday"]],
-      ["Previous 7 days", ["week"]],
-      ["Earlier", ["old"]],
+      ["Chats", ["just", "busy", "today", "yesterday", "week", "old"]],
     ]);
     expect(activityGroups([], now, () => false)).toEqual([]);
   });

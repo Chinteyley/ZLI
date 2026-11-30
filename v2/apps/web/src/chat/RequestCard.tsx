@@ -1,9 +1,19 @@
-import { describeApproval, describeQuestions, type InputQuestion } from "@zli-v2/client-runtime";
+import {
+  describeApproval,
+  describeQuestions,
+  type InputQuestion,
+  type RequestChoice,
+  type RequestField,
+} from "@zli-v2/client-runtime";
 import type { ThreadRequestProjection } from "@zli-v2/contracts";
-import { useMemo, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
-import { Button, IconButton } from "../ui/Button.js";
+import { Button, cx, IconButton } from "../ui/Button.js";
 import { Icon } from "../ui/Icon.js";
+import { MenuButton } from "../ui/Menu.js";
+import { ProviderMark } from "../ui/ProviderMark.js";
+
+import "./requestCard.css";
 
 /** One open request and how to answer it, for whichever agent in the chat asked. */
 export type PendingRequest = {
@@ -49,249 +59,463 @@ export function RequestPager({ requests }: { requests: readonly PendingRequest[]
   );
 }
 
-export function RequestCard({
-  request,
-  provider,
-  displayName,
-  position,
-  onRespond,
-  onAnswer,
-}: PendingRequest & {
+type CardProps = PendingRequest & {
   /** Where this request sits among the open ones, when there is more than one. */
   position?: RequestPosition | undefined;
-}) {
-  const [busy, setBusy] = useState<string>();
-  const approval = request.kind === "approval";
-  const act = async (key: string, action: () => Promise<void>) => {
-    setBusy(key);
-    try {
-      await action();
-    } finally {
-      setBusy(undefined);
-    }
-  };
-  return (
-    <section className="chat-request" aria-label={approval ? "Approval request" : "Input request"}>
-      <header className="chat-request-head">
-        <span className="chat-request-title">
-          <span className="chat-request-pulse" aria-hidden="true" />
-          {approval ? `${displayName} asks to continue` : `${displayName} has a question`}
-        </span>
-        {position ? (
-          <span className="chat-request-pager">
-            <IconButton
-              label="Previous request"
-              icon="chevronRight"
-              size="xs"
-              iconSize={12}
-              className="chat-request-prev"
-              onClick={position.onPrevious}
-            />
-            <span className="chat-request-count">
-              {position.index + 1} of {position.total}
-            </span>
-            <IconButton label="Next request" icon="chevronRight" size="xs" iconSize={12} onClick={position.onNext} />
-          </span>
-        ) : null}
-      </header>
-      {approval ? (
-        <ApprovalBody
-          request={request}
-          provider={provider}
-          busy={busy}
-          onChoose={(key, decision) => void act(key, () => onRespond(decision))}
-        />
-      ) : (
-        <QuestionForm
-          key={request.requestId}
-          request={request}
-          busy={busy !== undefined}
-          onSubmit={(answers) => void act("answer", () => onAnswer(answers))}
-        />
-      )}
-    </section>
+};
+
+export function RequestCard(props: CardProps) {
+  return props.request.kind === "approval" ? (
+    <ApprovalCard {...props} />
+  ) : (
+    <QuestionCard key={props.request.requestId} {...props} />
   );
 }
 
-function ApprovalBody({
-  request,
+/** Keys typed into a field are text, never a shortcut; a menu handles its own keys. */
+function ignoresShortcuts(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing)
+    return true;
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.closest('[role="menu"]')) return true;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement)
+    return true;
+  return target instanceof HTMLInputElement && !["radio", "checkbox", "button", "submit"].includes(target.type);
+}
+
+function RequestHead({
   provider,
-  busy,
-  onChoose,
+  title,
+  position,
+  children,
 }: {
-  request: ThreadRequestProjection;
   provider: string;
-  busy: string | undefined;
-  onChoose(key: string, decision: unknown): void;
+  title: ReactNode;
+  position: RequestPosition | undefined;
+  children?: ReactNode;
 }) {
-  const view = useMemo(() => describeApproval(provider, request.payload), [provider, request.payload]);
   return (
-    <>
-      <p className="chat-request-heading">{view.title}</p>
-      {view.fields.length > 0 ? (
-        <dl className="chat-request-fields">
-          {view.fields.map((field) => (
-            <div key={field.label} className="chat-request-field">
-              <dt>{field.label}</dt>
-              <dd className={field.mono ? "is-mono" : undefined}>{field.value}</dd>
-            </div>
-          ))}
-        </dl>
+    <header className="chat-request-head">
+      <span className="chat-request-mark" aria-hidden="true">
+        <ProviderMark provider={provider} size={11} />
+      </span>
+      <span className="chat-request-title">{title}</span>
+      {children}
+      {position ? (
+        <span className="chat-request-pager">
+          <IconButton
+            label="Previous request"
+            icon="chevronRight"
+            size="xs"
+            iconSize={12}
+            className="chat-request-prev"
+            onClick={position.onPrevious}
+          />
+          <span className="chat-request-count">
+            {position.index + 1} of {position.total}
+          </span>
+          <IconButton label="Next request" icon="chevronRight" size="xs" iconSize={12} onClick={position.onNext} />
+        </span>
       ) : null}
-      {/* The main choice, Approve, sits at the far right, where Send is on a question; the rest line up to its left. */}
-      <div className="chat-request-actions">
-        {[...view.choices].reverse().map((choice) => (
-          <Button
-            key={choice.key}
-            variant={choice.tone}
-            size="sm"
-            loading={busy === choice.key}
-            disabled={busy !== undefined && busy !== choice.key}
-            onClick={() => onChoose(choice.key, choice.decision)}
-          >
-            {choice.label}
-          </Button>
-        ))}
-      </div>
-    </>
+    </header>
   );
 }
 
 /**
- * Several questions are asked one at a time, the way a person would ask them. Picking a choice moves on by
- * itself; a typed answer moves on with Next or Enter. Back goes to the question before, keeping its answer.
+ * The header reads as a sentence when the title is something the agent does ("Run a command"); any other title,
+ * such as a tool's own name, stays as a heading in the card under a plain "asks to continue".
  */
-function QuestionForm({
-  request,
-  busy,
-  onSubmit,
-}: {
-  request: ThreadRequestProjection;
-  busy: boolean;
-  onSubmit(answers: Record<string, string>): void;
-}) {
+function approvalLine(name: string, title: string): { line: string; heading?: string } {
+  const allow = /^Allow (.+)$/u.exec(title);
+  if (allow) return { line: `${name} wants ${allow[1]}` };
+  if (/^(Run|Change|Use|Answer|Act) /u.test(title))
+    return { line: `${name} wants to ${title.charAt(0).toLowerCase()}${title.slice(1)}` };
+  return { line: `${name} asks to continue`, heading: title };
+}
+
+/** Codex's plain "decline" before any other refusal, so "Decline and stop" stays in the menu. */
+function declineChoice(choices: readonly RequestChoice[], primary: RequestChoice | undefined) {
+  const rest = choices.filter((choice) => choice !== primary);
+  const decision = (choice: RequestChoice) => choice.decision as { decision?: unknown; approved?: unknown } | undefined;
+  return (
+    rest.find((choice) => decision(choice)?.decision === "decline") ??
+    rest.find((choice) => decision(choice)?.approved === false)
+  );
+}
+
+/** Short, one-line details read as chips; anything longer keeps a row of its own. */
+function isChip(field: RequestField): boolean {
+  return field.value.length <= 48 && !field.value.includes("\n");
+}
+
+function ApprovalCard({ request, provider, displayName, position, onRespond }: CardProps) {
+  const view = useMemo(() => describeApproval(provider, request.payload), [provider, request.payload]);
+  const [busy, setBusy] = useState<string>();
+  const choose = async (choice: RequestChoice) => {
+    if (busy) return;
+    setBusy(choice.key);
+    try {
+      await onRespond(choice.decision);
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const primary = view.choices.find((choice) => choice.tone === "primary") ?? view.choices[0];
+  const decline = declineChoice(view.choices, primary);
+  const others = view.choices.filter((choice) => choice !== primary && choice !== decline);
+
+  const command = view.fields.find((field) => field.label === "Command");
+  // Codex names the folder a command runs in; the same label means something else on other requests.
+  const folder = command ? view.fields.find((field) => field.label === "In" && field.mono) : undefined;
+  const details = view.fields.filter((field) => field !== command && field !== folder);
+  const chips = details.filter(isChip);
+  const rows = details.filter((field) => !isChip(field));
+  const { line, heading } = approvalLine(displayName, view.title);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (ignoresShortcuts(event)) return;
+    const key = event.key.toLowerCase();
+    const choice = key === "y" ? primary : key === "n" ? decline : undefined;
+    if (!choice) return;
+    event.preventDefault();
+    void choose(choice);
+  };
+
+  return (
+    <section
+      className="chat-request is-approval"
+      aria-label="Approval request"
+      aria-keyshortcuts={decline ? "Y N" : "Y"}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+    >
+      <RequestHead provider={provider} title={line} position={position}>
+        <span className="chat-request-wait">
+          <span className="chat-request-pulse" aria-hidden="true" />
+          Waiting for you
+        </span>
+      </RequestHead>
+      <div className="chat-request-body">
+        {heading ? <p className="chat-request-heading">{heading}</p> : null}
+        {command ? (
+          <div className="chat-request-term">
+            <span className="chat-request-term-prompt" aria-hidden="true">
+              ${" "}
+            </span>
+            {command.value}
+            {folder ? <span className="chat-request-term-folder">in {folder.value}</span> : null}
+          </div>
+        ) : null}
+        {chips.length > 0 ? (
+          <ul className="chat-request-chips">
+            {chips.map((field) => (
+              <li key={field.label}>
+                <span className="chat-request-chip-label">{field.label}</span>
+                <span className={field.mono ? "is-mono" : undefined}>{field.value}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {rows.length > 0 ? (
+          <dl className="chat-request-fields">
+            {rows.map((field) => (
+              <div key={field.label} className="chat-request-field">
+                <dt>{field.label}</dt>
+                <dd className={field.mono ? "is-mono" : undefined}>{field.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <div className="chat-request-foot">
+          {decline ? (
+            <Button
+              variant="secondary"
+              className="chat-request-decline"
+              aria-label={decline.label}
+              aria-keyshortcuts="N"
+              loading={busy === decline.key}
+              disabled={busy !== undefined && busy !== decline.key}
+              onClick={() => void choose(decline)}
+            >
+              {decline.label}
+              <span className="chat-request-key" aria-hidden="true">
+                N
+              </span>
+            </Button>
+          ) : null}
+          {primary ? (
+            <span className={cx("chat-request-split", others.length > 0 && "has-menu")}>
+              <Button
+                variant="primary"
+                aria-label={primary.label}
+                aria-keyshortcuts="Y"
+                loading={busy === primary.key}
+                disabled={busy !== undefined && busy !== primary.key}
+                onClick={() => void choose(primary)}
+              >
+                {primary.label}
+                <span className="chat-request-key" aria-hidden="true">
+                  Y
+                </span>
+              </Button>
+              {others.length > 0 ? (
+                <MenuButton
+                  label={`More ways to ${primary.label.toLowerCase()}`}
+                  icon="chevronDown"
+                  variant="primary"
+                  className="chat-request-more"
+                  disabled={busy !== undefined}
+                  items={() => [
+                    {
+                      id: primary.key,
+                      label: primary.label === "Approve" ? "Approve once" : primary.label,
+                      run: () => void choose(primary),
+                    },
+                    ...others.map((choice) => ({
+                      id: choice.key,
+                      label: choice.label,
+                      tone: choice.tone === "danger" ? ("danger" as const) : undefined,
+                      run: () => void choose(choice),
+                    })),
+                  ]}
+                />
+              ) : null}
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Several questions are asked one at a time, the way a person would ask them, with a tab for each so any can be
+ * revisited. Picking a choice moves on by itself; a typed answer moves on with Next or Enter. Digits pick.
+ */
+function QuestionCard({ request, provider, displayName, position, onAnswer }: CardProps) {
   const questions = useMemo(() => describeQuestions(request.payload), [request.payload]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  const focusedInside = useRef(false);
   const last = questions.length - 1;
-  const current = questions[Math.min(step, last)];
+  const at = Math.min(step, last);
+  const current = questions[at];
   const answered = (id: string | undefined) => (id ? (answers[id] ?? "").trim().length > 0 : false);
   const complete = questions.every((question) => answered(question.id));
   const set = (id: string, value: string) => setAnswers((existing) => ({ ...existing, [id]: value }));
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await onAnswer(answers);
+    } finally {
+      setBusy(false);
+    }
+  };
   const next = () => {
     if (!answered(current?.id)) return;
-    if (step < last) setStep(step + 1);
-    else if (complete && !busy) onSubmit(answers);
+    if (at < last) setStep(at + 1);
+    else if (complete && !busy) void submit();
   };
+  const pick = (id: string, value: string) => {
+    set(id, value);
+    // A pick is a whole answer, so the next question follows after a beat to show the choice.
+    if (at < last) window.setTimeout(() => setStep((shown) => (shown === at ? shown + 1 : shown)), 160);
+  };
+
+  // The picked row unmounts with its question; focus goes back to the card so digits keep working.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the question changes.
+  useEffect(() => {
+    if (focusedInside.current && document.activeElement === document.body)
+      cardRef.current?.focus({ preventScroll: true });
+  }, [at]);
+
   if (!current) return null;
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === "Enter") {
+      if (event.defaultPrevented || event.nativeEvent.isComposing || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof HTMLButtonElement || target instanceof HTMLTextAreaElement) return;
+      event.preventDefault();
+      next();
+      return;
+    }
+    if (ignoresShortcuts(event) || !/^[1-9]$/u.test(event.key)) return;
+    const option = current.options[Number(event.key) - 1];
+    if (!option) return;
+    event.preventDefault();
+    pick(current.id, option.label);
+  };
+
+  const sendLabel = questions.length > 1 ? "Send answers" : "Send answer";
+  const nextLabel = at < last ? "Next" : sendLabel;
+  const count = `${at + 1} of ${questions.length}`;
+  const eyebrow =
+    questions.length > 1 ? (current.header ? `${current.header} · ${count}` : `Question ${count}`) : current.header;
+
   return (
-    <form
-      className="chat-request-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        next();
+    <section
+      ref={cardRef}
+      className="chat-request is-question"
+      aria-label="Input request"
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      onFocus={() => {
+        focusedInside.current = true;
+      }}
+      onBlur={(event) => {
+        if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget))
+          focusedInside.current = false;
       }}
     >
-      {questions.length > 1 ? (
-        <div className="chat-request-steps">
-          <span className="chat-request-step-count">
-            Question {step + 1} of {questions.length}
-          </span>
-          <span className="chat-request-step-dots" aria-hidden="true">
+      <RequestHead provider={provider} title={`${displayName} has a question`} position={position}>
+        {questions.length > 1 ? (
+          <span className="chat-request-tabs" role="tablist" aria-label="Questions">
             {questions.map((question, index) => (
-              <span
+              <button
                 key={question.id}
-                className={`chat-request-step-dot${index === step ? " is-current" : answered(question.id) ? " is-done" : ""}`}
-              />
+                type="button"
+                role="tab"
+                aria-selected={index === at}
+                className={cx("chat-request-tab", answered(question.id) && "is-done")}
+                onClick={() => setStep(index)}
+              >
+                <span className="chat-request-tab-mark" aria-hidden="true">
+                  <Icon name="check" size={9} />
+                </span>
+                {question.header ?? `Question ${index + 1}`}
+              </button>
             ))}
           </span>
-        </div>
-      ) : null}
-      {/* Keyed by question, so each step slides in. */}
-      <Question
-        key={current.id}
-        question={current}
-        value={answers[current.id] ?? ""}
-        onChange={set}
-        onPick={(id, value) => {
-          set(id, value);
-          // A pick is a whole answer, so the next question follows after a beat to show the choice.
-          if (step < last) window.setTimeout(() => setStep((at) => (at === step ? at + 1 : at)), 160);
-        }}
-      />
-      <div className="chat-request-actions">
-        {step > 0 ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => setStep(step - 1)}>
-            Back
-          </Button>
         ) : null}
-        <Button
-          type="submit"
-          variant="primary"
-          size="sm"
-          loading={busy && step === last}
-          disabled={step < last ? !answered(current.id) : !complete}
-        >
-          {step < last ? "Next" : questions.length > 1 ? "Send answers" : "Send answer"}
-        </Button>
-      </div>
-    </form>
+      </RequestHead>
+      <form
+        className="chat-request-body chat-request-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          next();
+        }}
+      >
+        {/* Keyed by question, so each step slides in. */}
+        <Question
+          key={current.id}
+          question={current}
+          eyebrow={eyebrow}
+          value={answers[current.id] ?? ""}
+          onChange={set}
+          onPick={pick}
+        />
+        <div className="chat-request-foot">
+          {current.options.length > 0 ? (
+            <span className="chat-request-hint" aria-hidden="true">
+              {current.options.length > 3 ? (
+                <>
+                  <span className="chat-request-key">1</span>–
+                  <span className="chat-request-key">{Math.min(current.options.length, 9)}</span>
+                </>
+              ) : (
+                current.options.map((option, index) => (
+                  <span key={option.label} className="chat-request-key">
+                    {index + 1}
+                  </span>
+                ))
+              )}{" "}
+              to pick
+            </span>
+          ) : (
+            <span className="chat-request-hint" />
+          )}
+          {at > 0 ? (
+            <Button type="button" variant="ghost" onClick={() => setStep(at - 1)}>
+              Back
+            </Button>
+          ) : null}
+          <Button
+            type="submit"
+            variant="primary"
+            aria-label={nextLabel}
+            loading={busy && at === last}
+            disabled={at < last ? !answered(current.id) : !complete}
+          >
+            {nextLabel}
+            <span className="chat-request-key" aria-hidden="true">
+              ↵
+            </span>
+          </Button>
+        </div>
+      </form>
+    </section>
   );
 }
 
 function Question({
   question,
+  eyebrow,
   value,
   onChange,
   onPick,
 }: {
   question: InputQuestion;
+  eyebrow: string | undefined;
   value: string;
   onChange(id: string, value: string): void;
   /** A choice was picked, as opposed to typed. */
-  onPick?(id: string, value: string): void;
+  onPick(id: string, value: string): void;
 }) {
   const picked = question.options.some((option) => option.label === value);
   const inputId = `request-answer-${question.id}`;
   return (
     <fieldset className="chat-request-question">
       <legend>
-        {question.header && question.header !== question.question ? (
-          <span className="chat-request-question-header">{question.header}</span>
+        {eyebrow && eyebrow !== question.question ? (
+          <span className="chat-request-question-header">{eyebrow}</span>
         ) : null}
-        {question.question}
+        <span className="chat-request-question-title">{question.question}</span>
       </legend>
       {question.options.length > 0 ? (
         <div className="chat-request-options">
-          {question.options.map((option) => (
-            <label key={option.label} className={`chat-request-option${value === option.label ? " is-picked" : ""}`}>
+          {question.options.map((option, index) => (
+            <label key={option.label} className={cx("chat-request-option", value === option.label && "is-picked")}>
               <input
                 className="sr-only"
                 type="radio"
                 name={inputId}
                 checked={value === option.label}
-                onChange={() => (onPick ?? onChange)(question.id, option.label)}
+                onChange={() => onPick(question.id, option.label)}
               />
-              <span>
+              {index < 9 ? (
+                <span className="chat-request-key" aria-hidden="true">
+                  {index + 1}
+                </span>
+              ) : null}
+              <span className="chat-request-option-text">
                 <span className="chat-request-option-label">{option.label}</span>
                 {option.description ? <span className="chat-request-option-detail">{option.description}</span> : null}
               </span>
-              <Icon name="check" size={14} className="chat-request-option-check" />
+              <span className="chat-request-option-check" aria-hidden="true">
+                <Icon name="check" size={11} />
+              </span>
             </label>
           ))}
         </div>
       ) : null}
       {question.allowOther ? (
-        <input
-          id={inputId}
-          className="input input-sm"
-          type={question.secret ? "password" : "text"}
-          autoComplete="off"
-          aria-label={question.options.length > 0 ? `${question.question}, other answer` : question.question}
-          placeholder={question.options.length > 0 ? "Or type your own answer" : "Your answer"}
-          value={picked ? "" : value}
-          onChange={(event) => onChange(question.id, event.target.value)}
-        />
+        <label className="chat-request-other">
+          <Icon name="pencil" size={14} />
+          <input
+            id={inputId}
+            type={question.secret ? "password" : "text"}
+            autoComplete="off"
+            aria-label={question.options.length > 0 ? `${question.question}, other answer` : question.question}
+            placeholder={question.options.length > 0 ? "Or type your own answer" : "Your answer"}
+            value={picked ? "" : value}
+            onChange={(event) => onChange(question.id, event.target.value)}
+          />
+        </label>
       ) : null}
     </fieldset>
   );

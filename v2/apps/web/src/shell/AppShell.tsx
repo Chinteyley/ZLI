@@ -7,6 +7,7 @@ import {
   type PluginOrigin,
   type ProjectProjection,
   ProjectRegisterResult,
+  type ProviderDiscovery,
   primaryBuddy,
   type RuntimeProjection,
   type SetupDecision,
@@ -30,6 +31,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { accountLabel, launchAccountId, sessionAccountId, useAccounts } from "../accounts/accounts.js";
+import { offListOf, pickableDiscoveries } from "../agent/agentsOff.js";
 import { AgentInstallContext, installTerminalCommand, type RunInstall } from "../agent/InstallAgent.js";
 import { isSelectableProvider, listedDiscoveries, preferredProvider, providerDisplayName } from "../agent/providers.js";
 import { type BrowserOpenRequest, BrowserPane, type BrowserReveal } from "../browser/BrowserPane.js";
@@ -77,11 +79,11 @@ import { makeCommandId } from "../runtime/commandId.js";
 import { RuntimeProvider, useRuntime, useShellProjection } from "../runtime/RuntimeProvider.js";
 import { AgentTile } from "../sessions/AgentTile.js";
 import { keepRunCleanup, planRuns, type RunGroup, runPosition, withoutRun } from "../sessions/bestOf.js";
+import { branchTarget, chatBranchName, folderBusy } from "../sessions/branchMove.js";
 import { CompareRunsDialog, type KeepParts } from "../sessions/CompareRunsDialog.js";
 import { archiveChatOnce, useArchivedChats } from "../sessions/chatArchive.js";
 import { firstMessageStep, TERMINAL_FIRST_MESSAGE_DELAY_MS, terminalFirstMessage } from "../sessions/firstMessage.js";
 import type { HandoffRequest } from "../sessions/HandoffDialog.js";
-import { branchTarget, chatBranchName, folderBusy } from "../sessions/branchMove.js";
 import { canHandOff, inlineFirstMessage, recentContextMessage } from "../sessions/handoff.js";
 import {
   type ChatPlace,
@@ -232,6 +234,10 @@ function WorkspaceApp() {
   const settings = useAppSettings();
   const { state: accountsState, accounts } = useAccounts();
   const loadedAccounts = accountsState.status === "ready" ? accounts : undefined;
+  // Agents switched off in Settings > Providers are never a new chat's default. Read when called, so a callback
+  // made before the switch changed still sees it.
+  const pickableProviders = (providers: readonly ProviderDiscovery[] | undefined) =>
+    pickableDiscoveries(providers, offListOf(readAppSettings()), accounts);
   const [selectedWorktreeId, setSelectedWorktreeId] = useState<string>();
   /** A project the person just added from this window. It has no worktree yet, so no worktree can stand for it. */
   const [selectedProjectId, setSelectedProjectId] = useState<string>();
@@ -1206,7 +1212,8 @@ function WorkspaceApp() {
     const step = stepAfterAddingProject({
       startAgent,
       mode: defaults.mode,
-      hasAgent: defaultAgent(projectionRef.current?.providers ?? [], defaults.provider) !== undefined,
+      hasAgent:
+        defaultAgent(pickableProviders(projectionRef.current?.providers) ?? [], defaults.provider) !== undefined,
     });
     if (step === "select") return;
     if (step === "dialog") {
@@ -1260,7 +1267,7 @@ function WorkspaceApp() {
       }
       const current = projectionRef.current;
       if (!project || !current) throw new Error("The scratch folder could not be added.");
-      const listed = listedDiscoveries(current.providers);
+      const listed = listedDiscoveries(pickableProviders(current.providers));
       const defaults = resolveLaunchDefaults(settings, project.projectId);
       const provider =
         listed.find((entry) => entry.provider === defaults.provider && entry.status === "found")?.provider ??
@@ -1268,7 +1275,7 @@ function WorkspaceApp() {
       if (!provider) throw new Error("No agent CLI is installed. Install one, then start a scratch chat.");
       const checkout = await ensureCheckout(dispatch, current, project);
       if ("error" in checkout) throw new Error(checkout.error);
-      const accountId = launchAccountId(accounts, provider, undefined);
+      const accountId = launchAccountId(accounts, provider, undefined, readAppSettings().accountsOff);
       const launch: PendingLaunch = {
         sessionId: makeCommandId(),
         worktreeId: checkout.worktreeId,
@@ -1479,7 +1486,7 @@ function WorkspaceApp() {
    */
   // The agent a first chat starts with, before there is a project to read its defaults from.
   const firstChatDefault = projection
-    ? defaultAgent(projection.providers ?? [], settings.defaults.provider)
+    ? defaultAgent(pickableProviders(projection.providers) ?? [], settings.defaults.provider)
     : undefined;
   const firstChatAgent = firstChatDefault
     ? {
@@ -1519,7 +1526,7 @@ function WorkspaceApp() {
     const agent =
       (choice?.provider
         ? projection.providers?.find((entry) => entry.provider === choice.provider && entry.status === "found")
-        : undefined) ?? defaultAgent(projection.providers ?? [], defaults.provider);
+        : undefined) ?? defaultAgent(pickableProviders(projection.providers) ?? [], defaults.provider);
     // New chat is a chat. Only someone who chose Terminal in Settings, or has no agent installed yet, gets the
     // dialog; the dialog with every option is also in the palette as New agent with options.
     if (!target || defaults.mode === "terminal" || !agent) {
@@ -1527,7 +1534,7 @@ function WorkspaceApp() {
       return;
     }
     setPaletteOpen(false);
-    const accountId = launchAccountId(accounts, agent.provider, choice?.accountId);
+    const accountId = launchAccountId(accounts, agent.provider, choice?.accountId, readAppSettings().accountsOff);
     const sessionId = typed?.trim() ? makeCommandId() : undefined;
     if (sessionId && typed) seedComposerDraft(sessionId, typed, { send: true });
     void submitNewAgent({
@@ -1587,12 +1594,12 @@ function WorkspaceApp() {
     }
     const current = projectionRef.current;
     const defaults = resolveLaunchDefaults(readAppSettings(), added.project.projectId);
-    const agent = current ? defaultAgent(current.providers ?? [], defaults.provider) : undefined;
+    const agent = current ? defaultAgent(pickableProviders(current.providers) ?? [], defaults.provider) : undefined;
     if (!agent) {
       showAddedProject(added.project, { startAgent: true, existing: added.existing });
       return true;
     }
-    const accountId = launchAccountId(accounts, agent.provider, undefined);
+    const accountId = launchAccountId(accounts, agent.provider, undefined, readAppSettings().accountsOff);
     const sessionId = makeCommandId();
     seedComposerDraft(sessionId, typed);
     const failure = await submitNewAgent({
@@ -1624,6 +1631,7 @@ function WorkspaceApp() {
       accounts,
       request.provider,
       request.provider === from.provider ? sessionAccountId(from) : undefined,
+      readAppSettings().accountsOff,
     );
     const launch: PendingLaunch = {
       sessionId: makeCommandId(),
@@ -1675,6 +1683,7 @@ function WorkspaceApp() {
         accounts,
         run.agent.provider,
         run.agent.provider === source.provider ? sessionAccountId(source) : undefined,
+        readAppSettings().accountsOff,
       );
       return {
         sessionId: makeCommandId(),
@@ -2037,7 +2046,12 @@ function WorkspaceApp() {
           ),
         })
       : undefined;
-    const accountId = launchAccountId(accounts, session.provider, sessionAccountId(session));
+    const accountId = launchAccountId(
+      accounts,
+      session.provider,
+      sessionAccountId(session),
+      readAppSettings().accountsOff,
+    );
     const launch: PendingLaunch = {
       sessionId: makeCommandId(),
       worktreeId: worktree.worktreeId,
@@ -2083,7 +2097,7 @@ function WorkspaceApp() {
       if (!(await send({ type: "thread.stop", threadId: thread.threadId })))
         return "The current chat could not be stopped.";
     }
-    const accountId = launchAccountId(accounts, provider, pickedAccount);
+    const accountId = launchAccountId(accounts, provider, pickedAccount, readAppSettings().accountsOff);
     const failure = await startSessionAgent(dispatch, current, {
       provider,
       mode: "chat",
@@ -2137,7 +2151,7 @@ function WorkspaceApp() {
     const sessionId = makeCommandId();
     const threadId = makeCommandId();
     updateWorkbench((state) => ({ ...state, closed: [...state.closed, sessionId] }));
-    const accountId = launchAccountId(accounts, provider, undefined);
+    const accountId = launchAccountId(accounts, provider, undefined, readAppSettings().accountsOff);
     const failure = await startSessionAgent(dispatch, projectionRef.current ?? current, {
       provider,
       mode: "chat",
@@ -2228,7 +2242,7 @@ function WorkspaceApp() {
     if (!worktree || !project || !isSelectableProvider(session.provider)) return;
     const sessionId = makeCommandId();
     saveChatBranch(sessionId, branch);
-    const accountId = launchAccountId(accounts, session.provider, undefined);
+    const accountId = launchAccountId(accounts, session.provider, undefined, readAppSettings().accountsOff);
     void submitNewAgent({
       project,
       draft: true,
@@ -2249,7 +2263,7 @@ function WorkspaceApp() {
     const worktree = findWorktree(session.worktreeId);
     const project = projection?.projects.find((candidate) => candidate.projectId === worktree?.projectId);
     if (!project || !isSelectableProvider(session.provider)) return;
-    const accountId = launchAccountId(accounts, session.provider, undefined);
+    const accountId = launchAccountId(accounts, session.provider, undefined, readAppSettings().accountsOff);
     const defaults = resolveLaunchDefaults(readAppSettings(), project.projectId);
     void submitNewAgent({
       project,
@@ -2283,7 +2297,9 @@ function WorkspaceApp() {
     markSideChat(sessionId);
     // The same account as the chat it is asked about; a chat without one runs on the usual login.
     const chatAccountId = session.thread?.provider === session.provider ? session.thread.accountId : undefined;
-    const accountId = chatAccountId ? launchAccountId(accounts, session.provider, chatAccountId) : undefined;
+    const accountId = chatAccountId
+      ? launchAccountId(accounts, session.provider, chatAccountId, readAppSettings().accountsOff)
+      : undefined;
     const failure = await startSessionAgent(dispatch, current, {
       provider: session.provider,
       mode: "chat",
@@ -2410,7 +2426,9 @@ function WorkspaceApp() {
       const provider = change.provider ?? launch.provider;
       const model = "model" in change ? change.model : provider === launch.provider ? launch.model : undefined;
       // Picking an agent picks its login too: the one chosen, or that agent's default.
-      const accountId = change.provider ? launchAccountId(accounts, provider, change.accountId) : launch.accountId;
+      const accountId = change.provider
+        ? launchAccountId(accounts, provider, change.accountId, readAppSettings().accountsOff)
+        : launch.accountId;
       return {
         ...rest,
         provider,
@@ -2523,7 +2541,8 @@ function WorkspaceApp() {
       if (!(await send({ type: "thread.stop", threadId: thread.threadId })))
         return "The chat here could not be stopped.";
     }
-    const accountId = thread.accountId ?? launchAccountId(accounts, session.provider, undefined);
+    const accountId =
+      thread.accountId ?? launchAccountId(accounts, session.provider, undefined, readAppSettings().accountsOff);
     const failure = await startSessionAgent(dispatch, projectionRef.current ?? latest, {
       provider: session.provider,
       mode: "chat",
@@ -3009,10 +3028,10 @@ function WorkspaceApp() {
       action: () => openBuddies(),
     },
     {
-      label: "New team",
+      label: "New group",
       icon: "users",
       group: "View",
-      action: () => openBuddies("team:new"),
+      action: () => openBuddies("group:new"),
     },
     {
       label: sidebarOpen ? "Hide sidebar" : "Show sidebar",
@@ -3823,7 +3842,7 @@ function WorkspaceApp() {
                 // The checkout may have been added a moment ago, after this render's projection.
                 const checkout = await ensureCheckout(dispatch, current, request.project);
                 if ("error" in checkout) return checkout.error;
-                const accountId = launchAccountId(accounts, request.provider, undefined);
+                const accountId = launchAccountId(accounts, request.provider, undefined, readAppSettings().accountsOff);
                 const failure = await submitNewAgent({
                   ...request,
                   placement: { kind: "existing", worktreeId: checkout.worktreeId },

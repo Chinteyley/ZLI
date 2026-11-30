@@ -1,33 +1,27 @@
 /**
- * The chat background. Five drawn looks share one color (the theme accent unless the person picks one):
- * a soft wash along the bottom edge, a field of fine dots rising from the bottom, and dither pixels, a soft aurora, or halftone dots gathered in the
- * corners. A fifth look shows the person's own picture as a photo, blurred, dithered, or in halftone.
- * The canvas stays transparent outside its marks, so the theme's surface shows through.
+ * The chat background. Four drawn looks share one color (the theme accent unless the person picks one):
+ * topographic lines (Contour), an ordered-dither glow (Dither), a tick ring in the corner (Dial), and a
+ * halftone wave (Wave). Each keeps the reading column clear. A fifth look shows the person's own picture as a photo, blurred, dithered, or in
+ * halftone. The canvas stays transparent outside its marks, so the theme's surface shows through.
+ *
+ * The drawn looks can move while the agent works. Every movement is a function of `phase`, which runs from
+ * 0 to 2π and loops, and every look at phase 0 is its still frame, so motion can come to rest on it.
  */
 
-export type BackdropStyle = "glow" | "dots" | "dither" | "aurora" | "halftone" | "image" | "off";
+export type BackdropStyle = "contour" | "dither" | "dial" | "wave" | "image" | "off";
 export type ImageEffect = "photo" | "blur" | "dither" | "halftone";
 
-export const BACKDROP_STYLES: readonly BackdropStyle[] = [
-  "glow",
-  "dots",
-  "dither",
-  "aurora",
-  "halftone",
-  "image",
-  "off",
-];
+export const BACKDROP_STYLES: readonly BackdropStyle[] = ["contour", "dither", "dial", "wave", "image", "off"];
 export const IMAGE_EFFECTS: readonly ImageEffect[] = ["photo", "blur", "dither", "halftone"];
-export const DEFAULT_BACKDROP_STYLE: BackdropStyle = "glow";
+export const DEFAULT_BACKDROP_STYLE: BackdropStyle = "off";
 export const DEFAULT_IMAGE_EFFECT: ImageEffect = "photo";
 export const DEFAULT_BACKDROP_INTENSITY = 60;
 
 export const BACKDROP_NAMES: Record<BackdropStyle, string> = {
-  glow: "Soft",
-  dots: "Dots",
+  contour: "Contour",
   dither: "Dither",
-  aurora: "Aurora",
-  halftone: "Halftone",
+  dial: "Dial",
+  wave: "Wave",
   image: "Image",
   off: "Off",
 };
@@ -56,6 +50,25 @@ export function isBackdropStyle(value: unknown): value is BackdropStyle {
   return BACKDROP_STYLES.includes(value as BackdropStyle);
 }
 
+/** Looks that were replaced, and the new look closest to each. */
+const RENAMED_STYLES: Readonly<Record<string, BackdropStyle>> = {
+  glow: "contour",
+  aurora: "contour",
+  mesh: "contour",
+  silk: "contour",
+  dots: "wave",
+  halftone: "wave",
+};
+
+/** A saved style, with the looks that were replaced mapped to their closest new look. */
+export function migrateBackdropStyle(value: unknown): BackdropStyle {
+  if (isBackdropStyle(value)) return value;
+  if (typeof value === "string" && Object.hasOwn(RENAMED_STYLES, value)) {
+    return RENAMED_STYLES[value] ?? DEFAULT_BACKDROP_STYLE;
+  }
+  return DEFAULT_BACKDROP_STYLE;
+}
+
 export function isImageEffect(value: unknown): value is ImageEffect {
   return IMAGE_EFFECTS.includes(value as ImageEffect);
 }
@@ -79,34 +92,6 @@ export function hexToRgb(hex: string): Rgb | undefined {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-/**
- * How strong the corner field is at a point, 0 to 1. Strongest in the top-left and bottom-right corners,
- * with some along the top right, and gently rippled so the edges are not perfect circles. Coordinates are
- * fractions of the width and height, so a small preview looks like the full view.
- */
-export function backdropField(nx: number, ny: number, seed = 1.2): number {
-  const ripple =
-    Math.sin(nx * 5.1 + seed) * Math.cos(ny * 4.3 - seed * 0.7) * 0.5 +
-    Math.sin((nx + ny) * 7.7 + seed * 1.3) * 0.25 +
-    Math.sin(nx * 13.1 - ny * 9.4) * 0.12;
-  const topLeft = Math.max(0, 1 - Math.hypot(nx - 0.02, ny) * 1.55);
-  const bottomRight = Math.max(0, 1 - Math.hypot(nx - 1, ny - 1) * 1.35) * 1.15;
-  const topRight = Math.max(0, 1 - Math.hypot(nx - 0.95, ny) * 1.9) * 0.75;
-  const value = (topLeft + bottomRight + topRight) * (0.62 + 0.38 * ripple);
-  return Math.max(0, Math.min(1, value));
-}
-
-/**
- * How strong the soft look is at a point, 0 to 1: an even band along the bottom edge, the same across the
- * whole width so there is no bright spot, plus a faint tint in the top-left corner. Both are gone well
- * before the reading column.
- */
-export function softField(nx: number, ny: number): number {
-  const bottom = Math.max(0, (ny - 0.55) / 0.45) ** 2;
-  const corner = Math.max(0, 1 - Math.hypot(nx, ny) / 0.6) ** 2 * 0.45;
-  return Math.min(1, bottom + corner);
-}
-
 /** Reads any CSS color the canvas understands into red, green, and blue. */
 export function parseColor(ctx: CanvasRenderingContext2D, color: string, fallback: Rgb): Rgb {
   const hex = hexToRgb(color);
@@ -121,146 +106,441 @@ export function parseColor(ctx: CanvasRenderingContext2D, color: string, fallbac
   return fallback;
 }
 
-/** A lighter step of a color for the densest spots, mixed toward white. */
-function lift([r, g, b]: Rgb, amount = 0.35): Rgb {
-  return [Math.round(r + (255 - r) * amount), Math.round(g + (255 - g) * amount), Math.round(b + (255 - b) * amount)];
+const WHITE: Rgb = [255, 255, 255];
+const BLACK: Rgb = [0, 0, 0];
+const TAU = Math.PI * 2;
+
+/** `color` moved `amount` of the way toward `toward`. */
+function mix(color: Rgb, toward: Rgb, amount: number): Rgb {
+  return [
+    Math.round(color[0] + (toward[0] - color[0]) * amount),
+    Math.round(color[1] + (toward[1] - color[1]) * amount),
+    Math.round(color[2] + (toward[2] - color[2]) * amount),
+  ];
 }
 
+function rgba([r, g, b]: Rgb, alpha: number): string {
+  return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
+}
+
+/** 4x4 Bayer thresholds, for a dithered picture. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
-type Paint = { ctx: CanvasRenderingContext2D; width: number; height: number; color: Rgb; strength: number };
+/** 8x8 Bayer thresholds, so the Dither look reads as fine and even rather than blotchy. */
+const BAYER8 = [
+  0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54,
+  22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29,
+  53, 21,
+].map((v) => (v + 0.5) / 64);
 
-/** Smooth gradients with grain, no dots: the band along the bottom and the corner tint of `softField`. */
-function drawSoft({ ctx, width, height, color, strength }: Paint) {
-  const [r, g, b] = color;
-  const band = ctx.createLinearGradient(0, height * 0.55, 0, height);
-  for (const stop of [0, 0.25, 0.5, 0.75, 1]) {
-    const alpha = Math.min(1, softField(0.5, 0.55 + stop * 0.45) * 0.22 * strength);
-    band.addColorStop(stop, `rgba(${r},${g},${b},${alpha})`);
+/**
+ * The strength the looks were tuned at (the default intensity of 60). Every alpha is scaled by
+ * `strength / TUNED_STRENGTH`, so the slider makes the marks fainter or stronger from there.
+ */
+const TUNED_STRENGTH = 0.25 + 0.6 * 1.1;
+
+type Paint = {
+  ctx: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  color: Rgb;
+  /** Alpha multiplier from the strength slider, 1 at the default. */
+  gain: number;
+  /** The surface under the canvas is dark. */
+  dark: boolean;
+  /** Where the motion is, 0 to 2π; 0 is the still frame. */
+  phase: number;
+};
+
+/*
+ * Gradients and scratch buffers are made once per canvas and reused across frames while nothing but the
+ * phase changes, so a moving look allocates almost nothing per frame.
+ */
+type Scratch = { key: string; gradients: Map<string, CanvasGradient> };
+const scratch = new WeakMap<CanvasRenderingContext2D, Scratch>();
+
+function scratchFor(ctx: CanvasRenderingContext2D, key: string): Scratch {
+  let entry = scratch.get(ctx);
+  if (!entry || entry.key !== key) {
+    entry = { key, gradients: new Map() };
+    scratch.set(ctx, entry);
   }
-  ctx.fillStyle = band;
-  ctx.fillRect(0, height * 0.55, width, height * 0.45);
-  const radius = Math.hypot(width, height) * 0.6;
-  const corner = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-  corner.addColorStop(0, `rgba(${r},${g},${b},${Math.min(1, 0.1 * strength)})`);
-  corner.addColorStop(1, `rgba(${r},${g},${b},0)`);
-  ctx.fillStyle = corner;
+  return entry;
+}
+
+function cachedGradient(paint: Paint, id: string, make: () => CanvasGradient): CanvasGradient {
+  const { gradients } = scratchFor(paint.ctx, sceneKey(paint));
+  let gradient = gradients.get(id);
+  if (!gradient) {
+    gradient = make();
+    gradients.set(id, gradient);
+  }
+  return gradient;
+}
+
+function sceneKey({ width, height, color, gain, dark }: Paint): string {
+  return `${width}x${height}|${color.join(",")}|${gain}|${dark ? 1 : 0}`;
+}
+
+/** The widest stretch of the chat the reading column's clear area is shaped for (a 720px column at 62%). */
+const COLUMN_FRAME = 1160;
+
+/**
+ * The clear area around the reading column: a circle centered a little above the middle, so the column
+ * and the top of the message box stay calm. It is sized from the column's stretch of the chat, not the
+ * whole width, so a wide chat still clears just the column.
+ */
+export function clearArea(width: number, height: number, inner: number, outer: number) {
+  const frame = Math.min(width, COLUMN_FRAME);
+  return {
+    x: width / 2,
+    y: height * 0.42,
+    inner: Math.min(frame, height) * inner,
+    outer: Math.max(frame, height) * outer,
+  };
+}
+
+/** How much of a look shows at a point: 0.08 inside the clear area, rising to all of it at the outer edge. */
+export function clearAlpha(x: number, y: number, width: number, height: number, inner = 0.18, outer = 0.62): number {
+  const area = clearArea(width, height, inner, outer);
+  const distance = Math.hypot(x - area.x, y - area.y);
+  if (distance <= area.inner) return 0.08;
+  if (distance >= area.outer) return 1;
+  return 0.08 + (0.92 * (distance - area.inner)) / (area.outer - area.inner);
+}
+
+/** Fades whatever was drawn toward the reading column, following `clearAlpha`. */
+function keepCenterClear(paint: Paint, inner: number, outer: number) {
+  const { ctx, width, height } = paint;
+  const mask = cachedGradient(paint, `clear${inner},${outer}`, () => {
+    const area = clearArea(width, height, inner, outer);
+    const gradient = ctx.createRadialGradient(area.x, area.y, area.inner, area.x, area.y, area.outer);
+    gradient.addColorStop(0, "rgba(0,0,0,.08)");
+    gradient.addColorStop(1, "rgba(0,0,0,1)");
+    return gradient;
+  });
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = mask;
   ctx.fillRect(0, 0, width, height);
-  drawGrain(ctx, width, height);
+  ctx.globalCompositeOperation = "source-over";
+}
+
+/** One full turn in 2° steps, shared by every contour ring. */
+const RING_STEPS = 180;
+const RING_COS = Float64Array.from({ length: RING_STEPS + 1 }, (_, i) => Math.cos((i * TAU) / RING_STEPS));
+const RING_SIN = Float64Array.from({ length: RING_STEPS + 1 }, (_, i) => Math.sin((i * TAU) / RING_STEPS));
+
+/** Contour: topographic lines rising from the bottom right, and a few in the top left. They flow outward. */
+function drawContour(paint: Paint) {
+  const { ctx, width: w, height: h, color, gain, phase } = paint;
+  const cx = w * 1.02;
+  const cy = h * 1.08;
+  for (let k = 0; k < 34; k++) {
+    const r0 = 30 + k * 17 + 5 * (Math.sin(phase - k * 0.25) - Math.sin(-k * 0.25));
+    ctx.beginPath();
+    for (let i = 0; i <= RING_STEPS; i++) {
+      const t = (i * TAU) / RING_STEPS;
+      const r =
+        r0 +
+        Math.sin(t * 3 + k * 0.35 + phase) * 9 +
+        Math.sin(t * 7 - k * 0.2 - phase) * 4 +
+        Math.cos(t * 2 + k * 0.6 + phase) * k * 0.6;
+      const x = cx + (RING_COS[i] ?? 0) * r * 1.25;
+      const y = cy + (RING_SIN[i] ?? 0) * r;
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    const major = k % 5 === 0;
+    ctx.strokeStyle = rgba(color, (major ? 0.55 : 0.3) * (1 - k / 40) * gain);
+    ctx.lineWidth = major ? 1.4 : 0.9;
+    ctx.stroke();
+  }
+  ctx.lineWidth = 0.9;
+  for (let k = 0; k < 12; k++) {
+    const r0 = 20 + k * 15;
+    ctx.beginPath();
+    for (let i = 0; i <= RING_STEPS; i += 2) {
+      const t = (i * TAU) / RING_STEPS;
+      const r = r0 + Math.sin(t * 4 + k + phase) * 6;
+      const x = -10 + (RING_COS[i] ?? 0) * r * 1.3;
+      const y = -20 + (RING_SIN[i] ?? 0) * r;
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.strokeStyle = rgba(color, 0.22 * (1 - k / 14) * gain);
+    ctx.stroke();
+  }
+  keepCenterClear(paint, 0.12, 0.66);
 }
 
 /**
- * How strong the dots are at a point, 0 to 1: a wide dome rising from the bottom middle, at most 45% of the
- * height, fading out toward the sides and top.
+ * How strong the Dither glow is at a point, before its curve: a dome rising from the bottom middle and a
+ * smaller glow tucked into the top-right corner, well right of the reading column. The phase makes both
+ * breathe a little.
  */
-export function dotsField(nx: number, ny: number, height = 800): number {
-  const reach = Math.min(0.45, 380 / Math.max(1, height));
-  const distance = Math.hypot((nx - 0.5) / 0.55, (1 - ny) / reach);
-  if (distance >= 0.8) return 0;
-  return distance < 0.55 ? 1 - (distance / 0.55) * 0.76 : 0.24 * (1 - (distance - 0.55) / 0.25);
+export function ditherField(nx: number, ny: number, phase = 0): number {
+  const { main, side } = ditherShape(phase);
+  const m = Math.max(0, 1 - Math.hypot((nx - main.x) / main.rx, (ny - main.y) / main.ry));
+  const s = Math.max(0, 1 - Math.hypot((nx - side.x) / side.rx, (ny - side.y) / side.ry)) * 0.7;
+  return Math.min(1, m * 1.25 + s);
 }
 
-/** Even, tiny dots on a 4px grid, each as strong as `dotsField` at its spot. */
-function drawDots({ ctx, width, height, color, strength }: Paint, step = 4) {
-  const [r, g, b] = color;
-  const top = height * (1 - Math.min(0.45, 380 / height));
-  for (let y = step / 2 + Math.floor(top / step) * step; y < height; y += step) {
-    for (let x = step / 2; x < width; x += step) {
-      const value = dotsField(x / width, y / height, height);
-      if (value <= 0) continue;
-      ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, value * 0.55 * strength)})`;
-      ctx.beginPath();
-      ctx.arc(x, y, 0.9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+function ditherShape(phase: number) {
+  const a = Math.sin(phase);
+  const b = Math.sin(2 * phase);
+  return {
+    main: { x: 0.5 + 0.03 * a, y: 1.12 - 0.035 * a, rx: 0.75 * (1 + 0.05 * b), ry: 0.5 * (1 + 0.06 * b) },
+    side: { x: 1.08, y: -0.04 + 0.03 * b, rx: 0.34 * (1 + 0.05 * a), ry: 0.5 * (1 + 0.05 * a) },
+  };
 }
 
-function drawDither({ ctx, width, height, color, strength }: Paint, cell = 5) {
-  const bright = lift(color);
-  for (let y = 0, row = 0; y < height; y += cell, row++) {
-    for (let x = 0, col = 0; x < width; x += cell, col++) {
-      const value = backdropField(x / width, y / height);
-      const threshold = BAYER[(row % 4) * 4 + (col % 4)] ?? 0.5;
-      if (value <= 0.18 || value <= threshold * 1.05) continue;
-      const level = value > 0.72 ? 1 : value > 0.45 ? 0.62 : 0.34;
-      const [r, g, b] = value > 0.8 ? bright : color;
-      ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, (0.08 + 0.55 * level * value) * strength)})`;
-      ctx.fillRect(x, y, cell - 1, cell - 1);
-    }
-  }
-}
+/** The dither threshold for a cell, already through the inverse of the glow's curve (v ** 1.15 > t). */
+const DITHER_THRESHOLDS = BAYER8.map((t) => t ** (1 / 1.15));
+/** Raw field above this is past 0.62 after the curve, where the lighter tone can start. */
+const DITHER_STRONG_FROM = 0.62 ** (1 / 1.15);
 
-function drawHalftone({ ctx, width, height, color, strength }: Paint, step = 11) {
-  const bright = lift(color);
-  for (let y = step / 2, row = 0; y < height; y += step, row++) {
-    for (let x = step / 2 + (row % 2 ? step / 2 : 0); x < width; x += step) {
-      const value = backdropField(x / width, y / height, 2.4);
-      if (value < 0.05) continue;
-      const [r, g, b] = value > 0.75 ? bright : color;
-      ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, (0.18 + 0.6 * value) * strength)})`;
-      ctx.beginPath();
-      ctx.arc(x, y, 0.6 + value * step * 0.42, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
+type DitherBuffers = {
+  cols: number;
+  rows: number;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  image: ImageData;
+  pixels: Uint32Array;
+  colTerms: Float32Array;
+  sideColTerms: Float32Array;
+};
+let ditherBuffers: DitherBuffers | undefined;
 
-function drawAurora({ ctx, width, height, color, strength }: Paint) {
-  const [r, g, b] = color;
-  // A cooler and a warmer neighbour of the color, so the glow has some depth without new hues.
-  const cool: Rgb = [
-    Math.round(r * 0.55),
-    Math.round(Math.min(255, g * 0.9 + 30)),
-    Math.round(Math.min(255, b * 0.8 + 20)),
-  ];
-  const warm: Rgb = [Math.round(Math.min(255, r * 1.25 + 20)), Math.round(g * 0.65), Math.round(b * 0.9)];
-  const blobs: readonly [number, number, number, Rgb, number][] = [
-    [0.08, 0.05, 0.55, color, 0.55],
-    [0.95, 0.98, 0.6, warm, 0.5],
-    [0.75, 0, 0.35, cool, 0.28],
-    [0.2, 1.05, 0.35, color, 0.25],
-  ];
-  const size = Math.max(width, height);
-  for (const [bx, by, radius, [cr, cg, cb], alpha] of blobs) {
-    const gradient = ctx.createRadialGradient(bx * width, by * height, 0, bx * width, by * height, radius * size);
-    gradient.addColorStop(0, `rgba(${cr},${cg},${cb},${Math.min(1, alpha * strength)})`);
-    gradient.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
-  }
-  drawGrain(ctx, width, height);
-}
-
-function drawGrain(ctx: CanvasRenderingContext2D, width: number, height: number) {
-  grain ??= grainTile();
-  const pattern = grain ? ctx.createPattern(grain, "repeat") : null;
-  if (!pattern) return;
-  ctx.fillStyle = pattern;
-  ctx.fillRect(0, 0, width, height);
-}
-
-/** Fine grain over the smooth looks, so its gradients do not band. Drawn once into a small tile and repeated. */
-function grainTile(): HTMLCanvasElement | undefined {
+function ditherBuffersFor(cols: number, rows: number): DitherBuffers | undefined {
+  if (ditherBuffers && ditherBuffers.cols === cols && ditherBuffers.rows === rows) return ditherBuffers;
   if (typeof document === "undefined") return undefined;
-  const tile = document.createElement("canvas");
-  tile.width = 128;
-  tile.height = 128;
-  const ctx = tile.getContext("2d");
+  const canvas = document.createElement("canvas");
+  canvas.width = cols;
+  canvas.height = rows;
+  const ctx = canvas.getContext("2d");
   if (!ctx) return undefined;
-  const image = ctx.createImageData(128, 128);
-  for (let i = 0; i < image.data.length; i += 4) {
-    const v = Math.random() * 255;
-    image.data[i] = v;
-    image.data[i + 1] = v;
-    image.data[i + 2] = v;
-    image.data[i + 3] = 14;
-  }
-  ctx.putImageData(image, 0, 0);
-  return tile;
+  const image = ctx.createImageData(cols, rows);
+  ditherBuffers = {
+    cols,
+    rows,
+    canvas,
+    ctx,
+    image,
+    pixels: new Uint32Array(image.data.buffer),
+    colTerms: new Float32Array(cols),
+    sideColTerms: new Float32Array(cols),
+  };
+  return ditherBuffers;
 }
 
-let grain: HTMLCanvasElement | undefined;
+/** A color and alpha packed the way ImageData stores a pixel on a little-endian machine. */
+function packPixel([r, g, b]: Rgb, alpha: number): number {
+  const a = Math.round(255 * Math.max(0, Math.min(1, alpha)));
+  return ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+}
+
+/**
+ * Writes one pixel per dither cell into a small canvas, draws it up without smoothing, and cuts the thin
+ * gaps between cells, so it looks like separate squares without a fill call per square.
+ */
+function paintDitherCells(paint: Paint, cell: number, fill: (buffers: DitherBuffers) => void, gap = 0.6): void {
+  const { ctx, width, height } = paint;
+  const cols = Math.ceil(width / cell);
+  const rows = Math.ceil(height / cell);
+  const buffers = ditherBuffersFor(cols, rows);
+  if (!buffers) return;
+  buffers.pixels.fill(0);
+  fill(buffers);
+  buffers.ctx.putImageData(buffers.image, 0, 0);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(buffers.canvas, 0, 0, cols * cell, rows * cell);
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = "#000";
+  ctx.beginPath();
+  for (let col = 1; col <= cols; col++) ctx.rect(col * cell - gap, 0, gap, height);
+  for (let row = 1; row <= rows; row++) ctx.rect(0, row * cell - gap, width, gap);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Dither: a glow rising from the bottom, and a smaller one in the top-right corner, in ordered-dither pixels of two tones. */
+function drawDither(paint: Paint) {
+  const { width: w, height: h, color, dark, gain, phase } = paint;
+  const cell = 3;
+  const { main, side } = ditherShape(phase);
+  const base = packPixel(color, 0.42 * gain);
+  const strong = packPixel(mix(color, WHITE, dark ? 0.35 : 0.15), 0.8 * gain);
+  paintDitherCells(paint, cell, ({ cols, rows, pixels, colTerms, sideColTerms }) => {
+    for (let col = 0; col < cols; col++) {
+      const nx = (col * cell) / w;
+      colTerms[col] = ((nx - main.x) / main.rx) ** 2;
+      sideColTerms[col] = ((nx - side.x) / side.rx) ** 2;
+    }
+    for (let row = 0; row < rows; row++) {
+      const ny = (row * cell) / h;
+      const mainRow = ((ny - main.y) / main.ry) ** 2;
+      const sideRow = ((ny - side.y) / side.ry) ** 2;
+      if (mainRow >= 1 && sideRow >= 1) continue;
+      const bayerRow = (row % 8) * 8;
+      for (let col = 0; col < cols; col++) {
+        const mainSq = mainRow + (colTerms[col] ?? 1);
+        const sideSq = sideRow + (sideColTerms[col] ?? 1);
+        if (mainSq >= 1 && sideSq >= 1) continue;
+        const m = mainSq < 1 ? 1 - Math.sqrt(mainSq) : 0;
+        const s = sideSq < 1 ? (1 - Math.sqrt(sideSq)) * 0.7 : 0;
+        const raw = Math.min(1, m * 1.25 + s);
+        const index = bayerRow + (col % 8);
+        const threshold = DITHER_THRESHOLDS[index] ?? 1;
+        if (raw <= threshold) continue;
+        let lit = false;
+        if (raw > DITHER_STRONG_FROM) {
+          const v = raw ** 1.15;
+          lit = v - 0.62 > (BAYER8[index] ?? 1) * 0.38;
+        }
+        pixels[row * cols + col] = lit ? strong : base;
+      }
+    }
+  });
+  keepCenterClear(paint, 0.14, 0.62);
+}
+
+/** Ticks on the Dial ring, a quarter turn from the bottom edge up to the right edge. */
+const DIAL_TICKS = 120;
+/** The first tick drawn. Earlier ones lie almost flat along the bottom edge and read as a stray cluster. */
+export const DIAL_FIRST_TICK = 9;
+
+/** The angle of a Dial tick, from π (pointing left along the bottom edge) to 1.5π (straight up). */
+export function dialTickAngle(index: number, count = DIAL_TICKS): number {
+  return Math.PI + (index / count) * Math.PI * 0.5;
+}
+
+/** Dial: a large tick ring from the reasoning knob, half out of frame in the corner, part of it lit. A bright head runs along it. */
+function drawDial(paint: Paint) {
+  const { ctx, width: w, height: h, color, dark, gain, phase } = paint;
+  const cx = w;
+  const cy = h;
+  const radius = h * 0.62;
+  const ink = dark ? WHITE : BLACK;
+  const glow = cachedGradient(paint, "dial", () => {
+    const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius * 1.1);
+    gradient.addColorStop(0, rgba(color, (dark ? 0.2 : 0.12) * gain));
+    gradient.addColorStop(1, rgba(color, 0));
+    return gradient;
+  });
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  // The lit arc grows and shrinks a little, and a head sweeps the ring twice per loop.
+  const litUntil = 64 + Math.round(10 * Math.sin(phase));
+  const sweep = ((phase / TAU) * 2) % 1;
+  const head = DIAL_FIRST_TICK - 12 + sweep * (DIAL_TICKS - DIAL_FIRST_TICK + 24);
+  const headStrength = Math.sin(Math.PI * sweep);
+  ctx.lineCap = "round";
+  const tick = (i: number, inner: number, outer: number) => {
+    const t = dialTickAngle(i);
+    const c = Math.cos(t);
+    const s = Math.sin(t);
+    ctx.moveTo(cx + c * inner, cy + s * inner);
+    ctx.lineTo(cx + c * outer, cy + s * outer);
+  };
+  // Four batches: lit or not, major or minor.
+  for (const lit of [false, true]) {
+    for (const major of [false, true]) {
+      ctx.beginPath();
+      for (let i = DIAL_FIRST_TICK; i < DIAL_TICKS; i++) {
+        if (i < litUntil !== lit || (i % 10 === 0) !== major) continue;
+        tick(i, radius - (major ? 34 : 18), radius);
+      }
+      ctx.strokeStyle = lit ? rgba(color, (major ? 0.95 : 0.75) * gain) : rgba(ink, (major ? 0.28 : 0.16) * gain);
+      ctx.lineWidth = major ? 2.4 : 1.4;
+      ctx.stroke();
+    }
+  }
+  if (headStrength > 0.01) {
+    const bright = mix(color, WHITE, dark ? 0.35 : 0.15);
+    for (let i = Math.max(DIAL_FIRST_TICK, Math.floor(head - 12)); i < Math.min(DIAL_TICKS, head + 12); i++) {
+      const near = 1 - Math.abs(i - head) / 12;
+      if (near <= 0) continue;
+      const major = i % 10 === 0;
+      ctx.beginPath();
+      tick(i, radius - (major ? 34 : 18), radius);
+      ctx.strokeStyle = rgba(bright, near * headStrength * 0.7 * gain);
+      ctx.lineWidth = major ? 2.4 : 1.4;
+      ctx.stroke();
+    }
+  }
+  const innerRadius = radius * 0.74;
+  ctx.beginPath();
+  for (let i = Math.ceil(DIAL_FIRST_TICK / 2); i < 60; i++) {
+    const t = dialTickAngle(i, 60);
+    ctx.moveTo(cx + Math.cos(t) * (innerRadius - 8), cy + Math.sin(t) * (innerRadius - 8));
+    ctx.lineTo(cx + Math.cos(t) * innerRadius, cy + Math.sin(t) * innerRadius);
+  }
+  ctx.strokeStyle = rgba(ink, 0.07 * gain);
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.lineCap = "butt";
+  keepCenterClear(paint, 0.08, 0.55);
+}
+
+/** Where the Wave's crest sits at a point across, as a fraction of the height. It travels right as the phase runs. */
+export function waveCrest(nx: number, phase = 0): number {
+  return 0.74 + Math.sin(nx * Math.PI * 2.2 + 0.6 - phase) * 0.07 + Math.sin(nx * Math.PI * 5.3 - 2 * phase) * 0.018;
+}
+
+/** Steps of dot strength. Dots are batched by step, one fill each, instead of one fill per dot. */
+const WAVE_LEVELS = 16;
+let waveCrests = new Float32Array(0);
+let waveValues = new Float32Array(0);
+
+/** Wave: a halftone wave along the bottom; the dots grow and shrink with the swell. */
+function drawWave(paint: Paint) {
+  const { ctx, width: w, height: h, color, dark, gain, phase } = paint;
+  const step = 9;
+  const cols = Math.ceil((w - step / 2) / step);
+  const rows = Math.ceil((h - step / 2) / step);
+  if (waveCrests.length < cols) waveCrests = new Float32Array(cols);
+  if (waveValues.length < cols * rows) waveValues = new Float32Array(cols * rows);
+  let highest = h;
+  for (let col = 0; col < cols; col++) {
+    const crest = waveCrest((step / 2 + col * step) / w, phase) * h;
+    waveCrests[col] = crest;
+    highest = Math.min(highest, crest);
+  }
+  // Dots start a quarter of the swell above the crest.
+  const firstRow = Math.max(0, Math.floor((highest - h * 0.055 - step / 2) / step));
+  for (let row = firstRow; row < rows; row++) {
+    const y = step / 2 + row * step;
+    for (let col = 0; col < cols; col++) {
+      waveValues[row * cols + col] = Math.max(0, Math.min(1, (y - (waveCrests[col] ?? h)) / (h * 0.22) + 0.25));
+    }
+  }
+  const crestColor = mix(color, WHITE, dark ? 0.25 : 0);
+  for (let level = 0; level < WAVE_LEVELS; level++) {
+    const low = level / WAVE_LEVELS;
+    const high = (level + 1) / WAVE_LEVELS;
+    const middle = (low + high) / 2;
+    ctx.beginPath();
+    let any = false;
+    for (let row = firstRow; row < rows; row++) {
+      const y = step / 2 + row * step;
+      for (let col = 0; col < cols; col++) {
+        const v = waveValues[row * cols + col] ?? 0;
+        if (v <= low || v > high) continue;
+        const x = step / 2 + col * step;
+        const edge = Math.min(1, Math.min(x, w - x) / (w * 0.18));
+        const r = 3 * v * (0.35 + 0.65 * edge);
+        if (r < 0.35) continue;
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, TAU);
+        any = true;
+      }
+    }
+    if (!any) continue;
+    ctx.fillStyle = rgba(middle > 0.85 ? crestColor : color, (0.18 + 0.42 * middle) * gain);
+    ctx.fill();
+  }
+}
 
 /** Where a picture lands so it covers the whole area without stretching, centered. */
 export function coverRect(imageWidth: number, imageHeight: number, width: number, height: number) {
@@ -446,136 +726,162 @@ export type BackdropDrawing = {
   imageEffect?: ImageEffect;
   /** The sidebar draws its own version of each look, shaped for a tall, narrow column. */
   place?: BackdropPlace;
+  /** The surface under the canvas is dark, so highlights lean lighter and neutral marks turn white. */
+  dark?: boolean;
+  /** Where the motion is, 0 to 2π. 0, the default, is the still frame. */
+  phase?: number;
 };
 
 export type BackdropPlace = "chat" | "sidebar";
 
+/** The drawn looks, which can move; the picture and Off cannot. */
+export function isAnimatedStyle(style: BackdropStyle): boolean {
+  return style !== "image" && style !== "off";
+}
+
 /*
  * The sidebar's versions. Each keeps its look's character but is drawn for a tall, narrow column with text
- * running edge to edge: the marks gather at the bottom and along the edge that meets the chat, never behind
- * the project and chat names at the top left.
+ * running edge to edge: the marks gather at the bottom and along the edge that meets the chat, then a mask
+ * clears the top left, where the project and chat names start. They are drawn quieter than in the chat.
  */
 
-/** Soft: a glow rising from the bottom and a faint light along the edge that meets the chat. */
-export function sidebarSoftField(nx: number, ny: number): number {
-  const bottom = Math.max(0, (ny - 0.6) / 0.4) ** 2;
-  const edge = Math.max(0, (nx - 0.7) / 0.3) ** 2 * 0.35 * (0.4 + 0.6 * ny);
-  return Math.min(1, bottom + edge);
+/**
+ * How much of a sidebar look shows at a point: nothing near the top-left corner, rising toward the bottom
+ * and the right edge. The distance is measured with the width squeezed, since the column is much taller
+ * than wide.
+ */
+export function sidebarClearAlpha(nx: number, ny: number): number {
+  const distance = Math.hypot(nx * SIDEBAR_SQUEEZE, ny);
+  return Math.max(0, Math.min(1, (distance - SIDEBAR_CLEAR_INNER) / (SIDEBAR_CLEAR_OUTER - SIDEBAR_CLEAR_INNER)));
 }
 
-function drawSidebarSoft({ ctx, width, height, color, strength }: Paint) {
-  const [r, g, b] = color;
-  const band = ctx.createLinearGradient(0, height * 0.6, 0, height);
-  band.addColorStop(0, `rgba(${r},${g},${b},0)`);
-  band.addColorStop(1, `rgba(${r},${g},${b},${Math.min(1, 0.26 * strength)})`);
-  ctx.fillStyle = band;
-  ctx.fillRect(0, height * 0.6, width, height * 0.4);
-  const edge = ctx.createLinearGradient(width * 0.7, 0, width, 0);
-  edge.addColorStop(0, `rgba(${r},${g},${b},0)`);
-  edge.addColorStop(1, `rgba(${r},${g},${b},${Math.min(1, 0.1 * strength)})`);
-  ctx.fillStyle = edge;
-  ctx.fillRect(width * 0.7, 0, width * 0.3, height);
-  drawGrain(ctx, width, height);
+const SIDEBAR_SQUEEZE = 0.6;
+const SIDEBAR_CLEAR_INNER = 0.45;
+const SIDEBAR_CLEAR_OUTER = 0.95;
+
+function keepSidebarNamesClear(paint: Paint) {
+  const { ctx, width, height } = paint;
+  ctx.save();
+  // In this space the column is SIDEBAR_SQUEEZE wide and 1 tall, so a circle here is `sidebarClearAlpha`.
+  ctx.scale(width / SIDEBAR_SQUEEZE, height);
+  const mask = ctx.createRadialGradient(0, 0, SIDEBAR_CLEAR_INNER, 0, 0, SIDEBAR_CLEAR_OUTER);
+  mask.addColorStop(0, "rgba(0,0,0,0)");
+  mask.addColorStop(1, "rgba(0,0,0,1)");
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = mask;
+  ctx.fillRect(0, 0, SIDEBAR_SQUEEZE, 1);
+  ctx.restore();
 }
 
-/** Dots: a strip of fine dots down the edge that meets the chat, thickest near the bottom. */
-export function sidebarDotsField(nx: number, ny: number): number {
-  return Math.max(0, (nx - 0.55) / 0.45) ** 1.5 * (0.3 + 0.7 * ny);
+/** Contour: lines rising from the bottom-right corner. */
+function drawSidebarContour(paint: Paint) {
+  const { ctx, width: w, height: h, color, gain } = paint;
+  const cx = w * 1.1;
+  const cy = h * 1.03;
+  for (let k = 0; k < 26; k++) {
+    const r0 = 24 + k * 15;
+    ctx.beginPath();
+    for (let i = 0; i <= RING_STEPS; i++) {
+      const t = (i * TAU) / RING_STEPS;
+      const r =
+        r0 + Math.sin(t * 3 + k * 0.35) * 8 + Math.sin(t * 7 - k * 0.2) * 3 + Math.cos(t * 2 + k * 0.6) * k * 0.5;
+      const x = cx + (RING_COS[i] ?? 0) * r;
+      const y = cy + (RING_SIN[i] ?? 0) * r * 1.3;
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    const major = k % 5 === 0;
+    ctx.strokeStyle = rgba(color, (major ? 0.42 : 0.24) * (1 - k / 30) * gain);
+    ctx.lineWidth = major ? 1.2 : 0.8;
+    ctx.stroke();
+  }
 }
 
-function drawSidebarDots({ ctx, width, height, color, strength }: Paint, step = 5) {
-  const [r, g, b] = color;
-  const left = step / 2 + Math.floor((width * 0.55) / step) * step;
-  for (let y = step / 2; y < height; y += step) {
-    for (let x = left; x < width; x += step) {
-      const value = sidebarDotsField(x / width, y / height);
-      if (value <= 0.02) continue;
-      ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, value * 0.6 * strength)})`;
+/** How strong the sidebar's Dither glow is: rising from the bottom, with some up the edge that meets the chat. */
+export function sidebarDitherField(nx: number, ny: number): number {
+  const bottom = Math.max(0, (ny - 0.62) / 0.38);
+  const edge = Math.max(0, (nx - 0.75) / 0.25) * Math.max(0, (ny - 0.3) / 0.7) * 0.5;
+  return Math.min(0.85, bottom * 0.7 + edge);
+}
+
+function drawSidebarDither(paint: Paint) {
+  const { width: w, height: h, color, dark, gain } = paint;
+  const cell = 3;
+  const base = packPixel(color, 0.34 * gain);
+  const strong = packPixel(mix(color, WHITE, dark ? 0.35 : 0.15), 0.6 * gain);
+  paintDitherCells(paint, cell, ({ cols, rows, pixels }) => {
+    for (let row = Math.floor(rows * 0.3); row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const v = sidebarDitherField((col * cell) / w, (row * cell) / h) ** 1.15;
+        const index = (row % 8) * 8 + (col % 8);
+        const threshold = BAYER8[index] ?? 1;
+        if (v <= threshold) continue;
+        pixels[row * cols + col] = v > 0.62 && v - 0.62 > threshold * 0.38 ? strong : base;
+      }
+    }
+  });
+}
+
+/** Dial: a quarter ring in the bottom-right corner, part of it lit. */
+function drawSidebarDial(paint: Paint) {
+  const { ctx, width: w, height: h, color, dark, gain } = paint;
+  const radius = Math.min(w * 0.8, h * 0.3);
+  const ink = dark ? WHITE : BLACK;
+  const glow = ctx.createRadialGradient(w, h, 0, w, h, radius * 1.1);
+  glow.addColorStop(0, rgba(color, (dark ? 0.16 : 0.1) * gain));
+  glow.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  ctx.lineCap = "round";
+  const count = 72;
+  for (let i = Math.ceil((DIAL_FIRST_TICK / DIAL_TICKS) * count); i < count; i++) {
+    const t = dialTickAngle(i, count);
+    const major = i % 6 === 0;
+    const inner = radius - (major ? 22 : 12);
+    ctx.beginPath();
+    ctx.moveTo(w + Math.cos(t) * inner, h + Math.sin(t) * inner);
+    ctx.lineTo(w + Math.cos(t) * radius, h + Math.sin(t) * radius);
+    ctx.strokeStyle = i < 40 ? rgba(color, (major ? 0.8 : 0.6) * gain) : rgba(ink, (major ? 0.22 : 0.12) * gain);
+    ctx.lineWidth = major ? 2 : 1.2;
+    ctx.stroke();
+  }
+  ctx.lineCap = "butt";
+}
+
+/** Wave: halftone dots along the bottom, growing with the swell. */
+function drawSidebarWave(paint: Paint) {
+  const { ctx, width: w, height: h, color, gain } = paint;
+  const step = 8;
+  const band = Math.min(140, h * 0.2);
+  for (let y = step / 2; y < h; y += step) {
+    for (let x = step / 2; x < w; x += step) {
+      const crest = h - band * 0.75 + Math.sin((x / w) * Math.PI * 1.6 + 0.6) * band * 0.18;
+      const v = Math.max(0, Math.min(1, (y - crest) / band + 0.25));
+      const r = 2.6 * v;
+      if (r < 0.35) continue;
+      ctx.fillStyle = rgba(color, (0.14 + 0.36 * v) * gain);
       ctx.beginPath();
-      ctx.arc(x, y, 0.9, 0, Math.PI * 2);
+      ctx.arc(x, y, r, 0, TAU);
       ctx.fill();
     }
   }
-}
-
-/** How far up a bottom ramp a row sits, 0 at `from` to 1 at the bottom edge. */
-export function sidebarRampField(ny: number, from = 0.55): number {
-  return Math.max(0, Math.min(1, (ny - from) / (1 - from)));
-}
-
-/** Dither: an ordered-dither ramp rising from the bottom, like ground under the list. */
-function drawSidebarDither({ ctx, width, height, color, strength }: Paint, cell = 4) {
-  const [r, g, b] = color;
-  const top = Math.floor((height * 0.55) / cell) * cell;
-  for (let y = top, row = top / cell; y < height; y += cell, row++) {
-    const value = sidebarRampField((y + cell / 2) / height);
-    for (let x = 0, col = 0; x < width; x += cell, col++) {
-      const threshold = BAYER[(row % 4) * 4 + (col % 4)] ?? 0.5;
-      if (value <= threshold) continue;
-      ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, (0.1 + 0.3 * value) * strength)})`;
-      ctx.fillRect(x, y, cell - 1, cell - 1);
-    }
-  }
-}
-
-/** Halftone: rows of dots that grow toward the bottom, the classic halftone fade. */
-function drawSidebarHalftone({ ctx, width, height, color, strength }: Paint, step = 9) {
-  const [r, g, b] = color;
-  const from = 0.5;
-  for (let y = height - step / 2, row = 0; y > height * from; y -= step, row++) {
-    const value = sidebarRampField(y / height, from);
-    const radius = 0.4 + value * step * 0.4;
-    ctx.fillStyle = `rgba(${r},${g},${b},${Math.min(1, (0.14 + 0.4 * value) * strength)})`;
-    for (let x = step / 2 + (row % 2 ? step / 2 : 0); x < width; x += step) {
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
-/** Aurora: long, tall glows that drift down the column instead of pooling in corners. */
-function drawSidebarAurora({ ctx, width, height, color, strength }: Paint) {
-  const [r, g, b] = color;
-  const cool: Rgb = [
-    Math.round(r * 0.55),
-    Math.round(Math.min(255, g * 0.9 + 30)),
-    Math.round(Math.min(255, b * 0.8 + 20)),
-  ];
-  const warm: Rgb = [Math.round(Math.min(255, r * 1.25 + 20)), Math.round(g * 0.65), Math.round(b * 0.9)];
-  // Each glow is a circle stretched to the column's height, so it reads as a ribbon.
-  const stretch = Math.max(1, height / Math.max(1, width)) * 0.7;
-  const blobs: readonly [number, number, number, Rgb, number][] = [
-    [1, 0.15, 0.7, cool, 0.22],
-    [0.1, 0.75, 0.8, color, 0.3],
-    [0.95, 1, 0.6, warm, 0.3],
-  ];
-  for (const [bx, by, radius, [cr, cg, cb], alpha] of blobs) {
-    ctx.save();
-    ctx.scale(1, stretch);
-    const cy = (by * height) / stretch;
-    const gradient = ctx.createRadialGradient(bx * width, cy, 0, bx * width, cy, radius * width);
-    gradient.addColorStop(0, `rgba(${cr},${cg},${cb},${Math.min(1, alpha * strength)})`);
-    gradient.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height / stretch);
-    ctx.restore();
-  }
-  drawGrain(ctx, width, height);
 }
 
 function drawSidebarBackdrop(paint: Paint, drawing: BackdropDrawing) {
   const { style } = drawing;
   if (style === "image") {
     // A picture is always blurred and kept quieter here, since the list sits over all of it.
-    if (drawing.image) drawImage(paint.ctx, paint.width, paint.height, drawing.image, "blur", paint.strength * 0.6);
+    if (drawing.image)
+      drawImage(paint.ctx, paint.width, paint.height, drawing.image, "blur", paint.gain * TUNED_STRENGTH * 0.6);
     return;
   }
-  if (style === "glow") drawSidebarSoft(paint);
-  else if (style === "dots") drawSidebarDots(paint);
-  else if (style === "dither") drawSidebarDither(paint);
-  else if (style === "halftone") drawSidebarHalftone(paint);
-  else drawSidebarAurora(paint);
+  // Quieter than in the chat: the list runs over every part of it.
+  const quiet = { ...paint, gain: paint.gain * 0.75 };
+  if (style === "contour") drawSidebarContour(quiet);
+  else if (style === "dither") drawSidebarDither(quiet);
+  else if (style === "dial") drawSidebarDial(quiet);
+  else if (style === "wave") drawSidebarWave(quiet);
+  keepSidebarNamesClear(quiet);
 }
 
 /**
@@ -587,8 +893,17 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, width: number, heigh
   const { style } = drawing;
   if (style === "off" || width <= 0 || height <= 0) return;
   const strength = 0.25 + (clampIntensity(drawing.intensity) / 100) * 1.1;
+  const paint: Paint = {
+    ctx,
+    width,
+    height,
+    color: drawing.color,
+    gain: strength / TUNED_STRENGTH,
+    dark: drawing.dark === true,
+    phase: drawing.phase ?? 0,
+  };
   if (drawing.place === "sidebar") {
-    drawSidebarBackdrop({ ctx, width, height, color: drawing.color, strength }, drawing);
+    drawSidebarBackdrop({ ...paint, phase: 0 }, drawing);
     return;
   }
   if (style === "image") {
@@ -596,10 +911,8 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, width: number, heigh
       drawImage(ctx, width, height, drawing.image, drawing.imageEffect ?? DEFAULT_IMAGE_EFFECT, strength);
     return;
   }
-  const paint = { ctx, width, height, color: drawing.color, strength };
-  if (style === "glow") drawSoft(paint);
-  else if (style === "dots") drawDots(paint);
+  if (style === "contour") drawContour(paint);
   else if (style === "dither") drawDither(paint);
-  else if (style === "halftone") drawHalftone(paint);
-  else drawAurora(paint);
+  else if (style === "dial") drawDial(paint);
+  else drawWave(paint);
 }

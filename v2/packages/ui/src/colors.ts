@@ -1,15 +1,15 @@
 /**
  * Theme colours that code outside CSS needs before the renderer applies a theme: the native window
- * frame the desktop app opens with. Each one equals a custom property in tokens.css (the Midnight
+ * frame the desktop app opens with. Each one equals a custom property in tokens.css (the Daylight
  * theme), and a test keeps the two in step.
  */
 export const themeColors = {
   /** --zli-canvas */
-  canvas: "#171717",
+  canvas: "#ececeb",
   /** --zli-muted */
-  muted: "#b4b4b4",
+  muted: "#55554f",
   /** --zli-terminal */
-  terminal: "#212121",
+  terminal: "#ffffff",
 } as const;
 
 export const themeColorTokens: Record<keyof typeof themeColors, string> = {

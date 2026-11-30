@@ -1,6 +1,14 @@
-import { type Account, ProjectConfigResult, type ProjectProjection, type RuntimeProjection } from "@zli-v2/contracts";
+import {
+  type Account,
+  type ListedProviderKind,
+  ProjectConfigResult,
+  type ProjectProjection,
+  type RuntimeProjection,
+} from "@zli-v2/contracts";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { useSavedAccounts } from "../accounts/accounts.js";
+import { agentOff, useOffList } from "../agent/agentsOff.js";
 import { listedDiscoveries, preferredProvider } from "../agent/providers.js";
 import { permissionHint, permissionOptions } from "../chat/permissions.js";
 import {
@@ -199,6 +207,14 @@ const pages: readonly PageEntry[] = [
 
 const pageGroups: readonly PageGroup[] = ["App", "Agents", "Projects", "Tools"];
 
+/** Each group's mark in the sidebar, colored by the group so the list reads in four bands. */
+const groupMarks: Record<PageGroup, { icon: IconName; tone: string }> = {
+  App: { icon: "grid", tone: "is-blue" },
+  Agents: { icon: "bot", tone: "is-orange" },
+  Projects: { icon: "folder", tone: "is-green" },
+  Tools: { icon: "smartphone", tone: "is-amber" },
+};
+
 /** The pages whose label, group, or keywords contain every typed word. */
 export function matchingSections(query: string): readonly PageEntry[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -229,6 +245,8 @@ type Props = {
   integrationsView?: IntegrationsView | undefined;
   /** A catalog id the Integrations Browse tab opens on. */
   focusConnector?: string | undefined;
+  /** The agent Providers opens on. Without it, the first agent ready to run. */
+  focusProvider?: ListedProviderKind | undefined;
   notifications: {
     settings: NotificationSettings | undefined;
     update(patch: Partial<NotificationSettings>): void;
@@ -251,6 +269,7 @@ export function SettingsDialog({
   initialSection = "general",
   integrationsView,
   focusConnector,
+  focusProvider,
   notifications,
   updates,
   onRestartToUpdate = () => undefined,
@@ -265,6 +284,11 @@ export function SettingsDialog({
   useEffect(() => {
     setPage(settingsPageFor(initialSection));
   }, [initialSection]);
+  // The agent open on Providers, kept while the dialog is open so leaving the page and coming back keeps it.
+  const [provider, setProvider] = useState<ListedProviderKind | undefined>(focusProvider);
+  useEffect(() => {
+    if (focusProvider) setProvider(focusProvider);
+  }, [focusProvider]);
   const [query, setQuery] = useState("");
   const tabsId = useId();
   const tabRefs = useRef<Partial<Record<SettingsPage, HTMLButtonElement | null>>>({});
@@ -336,8 +360,9 @@ export function SettingsDialog({
               const entries = visible.filter((entry) => entry.group === group);
               if (entries.length === 0) return null;
               return (
-                <div key={group} className="settings-nav-group" role="presentation">
-                  <span className="settings-nav-heading" aria-hidden="true">
+                <div key={group} className={`settings-nav-group ${groupMarks[group].tone}`} role="presentation">
+                  <span className={`settings-nav-heading ${groupMarks[group].tone}`} aria-hidden="true">
+                    <Icon name={groupMarks[group].icon} size={12} />
                     {group}
                   </span>
                   {entries.map((entry) => (
@@ -355,7 +380,7 @@ export function SettingsDialog({
                       tabIndex={focusable === entry.id ? 0 : -1}
                       onClick={() => select(entry.id)}
                     >
-                      <Icon name={entry.icon} size={16} />
+                      <Icon name={entry.icon} size={15} />
                       <span>{entry.label}</span>
                     </button>
                   ))}
@@ -386,7 +411,12 @@ export function SettingsDialog({
             {page === "updates" ? <UpdatesSection updates={updates} onRestart={onRestartToUpdate} /> : null}
             {page === "accounts" ? (
               <>
-                <AccountsSection projection={projection} {...(onSignIn ? { onSignIn } : {})} />
+                <AccountsSection
+                  projection={projection}
+                  selected={provider}
+                  onSelect={setProvider}
+                  {...(onSignIn ? { onSignIn } : {})}
+                />
                 <ConnectedAppsLock />
               </>
             ) : null}
@@ -428,7 +458,13 @@ function LaunchFields({
 }) {
   const ids = useId();
   const listed = useMemo(() => listedDiscoveries(projection?.providers), [projection?.providers]);
-  const choices = listed.filter((entry) => entry.status === "found" || entry.provider === value.provider);
+  const off = useOffList();
+  const savedAccounts = useSavedAccounts();
+  // An agent switched off in Providers is not offered as a default, though a saved default still shows.
+  const choices = listed.filter(
+    (entry) =>
+      entry.provider === value.provider || (entry.status === "found" && !agentOff(off, entry.provider, savedAccounts)),
+  );
   const discovery = listed.find((entry) => entry.provider === value.provider);
   const models = discovery?.status === "found" ? (discovery.models ?? []) : [];
   const inherit: PickerOption<string> = { value: "", label: inheritLabel };

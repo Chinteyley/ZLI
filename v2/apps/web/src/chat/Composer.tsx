@@ -7,6 +7,7 @@ import {
   type ReactNode,
   Suspense,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -146,6 +147,7 @@ export function Composer({
   branch,
   workspace,
   chips,
+  meter,
   tray,
   blocked,
   disabled,
@@ -200,6 +202,8 @@ export function Composer({
   workspace?: ReactNode;
   /** Small chips in the row under the box, beside the workspace: who is in the chat, the branch's pull request. */
   chips?: ReactNode;
+  /** How full the context window is, at the end of the row under the box. */
+  meter?: ReactNode;
   /** What waits on the person, docked above the workspace tab: the plan, a side question, an approval. */
   tray?: ReactNode;
   /** Why the agent cannot take a message right now, shown above the box. Typing still works; sending does not. */
@@ -291,6 +295,16 @@ export function Composer({
   const sendingNow = useRef(false);
   /** The Enter that is submitting held Ctrl (or Cmd), so this message steers or queues the other way. */
   const flipNext = useRef(false);
+  // Steer or Queue picked in the switch for this turn; the next turn starts from the setting again.
+  const [steerPick, setSteerPick] = useState<boolean>();
+  const modeName = useId();
+  const turnRunning = steering !== undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the pick resets when the turn ends or the chat changes.
+  useEffect(() => {
+    setSteerPick(undefined);
+  }, [turnRunning, draftKey]);
+  const steers = steering ? (steerPick ?? steering.byDefault) : false;
+  const sendSteering = steering ? { ...steering, byDefault: steers } : undefined;
   const [capturing, setCapturing] = useState(false);
   const [preview, setPreview] = useState<{ url: string; name: string }>();
   const [dragging, setDragging] = useState(false);
@@ -457,7 +471,8 @@ export function Composer({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const flip = flipNext.current;
+    // onSubmit's flip is against the setting, so a pick in the switch flips too, and Ctrl+Enter flips back.
+    const flip = flipNext.current !== (steering !== undefined && steers !== steering.byDefault);
     flipNext.current = false;
     const text = draft.trim();
     // The ref turns a second Enter away at once, before the state that disables Send has rendered.
@@ -758,358 +773,405 @@ export function Composer({
           {tray}
         </div>
       ) : null}
-      <form
-        ref={formRef}
-        className={`composer prompt-anchor${dragging ? " is-dragging" : ""}`}
-        onSubmit={(event) => void submit(event)}
-        onDragEnter={(event) => {
-          if (!carriesFiles(event)) return;
-          // Enter and leave fire for every child the pointer crosses, so only the outermost pair counts.
-          dragDepth.current += 1;
-          setDragging(true);
-        }}
-        onDragLeave={(event) => {
-          if (!carriesFiles(event)) return;
-          dragDepth.current = Math.max(0, dragDepth.current - 1);
-          if (dragDepth.current === 0) setDragging(false);
-        }}
-        onDragOver={(event) => {
-          if (carriesFiles(event)) event.preventDefault();
-        }}
-        onDrop={onDrop}
-      >
-        {dragging ? (
-          <div className="composer-drop" aria-hidden="true">
-            <Icon name="paperclip" size={16} />
-            Drop to attach
-          </div>
-        ) : null}
-        {preview ? <ImageViewer source={preview} onClose={() => setPreview(undefined)} /> : null}
-        {bestOfVisible && bestOf ? (
-          <BestOfPopover
-            agents={bestOf.agents}
-            current={bestOf.current}
-            starting={bestOfStarting}
-            error={bestOfError}
-            onStart={(runs) => void startBestOf(runs)}
-            onClose={closeBestOf}
-          />
-        ) : null}
-        {capturing && capture ? (
-          <Suspense fallback={null}>
-            <CapturePicker
-              capture={capture}
-              onPick={(file) => {
-                addFiles([file]);
-                setCapturing(false);
-                textareaRef.current?.focus();
-              }}
-              onClose={() => {
-                setCapturing(false);
-                textareaRef.current?.focus();
-              }}
+      {/* One well holds the white input block and, under it, the tray row of secondary controls. */}
+      <div className="composer-well">
+        <form
+          ref={formRef}
+          className={`composer prompt-anchor${dragging ? " is-dragging" : ""}`}
+          onSubmit={(event) => void submit(event)}
+          onDragEnter={(event) => {
+            if (!carriesFiles(event)) return;
+            // Enter and leave fire for every child the pointer crosses, so only the outermost pair counts.
+            dragDepth.current += 1;
+            setDragging(true);
+          }}
+          onDragLeave={(event) => {
+            if (!carriesFiles(event)) return;
+            dragDepth.current = Math.max(0, dragDepth.current - 1);
+            if (dragDepth.current === 0) setDragging(false);
+          }}
+          onDragOver={(event) => {
+            if (carriesFiles(event)) event.preventDefault();
+          }}
+          onDrop={onDrop}
+        >
+          {dragging ? (
+            <div className="composer-drop" aria-hidden="true">
+              <Icon name="paperclip" size={16} />
+              Drop to attach
+            </div>
+          ) : null}
+          {preview ? <ImageViewer source={preview} onClose={() => setPreview(undefined)} /> : null}
+          {bestOfVisible && bestOf ? (
+            <BestOfPopover
+              agents={bestOf.agents}
+              current={bestOf.current}
+              starting={bestOfStarting}
+              error={bestOfError}
+              onStart={(runs) => void startBestOf(runs)}
+              onClose={closeBestOf}
             />
-          </Suspense>
-        ) : null}
-        {images.length > 0 || references.length > 0 ? (
-          <ul className="composer-attachments" aria-label="Attachments">
-            {references.map((reference) => {
-              const label = referenceLabel(reference);
-              const folder = reference.path.slice(0, Math.max(0, reference.path.lastIndexOf("/")));
-              return (
-                <li
-                  className="composer-attachment is-card"
-                  key={reference.id}
-                  title={reference.snippet ? reference.snippet.slice(0, 400) : reference.path}
-                >
-                  <span className="file-badge is-code" aria-hidden="true">
-                    <Icon name="code" size={14} />
-                  </span>
-                  <span className="composer-attachment-label">
-                    <span className="is-mono">{label}</span>
-                    <span className="composer-attachment-meta">{folder || "Worktree root"}</span>
-                  </span>
-                  <RemoveAttachment name={label} onRemove={() => onRemoveReference?.(reference.id)} />
-                </li>
-              );
-            })}
-            {images.map((image) => {
-              if (image.kind === "text") {
+          ) : null}
+          {capturing && capture ? (
+            <Suspense fallback={null}>
+              <CapturePicker
+                capture={capture}
+                onPick={(file) => {
+                  addFiles([file]);
+                  setCapturing(false);
+                  textareaRef.current?.focus();
+                }}
+                onClose={() => {
+                  setCapturing(false);
+                  textareaRef.current?.focus();
+                }}
+              />
+            </Suspense>
+          ) : null}
+          {images.length > 0 || references.length > 0 ? (
+            <ul className="composer-attachments" aria-label="Attachments">
+              {references.map((reference) => {
+                const label = referenceLabel(reference);
+                const folder = reference.path.slice(0, Math.max(0, reference.path.lastIndexOf("/")));
                 return (
-                  <li className="composer-attachment is-card" key={image.id} title={image.text.slice(0, 400)}>
-                    <span className="file-badge is-doc" aria-hidden="true">
-                      <Icon name="fileText" size={14} />
+                  <li
+                    className="composer-attachment is-card"
+                    key={reference.id}
+                    title={reference.snippet ? reference.snippet.slice(0, 400) : reference.path}
+                  >
+                    <span className="file-badge is-code" aria-hidden="true">
+                      <Icon name="code" size={14} />
                     </span>
                     <span className="composer-attachment-label">
-                      <span>{image.name.startsWith("pasted-text-") ? "Pasted text" : image.name}</span>
-                      <span className="composer-attachment-meta">
-                        {image.lines === 1 ? "1 line" : `${image.lines.toLocaleString()} lines`}
-                      </span>
+                      <span className="is-mono">{label}</span>
+                      <span className="composer-attachment-meta">{folder || "Worktree root"}</span>
                     </span>
-                    <IconButton
-                      label={`Put ${image.name} back in the message`}
-                      tooltip="Put it back in the message"
-                      icon="pencil"
-                      size="xs"
-                      iconSize={11}
-                      onClick={() => inlinePastedText(image.id)}
-                    />
-                    <RemoveAttachment name={image.name} onRemove={() => removeImage(image.id)} />
+                    <RemoveAttachment name={label} onRemove={() => onRemoveReference?.(reference.id)} />
                   </li>
                 );
-              }
-              if (image.kind === "file") {
-                const folder = parentName(image.path);
+              })}
+              {images.map((image) => {
+                if (image.kind === "text") {
+                  return (
+                    <li className="composer-attachment is-card" key={image.id} title={image.text.slice(0, 400)}>
+                      <span className="file-badge is-doc" aria-hidden="true">
+                        <Icon name="fileText" size={14} />
+                      </span>
+                      <span className="composer-attachment-label">
+                        <span>{image.name.startsWith("pasted-text-") ? "Pasted text" : image.name}</span>
+                        <span className="composer-attachment-meta">
+                          {image.lines === 1 ? "1 line" : `${image.lines.toLocaleString()} lines`}
+                        </span>
+                      </span>
+                      <IconButton
+                        label={`Put ${image.name} back in the message`}
+                        tooltip="Put it back in the message"
+                        icon="pencil"
+                        size="xs"
+                        iconSize={11}
+                        onClick={() => inlinePastedText(image.id)}
+                      />
+                      <RemoveAttachment name={image.name} onRemove={() => removeImage(image.id)} />
+                    </li>
+                  );
+                }
+                if (image.kind === "file") {
+                  const folder = parentName(image.path);
+                  return (
+                    <li className="composer-attachment is-card" key={image.id} title={image.path}>
+                      <FileBadge path={image.path} />
+                      <span className="composer-attachment-label">
+                        <span>{image.name}</span>
+                        <span className="composer-attachment-meta">
+                          {[folder, image.size > 0 ? formatFileSize(image.size) : undefined]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                      <RemoveAttachment name={image.name} onRemove={() => removeImage(image.id)} />
+                    </li>
+                  );
+                }
+                const name = image.file.name || "image";
                 return (
-                  <li className="composer-attachment is-card" key={image.id} title={image.path}>
-                    <FileBadge path={image.path} />
-                    <span className="composer-attachment-label">
-                      <span>{image.name}</span>
-                      <span className="composer-attachment-meta">
-                        {[folder, image.size > 0 ? formatFileSize(image.size) : undefined].filter(Boolean).join(" · ")}
+                  <li className="composer-attachment is-image" key={image.id} title={name}>
+                    {image.previewUrl ? (
+                      <button
+                        type="button"
+                        className="composer-attachment-thumb"
+                        aria-label={`Preview ${name}`}
+                        onClick={() => setPreview({ url: image.previewUrl, name })}
+                      >
+                        <img src={image.previewUrl} alt="" draggable={false} />
+                        <span className="sr-only">{name}</span>
+                      </button>
+                    ) : (
+                      <span className="composer-attachment-thumb">
+                        <Icon name="image" size={16} />
+                        <span className="sr-only">{name}</span>
                       </span>
-                    </span>
-                    <RemoveAttachment name={image.name} onRemove={() => removeImage(image.id)} />
+                    )}
+                    <RemoveAttachment name={name} onRemove={() => removeImage(image.id)} />
                   </li>
                 );
-              }
-              const name = image.file.name || "image";
-              return (
-                <li className="composer-attachment is-image" key={image.id} title={name}>
-                  {image.previewUrl ? (
-                    <button
-                      type="button"
-                      className="composer-attachment-thumb"
-                      aria-label={`Preview ${name}`}
-                      onClick={() => setPreview({ url: image.previewUrl, name })}
-                    >
-                      <img src={image.previewUrl} alt="" draggable={false} />
-                      <span className="sr-only">{name}</span>
-                    </button>
-                  ) : (
-                    <span className="composer-attachment-thumb">
-                      <Icon name="image" size={16} />
-                      <span className="sr-only">{name}</span>
-                    </span>
-                  )}
-                  <RemoveAttachment name={name} onRemove={() => removeImage(image.id)} />
+              })}
+            </ul>
+          ) : null}
+          {menu.list}
+          {picks.length > 0 ? (
+            <ul className="composer-chips" aria-label="Picked for this message">
+              {picks.map((chip) => (
+                <li className={`composer-chip is-${chip.kind}`} key={chip.key} title={chipTitle(chip)}>
+                  <ChipMark chip={chip} />
+                  <span className="composer-chip-label">{chip.label}</span>
+                  <IconButton
+                    className="composer-chip-remove"
+                    label={`Remove ${chip.label}`}
+                    icon="x"
+                    size="xs"
+                    iconSize={10}
+                    onClick={() => {
+                      setPicks((current) => current.filter((entry) => entry.key !== chip.key));
+                      textareaRef.current?.focus();
+                    }}
+                  />
                 </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        {menu.list}
-        {picks.length > 0 ? (
-          <ul className="composer-chips" aria-label="Picked for this message">
-            {picks.map((chip) => (
-              <li className={`composer-chip is-${chip.kind}`} key={chip.key} title={chipTitle(chip)}>
-                <ChipMark chip={chip} />
-                <span className="composer-chip-label">{chip.label}</span>
-                <IconButton
-                  className="composer-chip-remove"
-                  label={`Remove ${chip.label}`}
-                  icon="x"
-                  size="xs"
-                  iconSize={10}
-                  onClick={() => {
-                    setPicks((current) => current.filter((entry) => entry.key !== chip.key));
-                    textareaRef.current?.focus();
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <textarea
-          ref={textareaRef}
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            menu.trackCaret(event);
-          }}
-          onSelect={menu.trackCaret}
-          onPaste={onPaste}
-          {...menu.inputProps}
-          onKeyDown={(event) => {
-            if (menu.onKeyDown(event)) return;
-            // The chips sit before the text, so Backspace at its start takes the last one off.
-            if (
-              event.key === "Backspace" &&
-              picks.length > 0 &&
-              event.currentTarget.selectionStart === 0 &&
-              event.currentTarget.selectionEnd === 0 &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault();
-              setPicks((current) => current.slice(0, -1));
-              return;
-            }
-            if (
-              bestOf &&
-              event.key === "Enter" &&
-              event.shiftKey &&
-              (event.metaKey || event.ctrlKey) &&
-              !event.nativeEvent.isComposing
-            ) {
-              event.preventDefault();
-              openBestOf();
-              return;
-            }
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              flipNext.current = steering !== undefined && (event.ctrlKey || event.metaKey);
-              event.currentTarget.form?.requestSubmit();
-            }
-          }}
-          placeholder={
-            workspace || mentions.length > 0
-              ? `Ask ${displayName} anything. ${keyHints}`
-              : `Ask ${displayName} to change ${branch}. ${keyHints}`
-          }
-          aria-label={`Message ${displayName}`}
-          rows={2}
-        />
-        <div className="composer-footer">
-          {addItems.length > 1 ? (
-            <MenuButton
-              label="Add"
-              tooltip="Attach, bring in an agent, and more"
-              icon="plus"
-              size="md"
-              iconSize={16}
-              align="start"
-              className="composer-add"
-              items={addItems}
-            />
-          ) : (
-            <IconButton
-              label="Attach files"
-              tooltip="Attach files. You can also paste or drop them"
-              icon="plus"
-              iconSize={16}
-              className="composer-add"
-              onClick={() => fileInputRef.current?.click()}
-            />
-          )}
-          <input
-            ref={fileInputRef}
-            className="sr-only"
-            type="file"
-            multiple
-            tabIndex={-1}
-            aria-hidden="true"
+              ))}
+            </ul>
+          ) : null}
+          <textarea
+            ref={textareaRef}
+            value={draft}
             onChange={(event) => {
-              addFiles([...(event.target.files ?? [])]);
-              event.target.value = "";
+              setDraft(event.target.value);
+              menu.trackCaret(event);
             }}
-          />
-          {/* Fast mode is turned on from the "+" menu; while it is on, it shows here so it is never forgotten. */}
-          {fast && onFastChange && !effortShown ? (
-            <button
-              type="button"
-              className="composer-fast is-on"
-              aria-pressed={fast}
-              aria-label="Fast mode"
-              data-tooltip="Fast mode is on: quicker answers, billed at a higher rate. Click to turn it off."
-              onClick={() => onFastChange(false)}
-            >
-              <Icon name="zap" size={13} />
-              <span>Fast</span>
-            </button>
-          ) : null}
-          <span className="composer-spacer" />
-          <AgentModelPicker
-            provider={provider}
-            agentName={agentName ?? displayName}
-            agentPlan={agentPlan}
-            agentAccount={agentAccount}
-            onOpen={onPickerOpen}
-            models={models}
-            model={model}
-            others={others}
-            locked={modelLocked}
-            tooltip={
-              modelLocked
-                ? `${modelLabel}. ${displayName} keeps its model for the whole session.`
-                : carriesOver
-                  ? "Pick an agent and model. The conversation so far goes with your next message."
-                  : others.length > 0
-                    ? "Pick the agent and model before you send"
-                    : model
-                      ? `${modelLabel}. Applies from your next message.`
-                      : `The model ${displayName} is set to use. Pick another for your next message.`
+            onSelect={menu.trackCaret}
+            onPaste={onPaste}
+            {...menu.inputProps}
+            onKeyDown={(event) => {
+              if (menu.onKeyDown(event)) return;
+              // The chips sit before the text, so Backspace at its start takes the last one off.
+              if (
+                event.key === "Backspace" &&
+                picks.length > 0 &&
+                event.currentTarget.selectionStart === 0 &&
+                event.currentTarget.selectionEnd === 0 &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                setPicks((current) => current.slice(0, -1));
+                return;
+              }
+              if (
+                bestOf &&
+                event.key === "Enter" &&
+                event.shiftKey &&
+                (event.metaKey || event.ctrlKey) &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                openBestOf();
+                return;
+              }
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                flipNext.current = steering !== undefined && (event.ctrlKey || event.metaKey);
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder={
+              workspace || mentions.length > 0
+                ? `Ask ${displayName} anything. ${keyHints}`
+                : `Ask ${displayName} to change ${branch}. ${keyHints}`
             }
-            onModelChange={onModelChange}
-            onAgentChange={(next, nextModel, accountId) => onAgentChange?.(next, nextModel, accountId)}
+            aria-label={`Message ${displayName}`}
+            rows={2}
           />
-          {effortShown ? (
-            <EffortSlider
-              noun={noun}
-              levels={reasoningLevels}
-              defaultLevel={defaultReasoning}
-              value={reasoningEffort}
-              modelLabel={model ? (modelLabel ?? model) : (agentName ?? displayName)}
-              tooltip={`${noun}: ${reasoningEffort ? reasoningLabel(reasoningEffort) : "the model's own level"}. ${provider === "claude-code" ? "How hard Claude works on each answer." : "How long the model thinks before it answers."} Applies from your next message.`}
-              onChange={onReasoningEffortChange}
-              fast={fast}
-              onFastChange={onFastChange}
+          <div className="composer-footer">
+            {addItems.length > 1 ? (
+              <MenuButton
+                label="Add"
+                tooltip="Attach, bring in an agent, and more"
+                icon="plus"
+                size="md"
+                iconSize={16}
+                align="start"
+                className="composer-add"
+                items={addItems}
+              />
+            ) : (
+              <IconButton
+                label="Attach files"
+                tooltip="Attach files. You can also paste or drop them"
+                icon="plus"
+                iconSize={16}
+                className="composer-add"
+                onClick={() => fileInputRef.current?.click()}
+              />
+            )}
+            <input
+              ref={fileInputRef}
+              className="sr-only"
+              type="file"
+              multiple
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                addFiles([...(event.target.files ?? [])]);
+                event.target.value = "";
+              }}
             />
-          ) : null}
-          {/* While a turn runs, Stop takes Send's place; Send comes back beside it once there is something to queue. */}
-          {onStop ? (
-            <StopButton
-              size="md"
-              className="composer-stop"
-              label={`Stop ${displayName}`}
-              tooltip={`Stop ${displayName}'s current turn`}
-              onClick={onStop}
+            {/* Fast mode is turned on from the "+" menu; while it is on, it shows here so it is never forgotten. */}
+            {fast && onFastChange && !effortShown ? (
+              <button
+                type="button"
+                className="composer-fast is-on"
+                aria-pressed={fast}
+                aria-label="Fast mode"
+                data-tooltip="Fast mode is on: quicker answers, billed at a higher rate. Click to turn it off."
+                onClick={() => onFastChange(false)}
+              >
+                <Icon name="zap" size={13} />
+                <span>Fast</span>
+              </button>
+            ) : null}
+            {steering ? (
+              <div className="composer-mode" role="radiogroup" aria-label="What Enter does while the turn runs">
+                {(
+                  [
+                    {
+                      steer: true,
+                      icon: "steer",
+                      label: "Steer",
+                      tooltip: steering.joins
+                        ? `Enter sends it now; ${displayName} reads it at the next step`
+                        : `Enter stops ${displayName}'s turn and sends it next`,
+                    },
+                    {
+                      steer: false,
+                      icon: "queue",
+                      label: "Queue",
+                      tooltip: `Enter adds it to Up next; ${displayName} gets it after this turn`,
+                    },
+                  ] as const
+                ).map((option) => (
+                  <label
+                    key={option.label}
+                    className={`composer-mode-option${option.steer ? " is-steer" : ""}`}
+                    data-tooltip={option.tooltip}
+                  >
+                    <input
+                      className="sr-only"
+                      type="radio"
+                      name={modeName}
+                      checked={steers === option.steer}
+                      onChange={() => {
+                        setSteerPick(option.steer);
+                        textareaRef.current?.focus();
+                      }}
+                    />
+                    <Icon name={option.icon} size={13} />
+                    <span>{option.label}</span>
+                  </label>
+                ))}
+              </div>
+            ) : null}
+            <span className="composer-spacer" />
+            <AgentModelPicker
+              provider={provider}
+              agentName={agentName ?? displayName}
+              agentPlan={agentPlan}
+              agentAccount={agentAccount}
+              onOpen={onPickerOpen}
+              models={models}
+              model={model}
+              others={others}
+              locked={modelLocked}
+              tooltip={
+                modelLocked
+                  ? `${modelLabel}. ${displayName} keeps its model for the whole session.`
+                  : carriesOver
+                    ? "Pick an agent and model. The conversation so far goes with your next message."
+                    : others.length > 0
+                      ? "Pick the agent and model before you send"
+                      : model
+                        ? `${modelLabel}. Applies from your next message.`
+                        : `The model ${displayName} is set to use. Pick another for your next message.`
+              }
+              onModelChange={onModelChange}
+              onAgentChange={(next, nextModel, accountId) => onAgentChange?.(next, nextModel, accountId)}
             />
+            {effortShown ? (
+              <EffortSlider
+                noun={noun}
+                levels={reasoningLevels}
+                defaultLevel={defaultReasoning}
+                value={reasoningEffort}
+                modelLabel={model ? (modelLabel ?? model) : (agentName ?? displayName)}
+                tooltip={`${noun}: ${reasoningEffort ? reasoningLabel(reasoningEffort) : "the model's own level"}. ${provider === "claude-code" ? "How hard Claude works on each answer." : "How long the model thinks before it answers."} Applies from your next message.`}
+                onChange={onReasoningEffortChange}
+                fast={fast}
+                onFastChange={onFastChange}
+              />
+            ) : null}
+            {/* While a turn runs, Stop takes Send's place; Send comes back beside it once there is something to queue. */}
+            {onStop ? (
+              <StopButton
+                size="md"
+                className="composer-stop"
+                label={`Stop ${displayName}`}
+                tooltip={`Stop ${displayName}'s current turn`}
+                onClick={onStop}
+              />
+            ) : null}
+            {!onStop || hasContent ? (
+              <button
+                className="send-button"
+                type="submit"
+                aria-label={sendSteering?.byDefault ? "Steer" : queues ? "Queue message" : "Send"}
+                data-tooltip={sendTooltip(displayName, queues, sendSteering)}
+                data-shortcut="Enter"
+                aria-keyshortcuts="Enter"
+                disabled={disabled || Boolean(blocked) || sending || !hasContent}
+              >
+                <Icon name="arrowUp" size={15} />
+              </button>
+            ) : null}
+          </div>
+          {error ? (
+            <p className="composer-error" role="alert">
+              <Icon name="alert" size={12} />
+              {error}
+            </p>
           ) : null}
-          {!onStop || hasContent ? (
-            <button
-              className="send-button"
-              type="submit"
-              aria-label={steering?.byDefault ? "Steer" : queues ? "Queue message" : "Send"}
-              data-tooltip={sendTooltip(displayName, queues, steering)}
-              data-shortcut="Enter"
-              aria-keyshortcuts="Enter"
-              disabled={disabled || Boolean(blocked) || sending || !hasContent}
+        </form>
+        <div className="composer-below">
+          {workspace}
+          {chips}
+          {onPermissionModeChange ? (
+            <Picker
+              label="Permissions"
+              className={`composer-permission is-${permissionMode}`}
+              value={permissionMode}
+              options={permissionChoices}
+              onChange={onPermissionModeChange}
+              tooltip={`${permission.label}: ${permission.hint} Applies from your next message.`}
             >
-              <Icon name="arrowUp" size={15} />
-            </button>
-          ) : null}
+              <PermissionIcon mode={permissionMode} />
+              <span className="picker-trigger-label">{permission.label}</span>
+            </Picker>
+          ) : (
+            <span
+              className={`composer-badge is-${permissionMode}`}
+              data-tooltip={`${permission.label}: ${permission.hint} ${displayName} keeps this for the whole chat.`}
+            >
+              <PermissionIcon mode={permissionMode} />
+              <span className="composer-badge-label">{permission.label}</span>
+            </span>
+          )}
+          {meter}
         </div>
-        {error ? (
-          <p className="composer-error" role="alert">
-            <Icon name="alert" size={12} />
-            {error}
-          </p>
-        ) : null}
-      </form>
-      <div className="composer-below">
-        {workspace}
-        {chips}
-        {onPermissionModeChange ? (
-          <Picker
-            label="Permissions"
-            className={`composer-permission is-${permissionMode}`}
-            value={permissionMode}
-            options={permissionChoices}
-            onChange={onPermissionModeChange}
-            tooltip={`${permission.label}: ${permission.hint} Applies from your next message.`}
-          >
-            <PermissionIcon mode={permissionMode} />
-            <span className="picker-trigger-label">{permission.label}</span>
-          </Picker>
-        ) : (
-          <span
-            className={`composer-badge is-${permissionMode}`}
-            data-tooltip={`${permission.label}: ${permission.hint} ${displayName} keeps this for the whole chat.`}
-          >
-            <PermissionIcon mode={permissionMode} />
-            <span className="composer-badge-label">{permission.label}</span>
-          </span>
-        )}
       </div>
     </div>
   );

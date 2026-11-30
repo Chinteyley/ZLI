@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI pull requests, three directions</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+ * ZLI design tokens. Every color, size, and duration in the renderer comes from this file;
+ * component styles reference these variables instead of raw values.
+ */
+:root {
+  /*
+   * Colors. These are the Daylight theme, the default; themes.ts holds every theme and applies the
+   * chosen one over these on the root element. A test keeps this block equal to Daylight.
+   */
+  --zli-scheme: light;
+  color-scheme: var(--zli-scheme);
+
+  /*
+   * Surfaces, from the deepest layer up. The canvas is the window itself: sidebar, top bar, and the
+   * gutters between work panels. Work panels (tiles, the drawer, the side panel) are islands of
+   * --zli-surface on it, so tone separates regions and borders can stay faint.
+   */
+  --zli-canvas: #ececeb;
+  --zli-sidebar: #ececeb;
+  --zli-surface: #ffffff;
+  --zli-raised: #f5f5f4;
+  --zli-overlay: #ffffff;
+  /* Equals the terminal theme's background so a terminal blends into its tile. */
+  --zli-terminal: #ffffff;
+  /* Sunken wells for fields, code, and logs, on any surface. */
+  --zli-well: rgba(0, 0, 0, .035);
+
+  /* Interaction fills drawn over any surface. */
+  --zli-hover: rgba(0, 0, 0, 0.045);
+  --zli-active: rgba(0, 0, 0, 0.075);
+  --zli-pressed: rgba(0, 0, 0, 0.1);
+
+  /* Hairlines. */
+  --zli-border: rgba(0, 0, 0, 0.08);
+  --zli-border-strong: rgba(0, 0, 0, 0.13);
+  --zli-border-hover: rgba(0, 0, 0, 0.22);
+
+  /*
+   * Text. Each step keeps WCAG AA (4.5:1) on every surface above, including --zli-overlay.
+   * --zli-disabled is only for disabled controls and decorative glyphs, never for readable copy.
+   */
+  --zli-text: #161616;
+  --zli-muted: #55554f;
+  --zli-dim: #62625d;
+  --zli-disabled: #a8a8a3;
+
+  /* The one accent: primary actions, focus, and the selected agent. */
+  --zli-accent: #2f5fe0;
+  --zli-accent-hover: #2551c8;
+  --zli-accent-pressed: #1f45ad;
+  --zli-accent-ink: #ffffff;
+  --zli-accent-soft: rgba(47, 95, 224, 0.1);
+  --zli-accent-line: rgba(37, 81, 200, 0.6);
+  --zli-accent-edge: rgba(37, 81, 200, 0.5);
+  --zli-focus: rgba(37, 81, 200, 0.9);
+  --zli-selection: rgba(47, 95, 224, 0.24);
+  --zli-scrollbar: rgba(0, 0, 0, 0.18);
+  --zli-active-line: rgba(0, 0, 0, 0.03);
+
+  /* Status colors carry process and Git meaning only. */
+  --zli-blue: #3b6fd8;
+  --zli-green: #2f9e44;
+  --zli-amber: #b7791f;
+  --zli-red: #e03131;
+  --zli-blue-soft: rgba(59, 111, 216, 0.13);
+  --zli-green-soft: rgba(47, 158, 68, 0.13);
+  --zli-amber-soft: rgba(183, 121, 31, 0.13);
+  --zli-red-soft: rgba(224, 49, 49, 0.13);
+  --zli-red-line: rgba(224, 49, 49, 0.32);
+  /* Text on the soft fills above. */
+  --zli-green-ink: #14532d;
+  --zli-amber-ink: #78350f;
+  --zli-red-ink: #7f1d1d;
+  --zli-amber-line: rgba(183, 121, 31, 0.32);
+  --zli-purple: #6d28d9;
+  --zli-purple-soft: rgba(109, 40, 217, 0.13);
+  --zli-danger: #c62828;
+  --zli-danger-hover: #b01f1f;
+
+  /* Code: the editor, Markdown code blocks, and diffs. */
+  --zli-syntax-keyword: #7c3aed;
+  --zli-syntax-string: #15803d;
+  --zli-syntax-regexp: #b45309;
+  --zli-syntax-number: #a16207;
+  --zli-syntax-comment: #8a8a94;
+  --zli-syntax-function: #1d4ed8;
+  --zli-syntax-type: #0f766e;
+  --zli-syntax-property: #475a7a;
+  --zli-syntax-variable: #27272a;
+  --zli-syntax-operator: #52525b;
+  --zli-syntax-punctuation: #71717a;
+  --zli-syntax-heading: #18181b;
+  --zli-syntax-deleted: #b91c1c;
+  --zli-syntax-invalid: #dc2626;
+
+  /* Cards, glass, ticks and primary pills (see themes.ts). */
+  --zli-card: #ffffff;
+  --zli-primary: #161616;
+  --zli-primary-hover: #2e2e2e;
+  --zli-primary-ink: #ececeb;
+  --zli-working: #2f5fe0;
+  --zli-working-soft: rgba(47, 95, 224, 0.1);
+  --zli-tick-off: #e3e3e0;
+  --zli-glass: rgba(255, 255, 255, .72);
+  --zli-glass-strong: rgba(255, 255, 255, .86);
+  --zli-glass-edge: rgba(255, 255, 255, .9);
+  --zli-scrim: rgba(20, 20, 20, .16);
+  --zli-shadow-card: 0 0 0 1px rgba(0, 0, 0, .04), 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -10px rgba(0, 0, 0, .1);
+  --zli-shadow-block: 0 0 0 1px rgba(0, 0, 0, .06);
+  --zli-shadow-float: 0 0 0 1px rgba(0, 0, 0, .05), 0 2px 4px rgba(0, 0, 0, .04), 0 18px 40px -12px rgba(0, 0, 0, .18);
+
+  /* Spacing: a 4px scale. */
+  --zli-space-0-5: 2px;
+  --zli-space-1: 4px;
+  --zli-space-1-5: 6px;
+  --zli-space-2: 8px;
+  --zli-space-2-5: 10px;
+  --zli-space-3: 12px;
+  --zli-space-4: 16px;
+  --zli-space-5: 20px;
+  --zli-space-6: 24px;
+  --zli-space-8: 32px;
+  --zli-space-10: 40px;
+
+  /* Type. */
+  --zli-font: "Geist Variable", Geist, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --zli-mono: "Geist Mono Variable", "Geist Mono", "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+  /* Chat uses four roles: xs for meta, sm for secondary and small code, base for body, lead for emphasis. */
+  /*
+   * Every interface size scales with --zli-ui-scale, the person's interface size over 16 (Settings > Appearance).
+   * At 1 the scale is 12px small text, 14px body, 16px emphasis. Chat text and code have their own
+   * sizes, so a conversation can be read larger without the whole window growing.
+   */
+  --zli-ui-scale: 1;
+  --zli-text-2xs: calc(11px * var(--zli-ui-scale));
+  --zli-text-xs: calc(12px * var(--zli-ui-scale));
+  --zli-text-sm: calc(13px * var(--zli-ui-scale));
+  --zli-text-base: calc(14px * var(--zli-ui-scale));
+  --zli-text-md: calc(15px * var(--zli-ui-scale));
+  --zli-text-lead: calc(16px * var(--zli-ui-scale));
+  --zli-text-lg: calc(17px * var(--zli-ui-scale));
+  --zli-text-xl: calc(21px * var(--zli-ui-scale));
+  --zli-text-chat: 15px;
+  --zli-text-code: 13px;
+  --zli-leading-tight: 1.3;
+  --zli-leading-normal: 1.5;
+  --zli-leading-relaxed: 1.65;
+
+  /* Control heights. */
+  --zli-control-xs: 20px;
+  --zli-control-sm: 24px;
+  --zli-control-md: 28px;
+  --zli-control-lg: 32px;
+
+  /* Chrome rows. The bar height is also the desktop title bar overlay height. */
+  --zli-bar-height: 44px;
+  --zli-pane-header: 40px;
+  --zli-toolbar: 36px;
+  /* The gutter between islands on the canvas. */
+  --zli-gutter: 6px;
+
+  /* Radii: small on controls, larger on containers. Pills only for counts, switches, and the send button. */
+  --zli-radius-xs: 4px;
+  --zli-radius-sm: 6px;
+  --zli-radius-md: 8px;
+  --zli-radius-lg: 12px;
+  --zli-radius-xl: 16px;
+  --zli-radius-pill: 999px;
+  /* The main work card and floating panels. */
+  --zli-radius-card: 14px;
+  /* Frosted surfaces: menus, popovers, the palette, toasts. */
+  --zli-blur: 18px;
+
+  /*
+   * Elevation: popovers and dialogs only. Islands sit flat on the canvas.
+   * The top highlight is the light edge raised controls and floating surfaces catch.
+   */
+  --zli-highlight: inset 0 1px 0 rgba(255, 255, 255, .7);
+  --zli-shadow-pop: 0 0 0 1px rgba(0, 0, 0, .08), 0 12px 32px -8px rgba(0, 0, 0, .18);
+  /* The soft drop under the chat composer. */
+  --zli-shadow-lift: 0 14px 32px -18px rgba(0, 0, 0, .22);
+  --zli-shadow-dialog: 0 0 0 1px rgba(0, 0, 0, .08), 0 32px 80px -20px rgba(0, 0, 0, .3);
+
+  /* Motion. Fast for hover, color, and opacity; base for movement, size, and entrances. */
+  --zli-ease: cubic-bezier(.22, 1, .36, 1);
+  /* Overshoot, kept for the few deliberate pops: a dial needle, a check mark. */
+  --zli-ease-spring: cubic-bezier(.34, 1.45, .55, 1);
+  --zli-duration-fast: 140ms;
+  --zli-duration-base: 220ms;
+  --zli-duration-enter: 150ms;
+
+  /* Stacking. */
+  --zli-z-dialog: 20;
+  /* The theme editor floats over dialogs and over its own color picking layer, so it stays usable. */
+  --zli-z-inspect: 29;
+  --zli-z-editor: 30;
+  --zli-z-popover: 31;
+  --zli-z-tooltip: 40;
+
+  font-family: var(--zli-font);
+  font-size: var(--zli-text-base);
+  font-feature-settings: "cv11", "ss01", "ss03";
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; }
+body { overflow: hidden; background: var(--zli-canvas); color: var(--zli-text); line-height: var(--zli-leading-normal); }
+button, input, textarea, select { font: inherit; letter-spacing: inherit; }
+button { color: inherit; }
+svg { flex: 0 0 auto; }
+::selection { background: var(--zli-selection); }
+* { scrollbar-color: var(--zli-scrollbar) transparent; scrollbar-width: thin; }
+input::placeholder, textarea::placeholder { color: var(--zli-dim); opacity: 1; }
+select { color-scheme: var(--zli-scheme); }
+code { padding: 1px 5px; border-radius: var(--zli-radius-xs); background: var(--zli-active); color: var(--zli-text); font-family: var(--zli-mono); font-size: .9em; }
+/* Ligatures would draw operators such as != and => as single glyphs, which misreads code. */
+code, kbd, pre, samp { font-variant-ligatures: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/*
+ * Desktop chrome: the arrow cursor on controls (the hand is for links only) and labels that do not select when
+ * dragged over, as in a native app. Chat, code, files and fields stay selectable.
+ */
+button, [role="button"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
+[role="option"], [role="switch"], [role="treeitem"], label, summary,
+.sidebar, .topbar, .pane-header { -webkit-user-select: none; user-select: none; }
+input, textarea, [contenteditable="true"], pre, code { -webkit-user-select: text; user-select: text; }
+a[href] { cursor: pointer; }
+
+/* One focus ring for everything that takes keyboard focus. Fields replace it with their own border ring. */
+:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+
+/*
+ * Reduced motion turns movement off rather than shortening it: entrances are skipped, so a dialog or
+ * menu is in place and fully opaque from its first frame. Spinners keep turning because they report
+ * that work is still running.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+  .spinner { animation: zli-spin 1.6s linear infinite !important; }
+}
+
+/* ---------- Cards, wells, glass ---------- */
+/*
+ * The design language: a white work card floats on the gray canvas; inside it, groups sit in a light
+ * well with white blocks nested in it (card > well > block). Floating layers (menus, popovers, the
+ * palette, toasts) are frosted glass over what they cover.
+ */
+.zli-card { background: var(--zli-card); border-radius: var(--zli-radius-card); box-shadow: var(--zli-shadow-card); }
+.zli-well { padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.zli-block { border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.zli-well > .zli-block + .zli-block { margin-top: 4px; }
+.zli-glass {
+  background: var(--zli-glass); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge);
+  -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4);
+}
+
+/* ---------- Ticks: segmented progress, the app's one bar style ---------- */
+/* Set --p (0% to 100%) for the filled share and --c for its color. */
+.zli-ticks {
+  --c: var(--zli-green); --p: 0%;
+  position: relative; display: block; height: 10px; min-width: 24px;
+  background: repeating-linear-gradient(90deg, var(--zli-tick-off) 0 2px, transparent 2px 4px);
+}
+.zli-ticks::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p);
+  background: repeating-linear-gradient(90deg, var(--c) 0 2px, transparent 2px 4px);
+  transition: width var(--zli-duration-base) var(--zli-ease);
+}
+.zli-ticks-sm { height: 8px; }
+/* A pixel grid for small status glyphs (toasts, summaries): --c fills, --p of the width. */
+.zli-pixels {
+  --c: var(--zli-green); --p: 100%;
+  display: block; width: 40px; height: 18px;
+  background: linear-gradient(90deg, var(--c) 0 var(--p), var(--zli-tick-off) var(--p));
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px), repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 4px);
+  -webkit-mask-composite: source-in;
+  mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px), repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 4px);
+  mask-composite: intersect;
+}
+
+/* ---------- Status pills: a dot and a word on a soft fill ---------- */
+.zli-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: var(--zli-radius-pill);
+  background: var(--zli-hover); color: var(--zli-muted); font-size: var(--zli-text-xs); font-weight: 500; white-space: nowrap;
+}
+.zli-pill::before { content: ""; width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: currentColor; }
+.zli-pill.is-working { background: var(--zli-working-soft); color: var(--zli-working); }
+.zli-pill.is-ok { background: var(--zli-green-soft); color: var(--zli-green); }
+.zli-pill.is-warn { background: var(--zli-amber-soft); color: var(--zli-amber); }
+.zli-pill.is-bad { background: var(--zli-red-soft); color: var(--zli-red); }
+.zli-pill.is-info { background: var(--zli-blue-soft); color: var(--zli-blue); }
+
+[data-zli-theme="midnight"]{--zli-scheme:dark;--zli-canvas:#0f0f0f;--zli-sidebar:#0f0f0f;--zli-surface:#1a1a1a;--zli-raised:#212121;--zli-overlay:#232323;--zli-terminal:#1a1a1a;--zli-well:rgba(0, 0, 0, .22);--zli-hover:rgba(255, 255, 255, 0.055);--zli-active:rgba(255, 255, 255, 0.09);--zli-pressed:rgba(255, 255, 255, 0.12);--zli-border:rgba(255, 255, 255, 0.06);--zli-border-strong:rgba(255, 255, 255, 0.1);--zli-border-hover:rgba(255, 255, 255, 0.17);--zli-text:#ededed;--zli-muted:#b0b0b0;--zli-dim:#9a9a9a;--zli-disabled:#5a5a5a;--zli-accent:#4a6fdc;--zli-accent-hover:#5f80e3;--zli-accent-pressed:#3f60c4;--zli-accent-ink:#ffffff;--zli-accent-soft:rgba(74, 111, 220, 0.14);--zli-accent-line:rgba(95, 128, 227, 0.6);--zli-accent-edge:rgba(95, 128, 227, 0.42);--zli-focus:rgba(95, 128, 227, 0.9);--zli-selection:rgba(74, 111, 220, 0.38);--zli-scrollbar:rgba(255, 255, 255, 0.12);--zli-active-line:rgba(255, 255, 255, 0.035);--zli-blue:#7aa2f7;--zli-green:#57c487;--zli-amber:#e3b45f;--zli-red:#ef7b7b;--zli-blue-soft:rgba(122, 162, 247, 0.13);--zli-green-soft:rgba(87, 196, 135, 0.13);--zli-amber-soft:rgba(227, 180, 95, 0.13);--zli-red-soft:rgba(239, 123, 123, 0.13);--zli-red-line:rgba(239, 123, 123, 0.32);--zli-green-ink:#a3e0bb;--zli-amber-ink:#efd6a6;--zli-red-ink:#f5c0c0;--zli-amber-line:rgba(227, 180, 95, 0.32);--zli-purple:#b48cf0;--zli-purple-soft:rgba(180, 140, 240, 0.13);--zli-danger:#c2413f;--zli-danger-hover:#d14d4b;--zli-card:#1a1a1a;--zli-primary:#ededed;--zli-primary-hover:#ffffff;--zli-primary-ink:#0f0f0f;--zli-working:#4a6fdc;--zli-working-soft:rgba(74, 111, 220, 0.16);--zli-tick-off:#2c2c2c;--zli-glass:rgba(28, 28, 28, .72);--zli-glass-strong:rgba(24, 24, 24, .86);--zli-glass-edge:rgba(255, 255, 255, .08);--zli-scrim:rgba(0, 0, 0, .45);--zli-shadow-card:0 0 0 1px rgba(255, 255, 255, .05), 0 8px 24px -10px rgba(0, 0, 0, .6);--zli-shadow-block:0 0 0 1px rgba(255, 255, 255, .06);--zli-shadow-float:0 0 0 1px rgba(255, 255, 255, .07), 0 18px 40px -12px rgba(0, 0, 0, .7);--zli-highlight:inset 0 1px 0 rgba(255, 255, 255, .055);--zli-shadow-pop:0 0 0 1px rgba(0, 0, 0, .5), 0 12px 32px -8px rgba(0, 0, 0, .7);--zli-shadow-lift:0 14px 32px -18px rgba(0, 0, 0, .8);--zli-shadow-dialog:0 0 0 1px rgba(0, 0, 0, .55), 0 32px 80px -20px rgba(0, 0, 0, .85);--zli-syntax-keyword:#b3a6dc;--zli-syntax-string:#a3c49a;--zli-syntax-regexp:#d3a283;--zli-syntax-number:#d8b67e;--zli-syntax-comment:#6a6a6a;--zli-syntax-function:#8fb0e3;--zli-syntax-type:#80bfb8;--zli-syntax-property:#a9bad6;--zli-syntax-variable:#dcdcdc;--zli-syntax-operator:#a3a3a3;--zli-syntax-punctuation:#8a8a8a;--zli-syntax-heading:#e6e6e6;--zli-syntax-deleted:#de8f8f;--zli-syntax-invalid:#ec7272}
+[data-zli-theme="onyx"]{--zli-scheme:dark;--zli-canvas:#000000;--zli-sidebar:#000000;--zli-surface:#000000;--zli-raised:#111113;--zli-overlay:#18181b;--zli-terminal:#000000;--zli-well:rgba(0, 0, 0, .22);--zli-hover:rgba(255, 255, 255, 0.055);--zli-active:rgba(255, 255, 255, 0.09);--zli-pressed:rgba(255, 255, 255, 0.12);--zli-border:rgba(255, 255, 255, 0.06);--zli-border-strong:rgba(255, 255, 255, 0.1);--zli-border-hover:rgba(255, 255, 255, 0.17);--zli-text:#ededed;--zli-muted:#a3a3a3;--zli-dim:#949494;--zli-disabled:#5c5c5c;--zli-accent:#4a6fdc;--zli-accent-hover:#5f80e3;--zli-accent-pressed:#3f60c4;--zli-accent-ink:#ffffff;--zli-accent-soft:rgba(74, 111, 220, 0.14);--zli-accent-line:rgba(95, 128, 227, 0.6);--zli-accent-edge:rgba(95, 128, 227, 0.42);--zli-focus:rgba(95, 128, 227, 0.9);--zli-selection:rgba(74, 111, 220, 0.38);--zli-scrollbar:rgba(255, 255, 255, 0.12);--zli-active-line:rgba(255, 255, 255, 0.035);--zli-blue:#a3b8f0;--zli-green:#57c487;--zli-amber:#e3b45f;--zli-red:#ef7b7b;--zli-blue-soft:rgba(163, 184, 240, 0.13);--zli-green-soft:rgba(87, 196, 135, 0.13);--zli-amber-soft:rgba(227, 180, 95, 0.13);--zli-red-soft:rgba(239, 123, 123, 0.13);--zli-red-line:rgba(239, 123, 123, 0.32);--zli-green-ink:#a3e0bb;--zli-amber-ink:#efd6a6;--zli-red-ink:#f5c0c0;--zli-amber-line:rgba(227, 180, 95, 0.32);--zli-purple:#b48cf0;--zli-purple-soft:rgba(180, 140, 240, 0.13);--zli-danger:#c2413f;--zli-danger-hover:#d14d4b;--zli-card:#000000;--zli-primary:#ededed;--zli-primary-hover:#ffffff;--zli-primary-ink:#000000;--zli-working:#4a6fdc;--zli-working-soft:rgba(74, 111, 220, 0.16);--zli-tick-off:#2c2c2c;--zli-glass:rgba(28, 28, 28, .72);--zli-glass-strong:rgba(24, 24, 24, .86);--zli-glass-edge:rgba(255, 255, 255, .08);--zli-scrim:rgba(0, 0, 0, .45);--zli-shadow-card:0 0 0 1px rgba(255, 255, 255, .05), 0 8px 24px -10px rgba(0, 0, 0, .6);--zli-shadow-block:0 0 0 1px rgba(255, 255, 255, .06);--zli-shadow-float:0 0 0 1px rgba(255, 255, 255, .07), 0 18px 40px -12px rgba(0, 0, 0, .7);--zli-highlight:inset 0 1px 0 rgba(255, 255, 255, .055);--zli-shadow-pop:0 0 0 1px rgba(0, 0, 0, .5), 0 12px 32px -8px rgba(0, 0, 0, .7);--zli-shadow-lift:0 14px 32px -18px rgba(0, 0, 0, .8);--zli-shadow-dialog:0 0 0 1px rgba(0, 0, 0, .55), 0 32px 80px -20px rgba(0, 0, 0, .85);--zli-syntax-keyword:#b3a6dc;--zli-syntax-string:#a3c49a;--zli-syntax-regexp:#d3a283;--zli-syntax-number:#d8b67e;--zli-syntax-comment:#6a6a6a;--zli-syntax-function:#8fb0e3;--zli-syntax-type:#80bfb8;--zli-syntax-property:#a9bad6;--zli-syntax-variable:#dcdcdc;--zli-syntax-operator:#a3a3a3;--zli-syntax-punctuation:#8a8a8a;--zli-syntax-heading:#e6e6e6;--zli-syntax-deleted:#de8f8f;--zli-syntax-invalid:#ec7272}
+[data-zli-theme="daylight"]{--zli-scheme:light;--zli-canvas:#ececeb;--zli-sidebar:#ececeb;--zli-surface:#ffffff;--zli-raised:#f5f5f4;--zli-overlay:#ffffff;--zli-terminal:#ffffff;--zli-well:rgba(0, 0, 0, .035);--zli-hover:rgba(0, 0, 0, 0.045);--zli-active:rgba(0, 0, 0, 0.075);--zli-pressed:rgba(0, 0, 0, 0.1);--zli-border:rgba(0, 0, 0, 0.08);--zli-border-strong:rgba(0, 0, 0, 0.13);--zli-border-hover:rgba(0, 0, 0, 0.22);--zli-text:#161616;--zli-muted:#55554f;--zli-dim:#62625d;--zli-disabled:#a8a8a3;--zli-accent:#2f5fe0;--zli-accent-hover:#2551c8;--zli-accent-pressed:#1f45ad;--zli-accent-ink:#ffffff;--zli-accent-soft:rgba(47, 95, 224, 0.1);--zli-accent-line:rgba(37, 81, 200, 0.6);--zli-accent-edge:rgba(37, 81, 200, 0.5);--zli-focus:rgba(37, 81, 200, 0.9);--zli-selection:rgba(47, 95, 224, 0.24);--zli-scrollbar:rgba(0, 0, 0, 0.18);--zli-active-line:rgba(0, 0, 0, 0.03);--zli-blue:#3b6fd8;--zli-green:#2f9e44;--zli-amber:#b7791f;--zli-red:#e03131;--zli-blue-soft:rgba(59, 111, 216, 0.13);--zli-green-soft:rgba(47, 158, 68, 0.13);--zli-amber-soft:rgba(183, 121, 31, 0.13);--zli-red-soft:rgba(224, 49, 49, 0.13);--zli-red-line:rgba(224, 49, 49, 0.32);--zli-green-ink:#14532d;--zli-amber-ink:#78350f;--zli-red-ink:#7f1d1d;--zli-amber-line:rgba(183, 121, 31, 0.32);--zli-purple:#6d28d9;--zli-purple-soft:rgba(109, 40, 217, 0.13);--zli-danger:#c62828;--zli-danger-hover:#b01f1f;--zli-card:#ffffff;--zli-primary:#161616;--zli-primary-hover:#2e2e2e;--zli-primary-ink:#ececeb;--zli-working:#2f5fe0;--zli-working-soft:rgba(47, 95, 224, 0.1);--zli-tick-off:#e3e3e0;--zli-glass:rgba(255, 255, 255, .72);--zli-glass-strong:rgba(255, 255, 255, .86);--zli-glass-edge:rgba(255, 255, 255, .9);--zli-scrim:rgba(20, 20, 20, .16);--zli-shadow-card:0 0 0 1px rgba(0, 0, 0, .04), 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -10px rgba(0, 0, 0, .1);--zli-shadow-block:0 0 0 1px rgba(0, 0, 0, .06);--zli-shadow-float:0 0 0 1px rgba(0, 0, 0, .05), 0 2px 4px rgba(0, 0, 0, .04), 0 18px 40px -12px rgba(0, 0, 0, .18);--zli-highlight:inset 0 1px 0 rgba(255, 255, 255, .7);--zli-shadow-pop:0 0 0 1px rgba(0, 0, 0, .08), 0 12px 32px -8px rgba(0, 0, 0, .18);--zli-shadow-lift:0 14px 32px -18px rgba(0, 0, 0, .22);--zli-shadow-dialog:0 0 0 1px rgba(0, 0, 0, .08), 0 32px 80px -20px rgba(0, 0, 0, .3);--zli-syntax-keyword:#7c3aed;--zli-syntax-string:#15803d;--zli-syntax-regexp:#b45309;--zli-syntax-number:#a16207;--zli-syntax-comment:#8a8a94;--zli-syntax-function:#1d4ed8;--zli-syntax-type:#0f766e;--zli-syntax-property:#475a7a;--zli-syntax-variable:#27272a;--zli-syntax-operator:#52525b;--zli-syntax-punctuation:#71717a;--zli-syntax-heading:#18181b;--zli-syntax-deleted:#b91c1c;--zli-syntax-invalid:#dc2626}
+[data-zli-theme="tide"]{--zli-scheme:dark;--zli-canvas:#070b16;--zli-sidebar:#070b16;--zli-surface:#0d1324;--zli-raised:#131b31;--zli-overlay:#151e36;--zli-terminal:#0d1324;--zli-well:rgba(0, 0, 0, .22);--zli-hover:rgba(255, 255, 255, 0.055);--zli-active:rgba(255, 255, 255, 0.09);--zli-pressed:rgba(255, 255, 255, 0.12);--zli-border:rgba(255, 255, 255, 0.06);--zli-border-strong:rgba(255, 255, 255, 0.1);--zli-border-hover:rgba(255, 255, 255, 0.17);--zli-text:#e8eeff;--zli-muted:#a7b3d6;--zli-dim:#8e9bc2;--zli-disabled:#4c577a;--zli-accent:#5b8cff;--zli-accent-hover:#7aa2ff;--zli-accent-pressed:#4a78e8;--zli-accent-ink:#06102a;--zli-accent-soft:rgba(91, 140, 255, 0.14);--zli-accent-line:rgba(122, 162, 255, 0.6);--zli-accent-edge:rgba(122, 162, 255, 0.42);--zli-focus:rgba(122, 162, 255, 0.9);--zli-selection:rgba(91, 140, 255, 0.38);--zli-scrollbar:rgba(255, 255, 255, 0.12);--zli-active-line:rgba(255, 255, 255, 0.035);--zli-blue:#8fb0ff;--zli-green:#4fd1a1;--zli-amber:#f2c46b;--zli-red:#ff7d8f;--zli-blue-soft:rgba(143, 176, 255, 0.13);--zli-green-soft:rgba(79, 209, 161, 0.13);--zli-amber-soft:rgba(242, 196, 107, 0.13);--zli-red-soft:rgba(255, 125, 143, 0.13);--zli-red-line:rgba(255, 125, 143, 0.32);--zli-green-ink:#b5f0d9;--zli-amber-ink:#f8e0ad;--zli-red-ink:#ffc7cf;--zli-amber-line:rgba(242, 196, 107, 0.32);--zli-purple:#b48cf0;--zli-purple-soft:rgba(180, 140, 240, 0.13);--zli-danger:#d6455b;--zli-danger-hover:#e2566b;--zli-card:#0d1324;--zli-primary:#e8eeff;--zli-primary-hover:#ffffff;--zli-primary-ink:#070b16;--zli-working:#5b8cff;--zli-working-soft:rgba(91, 140, 255, 0.16);--zli-tick-off:#2c2c2c;--zli-glass:rgba(28, 28, 28, .72);--zli-glass-strong:rgba(24, 24, 24, .86);--zli-glass-edge:rgba(255, 255, 255, .08);--zli-scrim:rgba(0, 0, 0, .45);--zli-shadow-card:0 0 0 1px rgba(255, 255, 255, .05), 0 8px 24px -10px rgba(0, 0, 0, .6);--zli-shadow-block:0 0 0 1px rgba(255, 255, 255, .06);--zli-shadow-float:0 0 0 1px rgba(255, 255, 255, .07), 0 18px 40px -12px rgba(0, 0, 0, .7);--zli-highlight:inset 0 1px 0 rgba(255, 255, 255, .055);--zli-shadow-pop:0 0 0 1px rgba(0, 0, 0, .5), 0 12px 32px -8px rgba(0, 0, 0, .7);--zli-shadow-lift:0 14px 32px -18px rgba(0, 0, 0, .8);--zli-shadow-dialog:0 0 0 1px rgba(0, 0, 0, .55), 0 32px 80px -20px rgba(0, 0, 0, .85);--zli-syntax-keyword:#a99bff;--zli-syntax-string:#7fd8b4;--zli-syntax-regexp:#f0a97a;--zli-syntax-number:#f2c46b;--zli-syntax-comment:#6b789e;--zli-syntax-function:#7aa2ff;--zli-syntax-type:#5fd3e6;--zli-syntax-property:#b6c4ea;--zli-syntax-variable:#e8eeff;--zli-syntax-operator:#97a5cc;--zli-syntax-punctuation:#7d8ab0;--zli-syntax-heading:#ffffff;--zli-syntax-deleted:#ff7d8f;--zli-syntax-invalid:#ff5c73}
+
+/*
+ * The pull request page, three directions, built only from ZLI's tokens and primitives:
+ * canvas > white work card > well > blocks, ticks for progress, pills for status, mono labels.
+ * A: Inbox (list and detail). B: Board (lanes and a drawer). C: Focus (one list, the urgent one open).
+ */
+*{box-sizing:border-box}
+body{margin:0;color:var(--zli-text);font-family:var(--zli-font);font-size:var(--zli-text-sm);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:default}
+.mono{font-family:var(--zli-mono);font-size:var(--zli-text-2xs);color:var(--zli-dim)}
+.label{font-family:var(--zli-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--zli-dim)}
+.add{color:var(--zli-green)}.del{color:var(--zli-red)}
+.diff{font-family:var(--zli-mono);font-size:var(--zli-text-2xs)}
+
+/* The proposal's own bar: which direction, which theme. Not part of the design. */
+.stage{padding:18px 20px 24px;border-radius:16px;background:var(--zli-canvas)}
+.bar{display:flex;align-items:center;gap:12px;max-width:1320px;margin:0 auto 14px;flex-wrap:wrap}
+.bar h1{margin:0;font-size:var(--zli-text-md);font-weight:600;letter-spacing:-.01em}
+.bar p{margin:0;color:var(--zli-muted);flex:1;min-width:260px}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--zli-radius-pill);background:var(--zli-card);box-shadow:var(--zli-shadow-block)}
+.seg button{height:26px;padding:0 12px;border-radius:var(--zli-radius-pill);color:var(--zli-muted);font-size:var(--zli-text-xs)}
+.seg button[aria-pressed="true"]{background:var(--zli-primary);color:var(--zli-primary-ink)}
+
+/* The app frame: sidebar on the canvas, the page on a white card. */
+.app{display:flex;max-width:1320px;height:780px;margin:0 auto;border-radius:18px;background:var(--zli-canvas);box-shadow:0 0 0 1px var(--zli-border),0 30px 60px -30px rgba(0,0,0,.25);overflow:hidden}
+.side{width:236px;flex:0 0 auto;padding:12px 10px;display:flex;flex-direction:column;gap:2px;background:var(--zli-sidebar)}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 8px 12px;font-weight:600}
+.brand i{width:20px;height:20px;border-radius:6px;background:var(--zli-accent)}
+.nav{display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border-radius:10px;color:var(--zli-muted)}
+.nav svg{width:15px;height:15px;flex:0 0 auto}
+.nav.on{background:var(--zli-card);color:var(--zli-text);box-shadow:var(--zli-shadow-block)}
+.nav .count{margin-left:auto;min-width:18px;height:18px;padding:0 6px;border-radius:9px;background:var(--zli-amber-soft);color:var(--zli-amber-ink);font-size:var(--zli-text-2xs);font-weight:600;line-height:18px;text-align:center}
+.nav .beta{margin-left:auto;padding:0 6px;border-radius:6px;background:var(--zli-green-soft);color:var(--zli-green);font-size:10.5px}
+.side h4{margin:14px 10px 4px;font-weight:500;font-size:var(--zli-text-xs);color:var(--zli-dim)}
+.work{flex:1;min-width:0;margin:8px 8px 8px 0;border-radius:var(--zli-radius-card);background:var(--zli-surface);box-shadow:var(--zli-shadow-card);display:flex;overflow:hidden}
+
+/* Shared bits. */
+.face{display:inline-grid;place-items:center;width:22px;height:22px;flex:0 0 auto;border-radius:7px;background:color-mix(in srgb,var(--c) 22%,var(--zli-card));color:var(--c);font-size:10px;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border-radius:9px;background:var(--zli-card);box-shadow:inset 0 0 0 1px var(--zli-border-strong);color:var(--zli-text);font-size:var(--zli-text-xs);font-weight:500;white-space:nowrap}
+.btn:hover{background:var(--zli-hover)}
+.btn.primary{background:var(--zli-primary);color:var(--zli-primary-ink);box-shadow:none}
+.btn.accent{background:var(--zli-accent);color:var(--zli-accent-ink);box-shadow:none}
+.btn.accent:hover{background:var(--zli-accent-hover)}
+.btn.ghost{box-shadow:none;color:var(--zli-muted)}
+.btn[disabled]{opacity:.45}
+.search{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-radius:10px;background:var(--zli-hover);color:var(--zli-dim);font-size:var(--zli-text-xs)}
+.ticks{width:var(--w,72px)}
+.tabs{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--zli-raised);box-shadow:inset 0 0 0 1px var(--zli-border)}
+.tabs button{height:26px;padding:0 10px;border-radius:7px;color:var(--zli-muted);font-size:var(--zli-text-xs);font-weight:500}
+.tabs button span{margin-left:5px;color:var(--zli-dim);font-family:var(--zli-mono);font-size:10.5px}
+.tabs button[aria-selected="true"]{background:var(--zli-card);color:var(--zli-text);box-shadow:var(--zli-shadow-block)}
+.alert{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--zli-red-soft);box-shadow:inset 0 0 0 1px var(--zli-red-line)}
+.alert b{color:var(--zli-red-ink);font-weight:600}
+.alert .mono{color:var(--zli-red-ink);opacity:.85}
+.alert.warn{background:var(--zli-amber-soft);box-shadow:inset 0 0 0 1px var(--zli-amber-line)}
+.alert.warn b,.alert.warn .mono,.alert.warn p{color:var(--zli-amber-ink)}
+.alert-icon{display:grid;place-items:center;width:28px;height:28px;flex:0 0 auto;border-radius:8px;background:color-mix(in srgb,var(--zli-red) 18%,transparent);color:var(--zli-red);font-weight:700}
+.alert.warn .alert-icon{background:color-mix(in srgb,var(--zli-amber) 18%,transparent);color:var(--zli-amber)}
+.check{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px}
+.check+.check{border-top:1px solid var(--zli-border)}
+.dot{width:7px;height:7px;flex:0 0 auto;border-radius:50%;background:var(--c)}
+.empty{display:grid;place-items:center;flex:1;color:var(--zli-dim)}
+
+/* ---------- A · Inbox ---------- */
+.a-list{width:330px;flex:0 0 auto;display:flex;flex-direction:column;border-right:1px solid var(--zli-border)}
+.a-head{display:flex;align-items:center;gap:8px;height:52px;padding:0 16px}
+.a-head h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em;flex:1}
+.a-scroll{flex:1;overflow:auto;padding:4px 10px 12px}
+.a-group{display:flex;align-items:center;margin:14px 8px 6px}
+.a-group .label{flex:1}
+.a-row{display:flex;gap:10px;width:100%;padding:9px 10px;border-radius:12px;text-align:left}
+.a-row:hover{background:var(--zli-hover)}
+.a-row.on{background:var(--zli-card);box-shadow:0 0 0 1px var(--zli-border),0 6px 16px -10px rgba(0,0,0,.25)}
+.a-row-text{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.a-row-top{display:flex;gap:8px;align-items:baseline}
+.a-row-title{flex:1;min-width:0;overflow:hidden;font-weight:500;text-overflow:ellipsis;white-space:nowrap}
+.a-row-meta{display:flex;align-items:center;gap:8px}
+.a-row-meta .ticks{margin-left:auto}
+.a-ask{color:var(--zli-amber-ink);font-size:var(--zli-text-2xs)}
+.a-ask.bad{color:var(--zli-red)}
+.a-detail{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto}
+.a-top{padding:20px 26px 0}
+.a-title{display:flex;align-items:center;gap:10px;margin-top:6px}
+.a-title h1{flex:1;margin:0;font-size:var(--zli-text-xl);font-weight:600;letter-spacing:-.015em}
+.a-pills{display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap}
+.a-pills .mono:last-child{margin-left:auto}
+.a-body{display:flex;gap:14px;padding:16px 26px 26px;align-items:flex-start}
+.a-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.a-aside{width:250px;flex:0 0 auto;display:flex;flex-direction:column;gap:10px}
+.block-pad{padding:12px 14px}
+.block-pad p{margin:8px 0 0;line-height:1.55;color:var(--zli-text)}
+.ready{display:flex;align-items:center;gap:8px;margin-top:9px}
+.ready .mono{margin-left:auto}
+.thread{display:flex;gap:10px;margin-top:10px}
+.thread p{margin:2px 0 0}
+.file{display:flex;align-items:center;gap:10px;height:32px;padding:0 12px}
+.file+.file{border-top:1px solid var(--zli-border)}
+.file .mono{color:var(--zli-text)}
+.file .diff{margin-left:auto}
+
+/* ---------- B · Board ---------- */
+.b-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.b-head{display:flex;align-items:center;gap:12px;height:56px;padding:0 20px}
+.b-head h2{margin:0;font-size:15px;font-weight:600}
+.b-lanes{display:flex;gap:10px;padding:4px 20px 20px;align-items:flex-start;overflow:auto}
+.b-lane{width:250px;flex:0 0 auto;display:flex;flex-direction:column;gap:4px}
+.b-lane-head{display:flex;align-items:center;gap:8px;padding:6px 8px 8px}
+.b-lane-head .mono{margin-left:auto}
+.b-card{display:flex;flex-direction:column;gap:6px;width:100%;padding:11px 12px;text-align:left}
+.b-card.on{box-shadow:0 0 0 2px var(--zli-accent)}
+.b-card-top{display:flex;gap:8px;align-items:flex-start}
+.b-card-top b{font-weight:500;line-height:1.35}
+.b-card-foot{display:flex;align-items:center;gap:8px}
+.b-card-foot .diff{margin-left:auto}
+.b-drawer{width:360px;flex:0 0 auto;display:flex;flex-direction:column;gap:10px;padding:16px;border-left:1px solid var(--zli-border);background:var(--zli-raised);overflow:auto}
+.b-drawer h2{margin:0;font-size:var(--zli-text-lg);font-weight:600;letter-spacing:-.01em}
+.b-actions{display:flex;gap:8px;margin-top:auto}
+.b-actions .accent{flex:1}
+
+/* ---------- C · Focus ---------- */
+.c-page{flex:1;min-width:0;overflow:auto;padding:20px 30px 30px;display:flex;flex-direction:column;gap:12px}
+.c-head{display:flex;align-items:center;gap:12px}
+.c-head h2{margin:0;font-size:var(--zli-text-lg);font-weight:600}
+.c-head .search{margin-left:auto;width:220px}
+.c-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.c-stat{padding:12px 14px}
+.c-stat-row{display:flex;align-items:flex-end;gap:10px;margin-top:6px}
+.c-stat-row b{font-family:var(--zli-mono);font-size:24px;font-weight:500;line-height:1}
+.c-row{display:flex;flex-direction:column;width:100%;padding:11px 14px;text-align:left}
+.c-row-main{display:flex;align-items:center;gap:12px}
+.c-row-text{flex:1;min-width:0}
+.c-row-text b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-checks{display:flex;align-items:center;gap:6px;width:120px}
+.c-row .zli-pill{width:128px;justify-content:center}
+.c-open{display:flex;gap:10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--zli-border)}
+.c-open .alert{flex:1;flex-direction:column;align-items:flex-start;gap:2px}
+.c-open-actions{display:flex;flex-direction:column;gap:6px;justify-content:center}
+</style>
+</head>
+<body data-zli-theme="daylight">
+<div class="stage">
+<div class="bar">
+  <h1>Pull requests</h1>
+  <p>Three directions in ZLI's own tokens. Click rows and tabs; switch the theme to check dark.</p>
+  <div class="seg" id="views">
+    <button aria-pressed="true" data-v="a">A · Inbox</button><button aria-pressed="false" data-v="b">B · Board</button><button aria-pressed="false" data-v="c">C · Focus</button>
+  </div>
+  <div class="seg" id="themes">
+    <button aria-pressed="true" data-t="daylight">Daylight</button><button aria-pressed="false" data-t="onyx">Onyx</button><button aria-pressed="false" data-t="midnight">Midnight</button><button aria-pressed="false" data-t="tide">Tide</button>
+  </div>
+</div>
+
+<div class="app">
+  <nav class="side">
+    <div class="brand"><i></i>ZLI</div>
+    <div class="nav"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 3h7l3 3v7H3z"/><path d="M6 8h4M8 6v4"/></svg>New chat</div>
+    <div class="nav"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="4" width="11" height="9" rx="3"/><path d="M6 8v1M10 8v1"/></svg>Buddies<span class="beta">Beta</span></div>
+    <div class="nav on"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="4" cy="4" r="1.6"/><circle cx="4" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><path d="M4 5.6v4.8M12 10.4V7a2 2 0 0 0-2-2H8"/></svg>Pull requests<span class="count" id="navCount">2</span></div>
+    <h4>Projects</h4>
+    <div class="nav"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z"/></svg>shop-app</div>
+    <div class="nav"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z"/></svg>docs</div>
+  </nav>
+  <main class="work" id="work"></main>
+</div>
+</div>
+
+<script>
+const PRS = [
+  { id: 7, title: "Add coupon field to checkout", project: "shop-app", head: "coupon-field", base: "main", state: "open", by: ["Builder", "#3b82f6"], ago: "2m",
+    checks: [["test", "failed"], ["build", "passed"], ["lint", "passed"]], review: "changes", add: 128, del: 14,
+    files: [["src/checkout/Coupon.tsx", 84, 0], ["src/checkout/total.ts", 18, 9], ["src/checkout/Coupon.test.tsx", 22, 0], ["src/api/coupons.ts", 4, 5]],
+    fail: "expected true to be false · cart.test.ts:42", ask: ["maya", "Trim the code before checking it.", "Coupon.tsx:18"],
+    summary: "Adds a coupon field under the order summary. Valid codes take the discount off the total; a bad code shows an inline error. Four new tests cover it." },
+  { id: 12, title: "Speed up product search", project: "shop-app", head: "search-index", base: "main", state: "open", by: ["Builder", "#3b82f6"], ago: "18m",
+    checks: [["test", "passed"], ["build", "passed"], ["lint", "passed"]], review: "changes", add: 64, del: 31,
+    files: [["src/search/index.ts", 50, 25], ["src/search/query.ts", 14, 6]], ask: ["sam", "Can the index rebuild run in the background?", "index.ts:40"],
+    summary: "Builds the search index once at start and reuses it, so a search takes 40 ms instead of 900 ms." },
+  { id: 9, title: "Fix flaky cart total test", project: "shop-app", head: "cart-flake", base: "main", state: "open", by: ["Tester", "#10b981"], ago: "1h",
+    checks: [["test", "passed"], ["build", "passed"], ["lint", "passed"]], review: "approved", add: 6, del: 2,
+    files: [["src/cart/total.test.ts", 6, 2]], summary: "The test read the clock twice; it now freezes time first." },
+  { id: 4, title: "Rewrite the install guide", project: "docs", head: "install-guide", base: "main", state: "open", by: ["Nova", "#ec4899"], ago: "3h",
+    checks: [["build", "passed"], ["links", "running"], ["spell", "running"]], review: null, add: 210, del: 180,
+    files: [["docs/install.md", 210, 180]], summary: "One path per platform, with the commands people actually copy." },
+  { id: 15, title: "Dark mode tokens", project: "shop-app", head: "dark-tokens", base: "main", state: "open", draft: true, by: ["Builder", "#3b82f6"], ago: "1d",
+    checks: [], review: null, add: 44, del: 0, files: [["src/theme/dark.css", 44, 0]], summary: "Work in progress." },
+  { id: 3, title: "Update dependencies", project: "docs", head: "deps", base: "main", state: "merged", by: ["Primary", "#f59e0b"], ago: "2d",
+    checks: [["build", "passed"], ["links", "passed"]], review: "approved", add: 12, del: 12, files: [["package.json", 12, 12]], summary: "Routine bump." },
+];
+
+const passed = (pr) => pr.checks.filter((c) => c[1] === "passed").length;
+const failed = (pr) => pr.checks.some((c) => c[1] === "failed");
+const running = (pr) => pr.checks.some((c) => c[1] === "running");
+/** Where it stands, from what the person has to do: fix, wait, or merge. */
+function standing(pr) {
+  if (pr.state === "merged") return { lane: "merged", label: "Merged", tone: "is-info" };
+  if (failed(pr)) return { lane: "needs", label: "Check failed", tone: "is-bad" };
+  if (pr.review === "changes") return { lane: "needs", label: "Changes asked", tone: "is-warn" };
+  if (pr.draft) return { lane: "waiting", label: "Draft", tone: "" };
+  if (running(pr)) return { lane: "waiting", label: "Checks running", tone: "is-working" };
+  return { lane: "ready", label: "Ready to merge", tone: "is-ok" };
+}
+const tickColor = (pr) => pr.state === "merged" ? "var(--zli-purple)" : failed(pr) ? "var(--zli-red)" : running(pr) ? "var(--zli-working)" : "var(--zli-green)";
+const ticks = (pr, w = 72) => pr.checks.length
+  ? `<span class="zli-ticks zli-ticks-sm ticks" style="--w:${w}px;--p:${Math.round((passed(pr) / pr.checks.length) * 100)}%;--c:${tickColor(pr)}"></span>`
+  : `<span class="zli-ticks zli-ticks-sm ticks" style="--w:${w}px"></span>`;
+const face = (pr) => `<span class="face" style="--c:${pr.by[1]}" title="${pr.by[0]} made this">${pr.by[0][0]}</span>`;
+const diff = (pr) => `<span class="diff"><span class="add">+${pr.add}</span> <span class="del">−${pr.del}</span></span>`;
+const pill = (pr) => { const s = standing(pr); return `<span class="zli-pill ${s.tone}">${s.label}</span>`; };
+const checkColor = { passed: "var(--zli-green)", failed: "var(--zli-red)", running: "var(--zli-working)" };
+const checkWord = { passed: "Passed", failed: "Failed", running: "Running" };
+const checksList = (pr) => pr.checks.length
+  ? pr.checks.map(([n, s]) => `<div class="check"><span class="dot" style="--c:${checkColor[s]}"></span><span class="mono" style="color:var(--zli-text)">${n}</span><span class="mono" style="margin-left:auto;color:${checkColor[s]}">${checkWord[s]}</span></div>`).join("")
+  : `<div class="check"><span class="mono">No checks yet</span></div>`;
+/** The one thing to do about it, as a banner: a failed check, then a review ask. */
+function problem(pr, compact = false) {
+  if (failed(pr)) {
+    const name = pr.checks.find((c) => c[1] === "failed")[0];
+    return `<div class="alert"><span class="alert-icon">!</span><div style="flex:1;min-width:0"><b>${name} failed</b><div class="mono">${pr.fail}</div></div>${compact ? "" : `<button class="btn">View log</button>`}<button class="btn accent">Send to ${pr.by[0]}</button></div>`;
+  }
+  if (pr.review === "changes") {
+    return `<div class="alert warn"><span class="alert-icon">?</span><div style="flex:1;min-width:0"><b>${pr.ask[0]} asked for changes</b><p style="margin:2px 0 0">${pr.ask[1]}</p></div><button class="btn accent">Send to ${pr.by[0]}</button></div>`;
+  }
+  return "";
+}
+
+let view = "a";
+let selected = 7;
+let tab = "overview";
+let openRow = 7;
+const work = document.getElementById("work");
+
+function renderA() {
+  const groups = [["needs", "Needs you"], ["ready", "Ready to merge"], ["waiting", "Waiting"], ["merged", "Merged"]];
+  const list = groups.map(([lane, label]) => {
+    const rows = PRS.filter((pr) => standing(pr).lane === lane);
+    if (!rows.length) return "";
+    return `<div class="a-group"><span class="label">${label}</span><span class="mono">${rows.length}</span></div>` + rows.map((pr) => {
+      const s = standing(pr);
+      const ask = s.lane === "needs" ? `<span class="a-ask${failed(pr) ? " bad" : ""}">${failed(pr) ? "A check failed" : "Changes asked"}</span>` : `<span class="mono">#${pr.id} · ${pr.project}</span>`;
+      return `<button class="a-row${pr.id === selected ? " on" : ""}" data-pr="${pr.id}">${face(pr)}<span class="a-row-text"><span class="a-row-top"><span class="a-row-title">${pr.title}</span><span class="mono">${pr.ago}</span></span><span class="a-row-meta">${ask}${ticks(pr, 54)}</span></span></button>`;
+    }).join("");
+  }).join("");
+  const pr = PRS.find((p) => p.id === selected);
+  const s = standing(pr);
+  const counts = { overview: "", files: pr.files.length, checks: pr.checks.length, comments: pr.ask ? 1 : 0 };
+  const tabs = ["overview", "files", "checks", "comments"].map((t) => `<button role="tab" aria-selected="${t === tab}" data-tab="${t}">${t[0].toUpperCase() + t.slice(1)}${counts[t] !== "" ? `<span>${counts[t]}</span>` : ""}</button>`).join("");
+  const readyRows = [
+    ["Checks", pr.checks.length ? `${passed(pr)} of ${pr.checks.length}` : "None", failed(pr) ? "var(--zli-red)" : running(pr) ? "var(--zli-working)" : "var(--zli-green)"],
+    ["Review", pr.review === "approved" ? "Approved" : pr.review === "changes" ? "Changes asked" : "Not yet", pr.review === "approved" ? "var(--zli-green)" : pr.review === "changes" ? "var(--zli-amber)" : "var(--zli-disabled)"],
+    ["Conflicts", "None", "var(--zli-green)"],
+    ["Branch", "Up to date", "var(--zli-green)"],
+  ];
+  let body;
+  if (tab === "files") body = `<div class="zli-well"><div class="zli-block">${pr.files.map(([f, a, d]) => `<div class="file"><span class="mono">${f}</span><span class="diff"><span class="add">+${a}</span> <span class="del">−${d}</span></span></div>`).join("")}</div></div>`;
+  else if (tab === "checks") body = `<div class="zli-well"><div class="zli-block">${checksList(pr)}</div></div>`;
+  else if (tab === "comments") body = pr.ask ? `<div class="zli-well"><div class="zli-block block-pad"><div class="thread">${face({ by: [pr.ask[0], "#71717a"] })}<div><b style="font-weight:500">${pr.ask[0]}</b> <span class="mono">${pr.ask[2]}</span><p>${pr.ask[1]}</p></div></div><div style="display:flex;gap:6px;margin-top:10px"><button class="btn">Reply</button><button class="btn ghost">Resolve</button></div></div></div>` : `<p class="mono" style="padding:8px 2px">No review comments.</p>`;
+  else body = `<div class="zli-well"><div class="zli-block block-pad"><div class="label">What changed</div><p>${pr.summary}</p></div>${pr.ask ? `<div class="zli-block block-pad"><div style="display:flex"><span class="label" style="flex:1">Review</span><span class="mono">1 thread</span></div><div class="thread">${face({ by: [pr.ask[0], "#71717a"] })}<div><b style="font-weight:500">${pr.ask[0]}</b> <span class="mono">${pr.ask[2]}</span><p>${pr.ask[1]}</p></div></div></div>` : ""}</div>`;
+  work.innerHTML = `
+  <section class="a-list">
+    <header class="a-head"><h2>Pull requests</h2><span class="mono">${PRS.filter((p) => p.state === "open").length} open</span></header>
+    <div style="padding:0 12px 4px"><div class="search">⌕ Search pull requests</div></div>
+    <div class="a-scroll">${list}</div>
+  </section>
+  <section class="a-detail">
+    <div class="a-top">
+      <div class="mono">${pr.project} · #${pr.id} · ${pr.head} → ${pr.base}</div>
+      <div class="a-title"><h1>${pr.title}</h1><button class="btn ghost">Open on GitHub</button><button class="btn primary"${s.lane === "ready" ? "" : ' title="Not ready yet: see the checklist"'}>Merge</button></div>
+      <div class="a-pills">${pill(pr)}${diff(pr)}<span class="mono">${pr.files.length} files</span><span class="mono">${pr.by[0]} made this · ${pr.ago} ago</span></div>
+      ${problem(pr) ? `<div style="margin-top:14px">${problem(pr)}</div>` : ""}
+      <div class="tabs" role="tablist" style="margin-top:16px">${tabs}</div>
+    </div>
+    <div class="a-body">
+      <div class="a-main">${body}</div>
+      <aside class="a-aside">
+        <div class="zli-card block-pad"><div class="label">Ready to merge?</div>${readyRows.map(([k, v, c]) => `<div class="ready"><span class="dot" style="--c:${c}"></span>${k}<span class="mono">${v}</span></div>`).join("")}</div>
+        <div class="zli-card block-pad"><div class="label">Checks</div><div style="display:flex;align-items:center;gap:10px;margin-top:8px"><b style="font-family:var(--zli-mono);font-size:20px;font-weight:500">${pr.checks.length ? `${passed(pr)}/${pr.checks.length}` : "–"}</b>${ticks(pr, 120)}</div></div>
+      </aside>
+    </div>
+  </section>`;
+}
+
+function renderB() {
+  const lanes = [["needs", "Needs you", "is-bad"], ["waiting", "Waiting", "is-working"], ["ready", "Ready to merge", "is-ok"]];
+  const cols = lanes.map(([lane, label, tone]) => {
+    const rows = PRS.filter((pr) => standing(pr).lane === lane);
+    return `<div class="b-lane"><div class="b-lane-head"><span class="zli-pill ${tone}">${label}</span><span class="mono">${rows.length}</span></div><div class="zli-well" style="display:flex;flex-direction:column;gap:4px">${rows.map((pr) => `<button class="zli-block b-card${pr.id === selected ? " on" : ""}" data-pr="${pr.id}"><span class="b-card-top">${face(pr)}<b>${pr.title}</b></span><span class="mono">#${pr.id} · ${pr.project} · ${pr.head}</span><span class="b-card-foot">${ticks(pr, 64)}<span class="mono">${pr.checks.length ? `${passed(pr)}/${pr.checks.length}` : "–"}</span>${diff(pr)}</span></button>`).join("") || `<p class="mono" style="padding:10px">Nothing here</p>`}</div></div>`;
+  }).join("");
+  const pr = PRS.find((p) => p.id === selected);
+  work.innerHTML = `
+  <section class="b-main">
+    <header class="b-head"><h2>Pull requests</h2><div class="tabs"><button aria-selected="true">Open<span>5</span></button><button>Merged<span>1</span></button><button>Closed<span>0</span></button></div><span class="mono" style="margin-left:auto">Checked just now</span></header>
+    <div class="b-lanes">${cols}</div>
+  </section>
+  <aside class="b-drawer">
+    <div style="display:flex;align-items:center"><span class="mono" style="flex:1">${pr.project} · #${pr.id}</span><button class="btn ghost" style="width:28px;padding:0">✕</button></div>
+    <h2>${pr.title}</h2>
+    <div style="display:flex;gap:6px;align-items:center">${pill(pr)}${diff(pr)}</div>
+    ${problem(pr, true)}
+    <div class="zli-well"><div class="zli-block"><div class="check"><span class="label" style="flex:1">Checks</span><span class="mono">${pr.checks.length ? `${passed(pr)} of ${pr.checks.length}` : "None"}</span></div>${checksList(pr)}</div>
+    <div class="zli-block block-pad" style="display:flex;align-items:center;gap:8px">${diff(pr)}<span class="mono">${pr.files.length} files</span><span style="margin-left:auto;color:var(--zli-accent);font-weight:500;font-size:var(--zli-text-xs)">View files →</span></div></div>
+    <div class="b-actions"><button class="btn">Open details</button><button class="btn primary">Merge</button></div>
+  </aside>`;
+}
+
+function renderC() {
+  const open = PRS.filter((p) => p.state === "open");
+  const needs = open.filter((p) => standing(p).lane === "needs");
+  const rest = open.filter((p) => standing(p).lane !== "needs");
+  const stat = (label, value, share, color) => `<div class="zli-card c-stat"><div class="label">${label}</div><div class="c-stat-row"><b>${value}</b><span class="zli-ticks zli-ticks-sm ticks" style="--w:90px;--p:${share}%;--c:${color}"></span></div></div>`;
+  const row = (pr) => `
+    <div class="zli-block c-row" data-row="${pr.id}">
+      <div class="c-row-main">${face(pr)}<div class="c-row-text"><b>${pr.title}</b><span class="mono">#${pr.id} · ${pr.project} · ${pr.head} → ${pr.base} · ${pr.ago} ago</span></div>${diff(pr)}<span class="c-checks">${ticks(pr, 64)}<span class="mono">${pr.checks.length ? `${passed(pr)}/${pr.checks.length}` : "–"}</span></span>${pill(pr)}</div>
+      ${pr.id === openRow ? `<div class="c-open">${problem(pr, true) || `<div class="alert" style="background:var(--zli-green-soft);box-shadow:none"><b style="color:var(--zli-green-ink)">All checks passed</b></div>`}<div class="c-open-actions"><button class="btn">Open details</button><button class="btn primary">Merge</button></div></div>` : ""}
+    </div>`;
+  work.innerHTML = `
+  <section class="c-page">
+    <header class="c-head"><h2>Pull requests</h2><div class="tabs"><button aria-selected="true">Open<span>5</span></button><button>Merged<span>1</span></button><button>Closed<span>0</span></button></div><div class="search">⌕ Search</div></header>
+    <div class="c-stats">${stat("Open", 5, 100, "var(--zli-accent)")}${stat("Need you", needs.length, 40, "var(--zli-amber)")}${stat("Ready to merge", 1, 20, "var(--zli-green)")}${stat("Merged this week", 3, 60, "var(--zli-purple)")}</div>
+    <div class="label" style="margin-top:6px">Needs you</div>
+    <div class="zli-well" style="display:flex;flex-direction:column;gap:4px">${needs.map(row).join("")}</div>
+    <div class="label" style="margin-top:6px">Everything else</div>
+    <div class="zli-well" style="display:flex;flex-direction:column;gap:4px">${rest.map(row).join("")}</div>
+  </section>`;
+}
+
+function render() { ({ a: renderA, b: renderB, c: renderC })[view](); }
+work.addEventListener("click", (event) => {
+  const prRow = event.target.closest("[data-pr]");
+  if (prRow) { selected = Number(prRow.dataset.pr); tab = "overview"; render(); return; }
+  const tabButton = event.target.closest("[data-tab]");
+  if (tabButton) { tab = tabButton.dataset.tab; render(); return; }
+  const cRow = event.target.closest("[data-row]");
+  if (cRow && !event.target.closest("button")) { const id = Number(cRow.dataset.row); openRow = openRow === id ? 0 : id; render(); }
+});
+document.getElementById("views").addEventListener("click", (event) => {
+  const b = event.target.closest("[data-v]"); if (!b) return;
+  view = b.dataset.v;
+  document.querySelectorAll("#views button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  render();
+});
+document.getElementById("themes").addEventListener("click", (event) => {
+  const b = event.target.closest("[data-t]"); if (!b) return;
+  document.body.dataset.zliTheme = b.dataset.t;
+  document.querySelectorAll("#themes button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+});
+render();
+// The design is drawn for a desktop window; a narrower frame shows it scaled down whole.
+const fit = () => { document.body.style.zoom = String(Math.min(1, window.innerWidth / 1370)); };
+fit();
+window.addEventListener("resize", fit);
+</script>
+</body>
+</html>

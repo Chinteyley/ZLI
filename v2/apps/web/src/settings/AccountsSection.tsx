@@ -6,38 +6,53 @@ import {
   BACKGROUND_SIGN_IN,
   ListedProviderKind,
   type PlanLimitReading,
+  type PlanLimitWindow,
   type ProviderDiscovery,
   type RuntimeProjection,
   USUAL_LOGIN_ACCOUNT_ID,
 } from "@zli-v2/contracts";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   accountKindLabel,
   accountNote,
   accountsFor,
+  defaultAccountId,
+  loginKey,
   supportsAccounts,
   USUAL_LOGIN_LABEL,
   useAccounts,
   validateDraft,
 } from "../accounts/accounts.js";
-import { type AgentStatus, agentStatus, statusLine } from "../agent/agentStatus.js";
+import { type AgentStatus, agentStatus, agentUsable, statusLine } from "../agent/agentStatus.js";
+import { agentOff, loginOff, useOffList } from "../agent/agentsOff.js";
 import { InstallAgentButton } from "../agent/InstallAgent.js";
 import { listedDiscoveries, planLabel, providerDisplayName, signInCommand } from "../agent/providers.js";
-import { accountTag, OWN_LOGIN_LABEL, ownLoginLabel } from "../chat/agentModels.js";
-import { useKnownPlanLimits, visibleWindows } from "../limits/limits.js";
+import { accountTag, OWN_LOGIN_LABEL } from "../chat/agentModels.js";
+import {
+  formatPercent,
+  resetText,
+  useKnownPlanLimits,
+  visibleWindows,
+  windowLabel,
+  windowName,
+} from "../limits/limits.js";
 import { useCopyFeedback } from "../review/links.js";
 import { useRuntime } from "../runtime/RuntimeProvider.js";
-import { WindowLine } from "../sidebar/SidebarUsageStrip.js";
+import { TickBar } from "../sidebar/SidebarUsageStrip.js";
 import { Button, IconButton } from "../ui/Button.js";
 import { Field, Select } from "../ui/Field.js";
 import { Icon } from "../ui/Icon.js";
+import { MenuButton, type MenuItem } from "../ui/Menu.js";
 import { ProviderMark } from "../ui/ProviderMark.js";
+import { Switch } from "../ui/Switch.js";
 import { installCommand, installPlatform } from "../welcome/welcome.js";
 import { discoverProviders } from "../welcome/welcomeClient.js";
+import { updateAppSettings } from "./appSettings.js";
 import { SettingsGroup, SettingsPageHeader } from "./SettingsLayout.js";
 import { ClaudeContextGroup, CompactingGroup, SidebarUsageGroup } from "./SidebarUsageSettings.js";
 import { useBackgroundSignIns } from "./useBackgroundSignIns.js";
+import "./providers.css";
 
 type Check = { status: "idle" } | { status: "checking" } | { status: "error"; message: string };
 
@@ -94,13 +109,202 @@ function shownProviders(
   );
 }
 
+/** One agent in the list on the left. `full` agents get accounts and limits; the rest only how to install them. */
+export type ProviderRow = {
+  provider: ListedProviderKind;
+  name: string;
+  entry: ProviderDiscovery | undefined;
+  status: AgentStatus;
+  full: boolean;
+};
+
+/** Ready to run first, then the ones that need a sign-in or a plan, then the ones not on this computer. */
+function rankOf(status: AgentStatus): number {
+  if (status.kind === "missing") return 2;
+  return status.kind === "checking" || !agentUsable(status) ? 1 : 0;
+}
+
+/** Every agent the page lists, in the order the list shows them. Within a rank the New agent dialog's order holds. */
+export function providerRows(
+  discovered: readonly ProviderDiscovery[] | undefined,
+  accounts: readonly Account[],
+): ProviderRow[] {
+  const shown = shownProviders(discovered, accounts).map((provider): ProviderRow => {
+    const entry = discovered?.find((candidate) => candidate.provider === provider);
+    return { provider, name: providerDisplayName(provider, discovered), entry, status: agentStatus(entry), full: true };
+  });
+  // Array sort is stable, so agents of the same rank keep their order.
+  shown.sort((a, b) => rankOf(a.status) - rankOf(b.status));
+  const missing = listedDiscoveries(discovered)
+    .filter((entry) => entry.status === "missing" && !shown.some((row) => row.provider === entry.provider))
+    .map(
+      (entry): ProviderRow => ({
+        provider: entry.provider,
+        name: entry.displayName,
+        entry,
+        status: { kind: "missing" },
+        full: false,
+      }),
+    );
+  return [...shown, ...missing];
+}
+
+type Tone = "ok" | "warn" | "working" | "off";
+
+/** The short state under an agent's name in the list, and on its pill. */
+export function shortStatus(status: AgentStatus): { text: string; tone: Tone } {
+  switch (status.kind) {
+    case "subscription":
+      return { text: status.plan ? `Signed in · ${status.plan}` : "Signed in", tone: "ok" };
+    case "api-key":
+      return { text: "API key", tone: "ok" };
+    case "no-plan":
+      return { text: "No active plan", tone: "warn" };
+    case "signed-out":
+      return { text: statusLine(status), tone: "warn" };
+    case "missing":
+      return { text: "Not installed", tone: "off" };
+    case "checking":
+      return { text: "Checking", tone: "working" };
+    case "unknown":
+      return { text: "Sign-in unknown", tone: "off" };
+  }
+}
+
+const pillTone: Record<Tone, string> = { ok: " is-ok", warn: " is-warn", working: " is-working", off: "" };
+
+/**
+ * The agents as a vertical tab list: the arrow keys move the selection (and Home and End jump to the ends),
+ * a click or Enter picks one. Only the selected agent is in the tab order, as in the Settings page list.
+ */
+function ProviderList({
+  rows,
+  selected,
+  idPrefix,
+  panelId,
+  isOff,
+  onSelect,
+}: {
+  rows: readonly ProviderRow[];
+  selected: ListedProviderKind;
+  idPrefix: string;
+  panelId: string;
+  /** Switched off in this page, or every login of it is: the row dims and says Off. */
+  isOff(provider: ListedProviderKind): boolean;
+  onSelect(provider: ListedProviderKind): void;
+}) {
+  const refs = useRef<Partial<Record<ListedProviderKind, HTMLButtonElement | null>>>({});
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = rows.findIndex((row) => row.provider === selected);
+    const last = rows.length - 1;
+    const target =
+      event.key === "ArrowDown" || event.key === "ArrowRight"
+        ? index >= last
+          ? 0
+          : index + 1
+        : event.key === "ArrowUp" || event.key === "ArrowLeft"
+          ? index <= 0
+            ? last
+            : index - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : undefined;
+    const next = target === undefined ? undefined : rows[target];
+    if (!next) return;
+    event.preventDefault();
+    onSelect(next.provider);
+    refs.current[next.provider]?.focus();
+  };
+  return (
+    <div className="providers-list" role="tablist" aria-label="Agents" aria-orientation="vertical" onKeyDown={onKey}>
+      {rows.map((row) => {
+        const on = row.provider === selected;
+        const off = row.full && isOff(row.provider);
+        const line = off ? { text: "Off", tone: "off" as const } : shortStatus(row.status);
+        return (
+          <button
+            key={row.provider}
+            ref={(node) => {
+              refs.current[row.provider] = node;
+            }}
+            type="button"
+            role="tab"
+            id={`${idPrefix}-${row.provider}`}
+            aria-selected={on}
+            aria-controls={panelId}
+            tabIndex={on ? 0 : -1}
+            className={`providers-tab${on ? " is-selected" : ""}${row.full ? "" : " is-missing"}${off ? " is-off" : ""}`}
+            onClick={() => onSelect(row.provider)}
+          >
+            <span className="providers-tab-mark" aria-hidden="true">
+              <ProviderMark provider={row.provider} size={18} />
+            </span>
+            <span className="providers-tab-copy">
+              <span className="providers-tab-name">{row.name}</span>
+              <span className={`providers-tab-status is-${line.tone}`}>{line.text}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The top of an agent's detail: its mark, name, where it is installed, its state, and the next step. */
+function ProviderHeader({ row, off = false, actions }: { row: ProviderRow; off?: boolean; actions?: ReactNode }) {
+  const line = shortStatus(row.status);
+  const where =
+    row.entry?.status === "found" ? [row.entry.version, row.entry.path].filter(Boolean).join(" · ") : undefined;
+  return (
+    <header className="providers-head">
+      <span className="providers-head-mark" aria-hidden="true">
+        <ProviderMark provider={row.provider} size={24} />
+      </span>
+      <span className="providers-head-copy">
+        <span className="providers-head-title">
+          <h4 className="providers-head-name">{row.name}</h4>
+          <span className={`zli-pill${pillTone[line.tone]}`}>{line.text}</span>
+          {off ? <span className="zli-pill providers-head-off">Off in ZLI</span> : null}
+        </span>
+        {where ? (
+          <span className="providers-head-where" title={where}>
+            {where}
+          </span>
+        ) : null}
+      </span>
+      {actions ? <span className="providers-head-actions">{actions}</span> : null}
+    </header>
+  );
+}
+
+/** Settings that belong to one agent, shown under its accounts. */
+function agentSettingsFor(provider: ListedProviderKind): ReactNode {
+  return provider === "claude-code" ? <ClaudeContextGroup /> : null;
+}
+
 export function AccountsSection({
   projection,
   onSignIn,
+  selected: selectedProp,
+  onSelect,
 }: {
   projection: RuntimeProjection | undefined;
   onSignIn?(account: Account): Promise<string | undefined>;
+  /**
+   * The agent open on the right. Settings keeps it while the dialog is open, so going to another page and back
+   * comes back to the same agent. Without `onSelect` the section keeps its own choice.
+   */
+  selected?: ListedProviderKind | undefined;
+  onSelect?(provider: ListedProviderKind): void;
 }) {
+  const [localSelected, setLocalSelected] = useState<ListedProviderKind | undefined>(selectedProp);
+  const chosen = onSelect ? selectedProp : localSelected;
+  const choose = onSelect ?? setLocalSelected;
+  const idPrefix = useId();
+  const panelId = `${idPrefix}-detail`;
+  const detailRef = useRef<HTMLDivElement>(null);
   const { state, accounts, reload, refresh, save, remove, setDefault } = useAccounts();
   const { check, fresh, run: recheck } = useAgentCheck();
   const background = useBackgroundSignIns(() => {
@@ -108,6 +312,7 @@ export function AccountsSection({
     void recheck();
   });
   const readings = useKnownPlanLimits();
+  const off = useOffList();
   // The projection follows every change the runtime announces; the check's own answer covers the moment before.
   const discovered = projection?.providers ?? fresh;
   const [editing, setEditing] = useState<Editing>();
@@ -116,10 +321,8 @@ export function AccountsSection({
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string>();
   const labelRef = useRef<HTMLInputElement>(null);
-  const providers = useMemo(() => shownProviders(discovered, accounts), [discovered, accounts]);
-  const missing = listedDiscoveries(discovered).filter(
-    (entry) => entry.status === "missing" && !providers.includes(entry.provider),
-  );
+  const rows = useMemo(() => providerRows(discovered, accounts), [discovered, accounts]);
+  const installedCount = rows.filter((row) => row.full).length;
   const unsupported = ListedProviderKind.options
     .filter((provider) => !supportsAccounts(provider))
     .map((provider) => providerDisplayName(provider, discovered));
@@ -134,11 +337,12 @@ export function AccountsSection({
   );
   // Plan limits read from these same logins, so the sidebar card is set up here too. It works without the
   // sign-in check, so it shows while that check runs or after it fails.
+  // Claude context moves to Claude Code's own detail once the list shows; until then it stays reachable here.
   const usageGroups = (
     <>
       <SidebarUsageGroup providers={discovered} />
       <CompactingGroup />
-      <ClaudeContextGroup />
+      {discovered ? null : <ClaudeContextGroup />}
     </>
   );
 
@@ -253,6 +457,24 @@ export function AccountsSection({
     else void recheck();
   };
 
+  // Switching off only changes what new chats are offered; nothing running stops.
+  const setAgentOn = (provider: ListedProviderKind, on: boolean) =>
+    updateAppSettings((current) => ({
+      ...current,
+      agentsOff: on
+        ? current.agentsOff.filter((entry) => entry !== provider)
+        : [...current.agentsOff.filter((entry) => entry !== provider), provider],
+    }));
+  const setLoginOn = (provider: ListedProviderKind, accountId: string, on: boolean) => {
+    const key = loginKey(provider, accountId);
+    updateAppSettings((current) => ({
+      ...current,
+      accountsOff: on
+        ? current.accountsOff.filter((entry) => entry !== key)
+        : [...current.accountsOff.filter((entry) => entry !== key), key],
+    }));
+  };
+
   const setDraft = (patch: Partial<Editing>) => setEditing((current) => (current ? { ...current, ...patch } : current));
   const editingAccount = editing?.id ? accounts.find((account) => account.id === editing.id) : undefined;
 
@@ -262,7 +484,7 @@ export function AccountsSection({
     const name = providerDisplayName(provider, projection?.providers);
     return (
       <form
-        className="mcp-editor"
+        className="account-editor zli-block"
         aria-label={editing.id ? `Edit ${name} account` : `New ${name} account`}
         onSubmit={(event) => {
           event.preventDefault();
@@ -317,7 +539,7 @@ export function AccountsSection({
             {problem ?? error}
           </p>
         ) : null}
-        <div className="mcp-editor-actions">
+        <div className="account-editor-actions">
           <Button
             size="sm"
             onClick={() => {
@@ -337,6 +559,251 @@ export function AccountsSection({
   };
 
   const accountsReady = state.status === "ready";
+  const current = rows.find((row) => row.provider === chosen) ?? rows[0];
+  const select = (provider: ListedProviderKind) => {
+    choose(provider);
+    if (detailRef.current) detailRef.current.scrollTop = 0;
+  };
+
+  const missingDetail = (row: ProviderRow) => {
+    const command = installCommand(row.provider, platform);
+    return (
+      <>
+        <ProviderHeader
+          row={row}
+          actions={
+            <>
+              {command ? <CopyCommand label={`Copy the install command for ${row.name}`} command={command} /> : null}
+              <InstallAgentButton provider={row.provider} name={row.name} size="xs" />
+            </>
+          }
+        />
+        <SettingsGroup title="Install" label={`Install ${row.name}`} bare>
+          <ul className="mcp-rows">
+            <li className="mcp-row accounts-usual is-missing">
+              <span className="mcp-row-copy">
+                <strong>Not on this computer</strong>
+                <span className="mcp-row-detail">
+                  {command ? (
+                    <>
+                      Install with <code>{command}</code>, or choose Install to run it here.
+                    </>
+                  ) : row.entry?.status === "missing" ? (
+                    row.entry.reason
+                  ) : null}
+                </span>
+              </span>
+            </li>
+          </ul>
+        </SettingsGroup>
+        {agentSettingsFor(row.provider)}
+      </>
+    );
+  };
+
+  const fullDetail = (row: ProviderRow) => {
+    const { provider, name, status } = row;
+    const own = accountsFor(accounts, provider);
+    const usualIsDefault = !own.some((account) => account.default);
+    const canAdd = accountsReady && supportsAccounts(provider);
+    const usualPlan = status.kind === "subscription" ? status.plan : undefined;
+    const usualEmail = status.kind === "subscription" || status.kind === "no-plan" ? status.email : undefined;
+    const readingOf = (accountId: string) =>
+      readings.find((reading) => reading.provider === provider && reading.accountId === accountId);
+    const windowsOf = (accountId: string) => {
+      const reading = readingOf(accountId);
+      return reading?.state === "ok" ? visibleWindows(reading) : [];
+    };
+    // New chats get this login: the default, or the next one still on when the default is switched off.
+    const startsWith = defaultAccountId(accounts, provider, off.accounts);
+    const agentSwitchedOff = off.agents.includes(provider);
+    const now = Date.now();
+    const defaultItem = (accountId: string, label: string): MenuItem => ({
+      label: "Make default",
+      ariaLabel: `Use ${label} for ${name} by default`,
+      icon: "check",
+      disabled: saving,
+      run: () => void run(() => setDefault(provider, accountId)),
+    });
+    const form = editor(provider);
+    const usualReading = readingOf(USUAL_LOGIN_ACCOUNT_ID);
+    const usualProblem =
+      status.kind === "signed-out" || status.kind === "no-plan" ? status.problem?.message : undefined;
+    return (
+      <>
+        <ProviderHeader
+          row={row}
+          off={agentOff(off, provider, accounts)}
+          actions={
+            <>
+              <UsualActions
+                status={status}
+                name={name}
+                provider={provider}
+                checking={checking}
+                onCheck={(clearProblem) => void recheck(clearProblem ? provider : undefined)}
+              />
+              <Switch
+                className="providers-head-switch"
+                label={`Use ${name}`}
+                ariaLabel={`Use ${name} in ZLI`}
+                checked={!agentSwitchedOff}
+                onChange={(on) => setAgentOn(provider, on)}
+              />
+            </>
+          }
+        />
+        <SettingsGroup title="Accounts" label={`${name} accounts`} bare>
+          <ul className={`account-list zli-well${agentSwitchedOff ? " is-agent-off" : ""}`}>
+            <AccountRow
+              className={`accounts-usual is-${status.kind}`}
+              avatar={<ProviderMark provider={provider} size={16} />}
+              name={OWN_LOGIN_LABEL}
+              kind={status.kind === "api-key" ? "API key" : "Sign-in"}
+              state={usualLoginState(status, usualReading)}
+              isDefault={own.length > 0 && startsWith === USUAL_LOGIN_ACCOUNT_ID}
+              on={!loginOff(off, provider, USUAL_LOGIN_ACCOUNT_ID)}
+              onToggle={(on) => setLoginOn(provider, USUAL_LOGIN_ACCOUNT_ID, on)}
+              loginName={OWN_LOGIN_LABEL}
+              details={[usualEmail, usualPlan]}
+              info={statusDetail(status, name, provider)}
+              warning={
+                usualProblem
+                  ? `Its last run said: “${usualProblem}”`
+                  : usualReading?.state === "expired"
+                    ? usualReading.message
+                    : undefined
+              }
+              windows={windowsOf(USUAL_LOGIN_ACCOUNT_ID)}
+              now={now}
+              menu={canAdd && !usualIsDefault ? [defaultItem(USUAL_LOGIN_ACCOUNT_ID, USUAL_LOGIN_LABEL)] : []}
+            />
+            {own.map((account) => {
+              const reading = readingOf(account.id);
+              const progress = background.signIns[account.id];
+              const canSignIn = account.kind === "sign-in" && (onSignIn || BACKGROUND_SIGN_IN[account.provider]);
+              const menu: MenuItem[] = [
+                {
+                  label: "Edit",
+                  ariaLabel: `Edit ${account.label}`,
+                  icon: "pencil",
+                  disabled: saving,
+                  run: () => startEdit(provider, account),
+                },
+                ...(canSignIn && progress?.state !== "waiting"
+                  ? [
+                      {
+                        label: account.status === "signed-in" ? "Sign in again" : "Sign in",
+                        ariaLabel: `Sign in to ${account.label}`,
+                        icon: "user" as const,
+                        disabled: saving,
+                        run: () => void signIn(account),
+                      },
+                    ]
+                  : []),
+                ...(account.default ? [] : [defaultItem(account.id, account.label)]),
+                { separator: true },
+                {
+                  label: "Delete",
+                  ariaLabel: `Delete ${account.label}`,
+                  icon: "trash",
+                  tone: "danger",
+                  disabled: saving,
+                  run: () => setConfirmDelete(account.id),
+                },
+              ];
+              return (
+                <AccountRow
+                  key={account.id}
+                  avatar={accountTag(account.label)}
+                  name={account.label}
+                  kind={accountKindLabel[account.kind]}
+                  state={savedLoginState(account, reading)}
+                  isDefault={startsWith === account.id}
+                  on={!loginOff(off, provider, account.id)}
+                  onToggle={(on) => setLoginOn(provider, account.id, on)}
+                  loginName={account.label}
+                  details={[
+                    account.kind === "api-key" && account.keyHint
+                      ? `•••• ${account.keyHint.replace("…", "")}`
+                      : undefined,
+                    planOf(reading),
+                  ]}
+                  info={accountNote(account)}
+                  warning={reading?.state === "expired" ? reading.message : undefined}
+                  progress={progress ? <SignInProgress signIn={progress} /> : undefined}
+                  windows={windowsOf(account.id)}
+                  now={now}
+                  menu={confirmDelete === account.id ? [] : menu}
+                  actions={
+                    confirmDelete === account.id ? (
+                      <>
+                        <span className="account-row-ask">Delete {account.label}?</span>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="is-danger"
+                          disabled={saving}
+                          onClick={async () => {
+                            if (await run(() => remove(account.id))) {
+                              setConfirmDelete(undefined);
+                              if (editing?.id === account.id) setEditing(undefined);
+                            }
+                          }}
+                        >
+                          Delete
+                        </Button>
+                        <Button variant="ghost" size="xs" onClick={() => setConfirmDelete(undefined)}>
+                          Keep
+                        </Button>
+                      </>
+                    ) : progress?.state === "waiting" ? (
+                      <>
+                        {progress.url ? (
+                          <Button variant="ghost" size="xs" onClick={() => background.reopen(progress.url ?? "")}>
+                            Open page again
+                          </Button>
+                        ) : null}
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          aria-label={`Stop signing in to ${account.label}`}
+                          onClick={() => void background.cancel(account.id)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : null
+                  }
+                />
+              );
+            })}
+            {form ? <li className="account-editor-item">{form}</li> : null}
+            {canAdd && !form ? (
+              <li className="account-add">
+                <button
+                  type="button"
+                  disabled={saving}
+                  aria-label={`Add ${name} account`}
+                  onClick={() => startEdit(provider)}
+                >
+                  <Icon name="plus" size={14} />
+                  <span className="account-add-label">Add account</span>
+                  <span className="account-add-hint">
+                    {accountKinds(provider)
+                      .map((kind) => accountKindHint[kind])
+                      .join(", or ")}
+                  </span>
+                </button>
+              </li>
+            ) : null}
+          </ul>
+        </SettingsGroup>
+        {agentSettingsFor(provider)}
+      </>
+    );
+  };
+
   return (
     <>
       {header}
@@ -364,231 +831,33 @@ export function AccountsSection({
           {state.result.problem} Saving starts a new list.
         </p>
       ) : null}
-      {providers.length === 0 ? (
+      {installedCount === 0 ? (
         <p className="settings-empty">
-          No coding agent is installed on this computer yet. Install one from the list below, then choose Re-check.
+          No coding agent is installed on this computer yet. Pick one in the list to install it, then choose Re-check.
         </p>
       ) : null}
-      {providers.map((provider) => {
-        const name = providerDisplayName(provider, discovered);
-        const own = accountsFor(accounts, provider);
-        const usualIsDefault = !own.some((account) => account.default);
-        const canAdd = accountsReady && supportsAccounts(provider);
-        const status = agentStatus(discovered.find((entry) => entry.provider === provider));
-        const usualPlan =
-          status.kind === "subscription" ? status.plan : status.kind === "api-key" ? "API key" : undefined;
-        const usualEmail = status.kind === "subscription" || status.kind === "no-plan" ? status.email : undefined;
-        const usualFine = status.kind === "subscription" || status.kind === "api-key";
-        const readingOf = (accountId: string) =>
-          readings.find((reading) => reading.provider === provider && reading.accountId === accountId);
-        const setDefaultButton = (accountId: string, label: string) => (
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={saving}
-            aria-label={`Use ${label} for ${name} by default`}
-            onClick={() => void run(() => setDefault(provider, accountId))}
-          >
-            Set default
-          </Button>
-        );
-        return (
-          <SettingsGroup
-            key={provider}
-            label={`${name} accounts`}
-            title={
-              <span className="settings-group-title-mark">
-                <ProviderMark provider={provider} size={14} />
-                {name}
-              </span>
-            }
-            bare
-          >
-            <ul className="account-deck">
-              <AccountCard
-                className={`accounts-usual is-${status.kind}`}
-                tag={accountTag(ownLoginLabel(usualEmail))}
-                name={ownLoginLabel(usualEmail)}
-                sub={usualEmail ? OWN_LOGIN_LABEL : `${name} on this computer`}
-                isDefault={usualIsDefault && own.length > 0}
-                plan={usualPlan}
-                reading={readingOf(USUAL_LOGIN_ACCOUNT_ID)}
-                // Signed in and paying: the email and plan already say it, so the line is only read aloud.
-                status={
-                  <span className={`accounts-status${usualFine ? " sr-only" : " is-warning"}`}>
-                    {statusLine(status)}
-                  </span>
-                }
-                note={status.kind === "subscription" ? undefined : statusDetail(status, name, provider)}
-                actions={
-                  <>
-                    <UsualActions
-                      status={status}
-                      name={name}
-                      provider={provider}
-                      checking={checking}
-                      onCheck={(clearProblem) => void recheck(clearProblem ? provider : undefined)}
-                    />
-                    {canAdd && !usualIsDefault ? setDefaultButton(USUAL_LOGIN_ACCOUNT_ID, USUAL_LOGIN_LABEL) : null}
-                  </>
-                }
-              />
-              {own.map((account) => (
-                <AccountCard
-                  key={account.id}
-                  tag={accountTag(account.label)}
-                  name={account.label}
-                  sub={
-                    account.kind === "api-key"
-                      ? `API key ${account.keyHint ?? ""}`.trim()
-                      : account.status === "signed-in"
-                        ? "Signed in"
-                        : "Not checked"
-                  }
-                  isDefault={account.default === true}
-                  plan={account.kind === "api-key" ? "API key" : planOf(readingOf(account.id))}
-                  reading={readingOf(account.id)}
-                  note={
-                    background.signIns[account.id] ? (
-                      <SignInProgress signIn={background.signIns[account.id] as AccountSignIn} />
-                    ) : (
-                      accountNote(account)
-                    )
-                  }
-                  menu={
-                    confirmDelete === account.id ? null : (
-                      <>
-                        <IconButton
-                          label={`Edit ${account.label}`}
-                          icon="pencil"
-                          size="xs"
-                          iconSize={12}
-                          disabled={saving}
-                          onClick={() => startEdit(provider, account)}
-                        />
-                        <IconButton
-                          label={`Delete ${account.label}`}
-                          icon="trash"
-                          size="xs"
-                          iconSize={12}
-                          disabled={saving}
-                          onClick={() => setConfirmDelete(account.id)}
-                        />
-                      </>
-                    )
-                  }
-                  actions={
-                    confirmDelete === account.id ? (
-                      <>
-                        <span className="account-card-ask">Delete {account.label}?</span>
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          className="is-danger"
-                          disabled={saving}
-                          onClick={async () => {
-                            if (await run(() => remove(account.id))) {
-                              setConfirmDelete(undefined);
-                              if (editing?.id === account.id) setEditing(undefined);
-                            }
-                          }}
-                        >
-                          Delete
-                        </Button>
-                        <Button variant="ghost" size="xs" onClick={() => setConfirmDelete(undefined)}>
-                          Keep
-                        </Button>
-                      </>
-                    ) : background.signIns[account.id]?.state === "waiting" ? (
-                      <>
-                        {background.signIns[account.id]?.url ? (
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            onClick={() => background.reopen(background.signIns[account.id]?.url ?? "")}
-                          >
-                            Open page again
-                          </Button>
-                        ) : null}
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          aria-label={`Stop signing in to ${account.label}`}
-                          onClick={() => void background.cancel(account.id)}
-                        >
-                          Cancel
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        {account.kind === "sign-in" && (onSignIn || BACKGROUND_SIGN_IN[account.provider]) ? (
-                          <Button
-                            size="xs"
-                            disabled={saving}
-                            aria-label={`Sign in to ${account.label}`}
-                            onClick={() => void signIn(account)}
-                          >
-                            Sign in
-                          </Button>
-                        ) : null}
-                        {account.default ? null : setDefaultButton(account.id, account.label)}
-                      </>
-                    )
-                  }
-                />
-              ))}
-              {canAdd && !editor(provider) ? (
-                <li className="account-card-add">
-                  <button
-                    type="button"
-                    disabled={saving}
-                    aria-label={`Add ${name} account`}
-                    onClick={() => startEdit(provider)}
-                  >
-                    <Icon name="plus" size={16} />
-                    <span>Add account</span>
-                    <small>
-                      {accountKinds(provider)
-                        .map((kind) => accountKindHint[kind])
-                        .join(", or ")}
-                    </small>
-                  </button>
-                </li>
-              ) : null}
-            </ul>
-            {editor(provider)}
-          </SettingsGroup>
-        );
-      })}
-      {missing.length > 0 ? (
-        <SettingsGroup title="Not installed" label="Agents not installed" bare>
-          <ul className="mcp-rows">
-            {missing.map((entry) => {
-              const command = installCommand(entry.provider, platform);
-              return (
-                <li className="mcp-row accounts-usual is-missing" key={entry.provider}>
-                  <ProviderMark provider={entry.provider} size={14} />
-                  <span className="mcp-row-copy">
-                    <strong>{entry.displayName}</strong>
-                    <span className="mcp-row-detail">
-                      {command ? (
-                        <>
-                          Install with <code>{command}</code>, or choose Install to run it here.
-                        </>
-                      ) : entry.status === "missing" ? (
-                        entry.reason
-                      ) : null}
-                    </span>
-                  </span>
-                  {command ? (
-                    <CopyCommand label={`Copy the install command for ${entry.displayName}`} command={command} />
-                  ) : null}
-                  <InstallAgentButton provider={entry.provider} name={entry.displayName} size="xs" />
-                </li>
-              );
-            })}
-          </ul>
-        </SettingsGroup>
+      {current ? (
+        <div className="providers">
+          <div className="providers-box zli-well">
+            <ProviderList
+              rows={rows}
+              selected={current.provider}
+              idPrefix={idPrefix}
+              panelId={panelId}
+              isOff={(provider) => agentOff(off, provider, accounts)}
+              onSelect={select}
+            />
+            <div
+              ref={detailRef}
+              className="providers-detail zli-block"
+              role="tabpanel"
+              id={panelId}
+              aria-labelledby={`${idPrefix}-${current.provider}`}
+            >
+              {current.full ? fullDetail(current) : missingDetail(current)}
+            </div>
+          </div>
+        </div>
       ) : null}
       {error && !editing ? (
         <p className="inline-error" role="alert">
@@ -597,7 +866,8 @@ export function AccountsSection({
         </p>
       ) : null}
       <p className="settings-footnote">
-        Agents keep the account they started with. {unsupported.join(" and ")} do not support accounts yet.
+        Agents keep the account they started with, even after you switch it off. {unsupported.join(" and ")} do not
+        support accounts yet.
       </p>
       {usageGroups}
     </>
@@ -610,79 +880,154 @@ function planOf(reading: PlanLimitReading | undefined): string | undefined {
   return reading?.plan ? planLabel(reading.plan) : undefined;
 }
 
+type LoginState = { text: string; tone: Tone };
+
+/** The usual login's state on its pill. A sign-in the plan reading says went stale asks to sign in again. */
+function usualLoginState(status: AgentStatus, reading: PlanLimitReading | undefined): LoginState {
+  if (reading?.state === "expired") return { text: "Sign in again", tone: "warn" };
+  switch (status.kind) {
+    case "subscription":
+    case "api-key":
+      return { text: "Signed in", tone: "ok" };
+    case "no-plan":
+      return { text: "No active plan", tone: "warn" };
+    case "signed-out":
+      return status.problem ? { text: "Sign in again", tone: "warn" } : { text: "Not signed in", tone: "warn" };
+    case "checking":
+      return { text: "Checking", tone: "working" };
+    case "missing":
+      return { text: "Not installed", tone: "off" };
+    case "unknown":
+      return { text: "Sign-in unknown", tone: "off" };
+  }
+}
+
+function savedLoginState(account: Account, reading: PlanLimitReading | undefined): LoginState {
+  if (reading?.state === "expired") return { text: "Sign in again", tone: "warn" };
+  if (reading?.state === "signed-out") return { text: "Not signed in", tone: "warn" };
+  if (account.kind === "api-key") return { text: "Key saved", tone: "ok" };
+  return account.status === "signed-in" ? { text: "Signed in", tone: "ok" } : { text: "Sign-in unknown", tone: "off" };
+}
+
 /**
- * One login as a card: who it is, what it pays with, how much of its plan is used, and what to do next.
- * The default login, the one new chats get, is lifted from the rest.
+ * One login as a compact block: who it is and its state on the first line, the email or key and plan under it,
+ * then how much of each plan limit it has used. The switch and the "…" menu sit at the end of the first line.
+ * A login switched off stays listed, dimmed, so it can be switched back on.
  */
-function AccountCard({
+function AccountRow({
   className,
-  tag,
+  avatar,
   name,
-  sub,
+  kind,
+  state,
   isDefault,
-  plan,
-  reading,
-  status,
-  note,
+  on,
+  onToggle,
+  loginName,
+  details,
+  info,
+  warning,
+  progress,
+  windows,
+  now,
   menu,
   actions,
 }: {
   className?: string;
-  tag: string;
+  /** Initials, or the agent's mark for the usual login. */
+  avatar: ReactNode;
   name: string;
-  sub: string;
+  kind: string;
+  state: LoginState;
   isDefault: boolean;
-  plan: string | undefined;
-  reading: PlanLimitReading | undefined;
-  status?: ReactNode;
-  note?: ReactNode;
-  menu?: ReactNode;
+  on: boolean;
+  onToggle(on: boolean): void;
+  /** What the switch and menu call this login. */
+  loginName: string;
+  details: readonly (string | undefined)[];
+  info?: string | undefined;
+  warning?: string | undefined;
+  progress?: ReactNode;
+  windows: readonly PlanLimitWindow[];
+  now: number;
+  menu: readonly MenuItem[];
   actions?: ReactNode;
 }) {
-  const windows = reading?.state === "ok" ? visibleWindows(reading) : [];
-  const now = Date.now();
+  const shown = details.filter((detail): detail is string => Boolean(detail));
   return (
-    <li className={`account-card${isDefault ? " is-default" : ""}${className ? ` ${className}` : ""}`}>
-      <div className="account-card-top">
-        <span className="account-card-avatar" aria-hidden="true">
-          {tag}
+    <li className={`account-row zli-block${on ? "" : " is-off"}${className ? ` ${className}` : ""}`}>
+      <div className="account-row-top">
+        <span className={`account-row-avatar${typeof avatar === "string" ? "" : " is-mark"}`} aria-hidden="true">
+          {avatar}
         </span>
-        <span className="account-card-who">
-          <strong>{name}</strong>
-          <span className="account-card-sub">{sub}</span>
-        </span>
-        {isDefault || plan ? (
-          <span className="account-card-badges">
-            {isDefault ? <span className="account-chip is-on">Default</span> : null}
-            {plan ? <span className="account-chip">{plan}</span> : null}
+        <span className="account-row-title">
+          <strong className="account-row-name">{name}</strong>
+          <span className="account-row-kind">{kind}</span>
+          <span className={`zli-pill account-row-status${pillTone[on ? state.tone : "off"]}`}>
+            {on ? state.text : "Off"}
           </span>
-        ) : null}
+          {on && isDefault ? <span className="account-row-default">Default</span> : null}
+          {info ? (
+            <span className="account-row-info" data-tooltip={info}>
+              <Icon name="info" size={13} aria-hidden="true" />
+              <span className="sr-only">{info}</span>
+            </span>
+          ) : null}
+        </span>
+        <span className="account-row-controls">
+          <Switch
+            compact
+            label="Use this account"
+            ariaLabel={`Use ${loginName} for new chats`}
+            checked={on}
+            onChange={onToggle}
+          />
+          {menu.length > 0 ? (
+            <MenuButton label={`More for ${loginName}`} tooltip="More" size="xs" items={() => [...menu]} />
+          ) : (
+            <span className="account-row-menu-space" aria-hidden="true" />
+          )}
+        </span>
       </div>
-      {status ? <div className="account-card-chips">{status}</div> : null}
+      {shown.length > 0 ? <div className="account-row-detail">{shown.join(" · ")}</div> : null}
       {windows.length > 0 ? (
-        <span className="usage-strip-windows account-card-limits">
+        <div className="account-row-limits">
           {windows.map((window) => (
-            <WindowLine
-              key={`${window.scope ?? ""}${window.durationMinutes ?? ""}`}
+            <AccountLimit
+              key={`${window.kind ?? ""}${window.scope ?? ""}${window.durationMinutes ?? ""}`}
               window={window}
               now={now}
-              timeZone={undefined}
             />
           ))}
-        </span>
-      ) : null}
-      {note ? <p className="account-card-note">{note}</p> : null}
-      {reading?.state === "expired" && reading.message ? (
-        <p className="account-card-note is-warning">{reading.message}</p>
-      ) : null}
-      {actions || menu ? (
-        <div className="account-card-actions">
-          {menu ? <span className="account-card-menu">{menu}</span> : null}
-          {actions}
         </div>
       ) : null}
+      {warning ? <p className="account-row-note is-warning">{warning}</p> : null}
+      {progress ? <div className="account-row-note">{progress}</div> : null}
+      {actions ? <div className="account-row-actions">{actions}</div> : null}
     </li>
   );
+}
+
+/** One plan limit on a login's block: its label, a tick bar, the share used, and when it resets. */
+function AccountLimit({ window, now }: { window: PlanLimitWindow; now: number }) {
+  const reset = resetText(window, now);
+  const used = reset.passed ? 0 : Math.min(100, Math.max(0, window.usedPercent));
+  return (
+    <span className="account-limit">
+      <span className="account-limit-label" data-tooltip={sentence(`${windowName(window)} limit`.trim())}>
+        {windowLabel(window)}
+      </span>
+      <TickBar percent={used} />
+      <span className="account-limit-percent">{reset.passed ? "–" : formatPercent(used)}</span>
+      <span className="account-limit-reset" data-tooltip={reset.clock ? `${reset.text}, at ${reset.clock}` : undefined}>
+        {reset.text}
+      </span>
+    </span>
+  );
+}
+
+function sentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** A background sign-in on its card: where to finish it, the code to type when there is one, or why it stopped. */
@@ -716,38 +1061,24 @@ function SignInProgress({ signIn }: { signIn: AccountSignIn }) {
   );
 }
 
-/** What the agent's status means for the person, in a sentence, with the agent's own words when it gave some. */
-function statusDetail(status: AgentStatus, name: string, provider: ListedProviderKind): ReactNode {
+/**
+ * What the agent's status means for the person, in a sentence, for the info mark on the usual login. A failed
+ * run's own words show on the block itself.
+ */
+function statusDetail(status: AgentStatus, name: string, provider: ListedProviderKind): string {
   const command = signInCommand(provider);
-  const signInHint = command ? (
-    <>
-      Run <code>{command}</code> in a terminal to sign in, then choose Check again.
-    </>
-  ) : (
-    `Sign in from ${name}'s own CLI, then choose Check again.`
-  );
+  const signInHint = command
+    ? `Run ${command} in a terminal to sign in, then choose Check again.`
+    : `Sign in from ${name}'s own CLI, then choose Check again.`;
   switch (status.kind) {
     case "checking":
       return "ZLI is reading this agent's sign-in.";
     case "missing":
       return `${name} is no longer found on this computer. Accounts you added stay saved.`;
     case "signed-out":
-      return status.problem ? (
-        <>
-          Its last run said: “{status.problem.message}” {signInHint}
-        </>
-      ) : (
-        <>
-          {name} cannot run until it is signed in. {signInHint}
-        </>
-      );
+      return status.problem ? signInHint : `${name} cannot run until it is signed in. ${signInHint}`;
     case "no-plan":
-      return (
-        <>
-          Its last run said: “{status.problem.message}” Add a plan or credits to this account, or sign in with another,
-          then choose Try again.
-        </>
-      );
+      return "Add a plan or credits to this account, or sign in with another, then choose Try again.";
     case "subscription":
       return status.plan
         ? `Plan read from ${name}'s sign-in on this computer.`

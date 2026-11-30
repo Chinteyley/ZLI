@@ -1,38 +1,56 @@
-/* The Usage page in Settings: totals, a bar per day, and tables by agent and by model. */
-.usage-report-controls { display: flex; flex-wrap: wrap; gap: var(--zli-space-2); margin-bottom: var(--zli-space-4); }
-.usage-report { display: flex; min-width: 0; flex-direction: column; gap: var(--zli-space-5); transition: opacity var(--zli-duration-base) var(--zli-ease); }
+/*
+ * The Usage page in Settings: one usage card (the big number, a stacked bar of model shares with 2px gaps, and a
+ * legend), the totals in mono, a small bar per day, and tables by agent and by model on white blocks.
+ */
+.usage-report-controls { display: flex; flex-wrap: wrap; gap: var(--zli-space-2); }
+.usage-report { display: flex; min-width: 0; flex-direction: column; gap: 22px; transition: opacity var(--zli-duration-base) var(--zli-ease); }
 .usage-report[aria-busy="true"] { opacity: 0.6; }
-.usage-report-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-3); margin-bottom: var(--zli-space-4); color: var(--zli-muted); font-size: var(--zli-text-sm); }
+.usage-report-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-3); color: var(--zli-muted); font-size: 12px; }
 .usage-report-error p { margin: 0; }
-.usage-report-section { display: flex; flex-direction: column; gap: var(--zli-space-2); }
+.usage-report-section { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
 
-.usage-report-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--zli-space-2); margin: 0; }
-.usage-report-total { display: flex; min-width: 0; flex-direction: column; gap: var(--zli-space-1); padding: var(--zli-space-3); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); }
-.usage-report-total dt { color: var(--zli-muted); font-size: var(--zli-text-xs); }
-.usage-report-total dd { margin: 0; overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-lg); font-variant-numeric: tabular-nums; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.usage-report-note { margin: 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
+/* The usage card: a white block in the totals well. */
+.usage-card { display: flex; min-width: 0; flex-direction: column; padding: 14px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.usage-card-big { margin: 0 0 10px; color: var(--zli-text); font-size: 22px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -.01em; line-height: var(--zli-leading-tight); }
+.usage-card-big small { color: var(--zli-dim); font-size: 12px; font-weight: 400; letter-spacing: 0; }
+.usage-card-stack { display: flex; gap: 2px; height: 6px; overflow: hidden; border-radius: 3px; }
+.usage-card-stack > i { display: block; min-width: 2px; flex-basis: 0; }
+.usage-card-legend { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
+.usage-card-legend > li { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 56px; align-items: center; gap: 8px; color: var(--zli-muted); font-size: 12px; }
+.usage-card-legend > li > i { width: 7px; height: 7px; border-radius: 50%; }
+.usage-card-legend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-card-legend-num { color: var(--zli-text); font-family: var(--zli-mono); font-size: 11.5px; font-variant-numeric: tabular-nums; text-align: right; }
+.usage-card-legend-num.is-dim { color: var(--zli-dim); }
 
-.usage-chart { display: flex; min-width: 0; gap: var(--zli-space-2); }
-.usage-chart-scale { display: flex; flex: 0 0 auto; flex-direction: column; justify-content: space-between; height: 140px; color: var(--zli-dim); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; text-align: right; }
+.usage-report-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 4px; margin: 0; }
+.usage-report-total { display: flex; min-width: 0; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.usage-report-total dt { color: var(--zli-dim); font-size: 11.5px; }
+.usage-report-total dd { margin: 0; overflow: hidden; color: var(--zli-text); font-family: var(--zli-mono); font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.usage-report-note { margin: 0; padding: 2px 8px 4px; color: var(--zli-dim); font-size: 11.5px; line-height: var(--zli-leading-normal); }
+
+/* A small bar per day: quiet gray, the pointed or latest one dark. */
+.usage-chart { display: flex; min-width: 0; gap: var(--zli-space-2); padding: 14px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.usage-chart-scale { display: flex; flex: 0 0 auto; flex-direction: column; justify-content: space-between; height: 120px; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 10.5px; font-variant-numeric: tabular-nums; text-align: right; }
 .usage-chart-plot { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: var(--zli-space-1); }
-.usage-chart-bars { display: flex; height: 140px; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--zli-border); }
-.usage-chart-bar { display: flex; min-width: 0; flex: 1 1 0; align-items: flex-end; padding: 0; border: 0; border-radius: var(--zli-radius-xs); background: transparent; cursor: default; }
+.usage-chart-bars { display: flex; height: 120px; align-items: stretch; gap: 3px; }
+.usage-chart-bar { display: flex; min-width: 0; flex: 1 1 0; align-items: flex-end; padding: 0; border: 0; border-radius: 2px; background: transparent; cursor: default; }
 .usage-chart-bar:hover, .usage-chart-bar.is-shown { background: var(--zli-hover); }
 .usage-chart-bar:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
-.usage-chart-fill { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--zli-accent); }
-.usage-chart-bar.is-shown .usage-chart-fill { background: var(--zli-accent-hover); }
-.usage-chart-axis { display: flex; justify-content: space-between; color: var(--zli-dim); font-size: var(--zli-text-2xs); }
-.usage-chart-detail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-1) var(--zli-space-3); margin: var(--zli-space-2) 0 0; color: var(--zli-muted); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; }
-.usage-chart-detail-date { color: var(--zli-text); font-weight: 500; }
+.usage-chart-fill { display: block; width: 100%; border-radius: 1px; background: var(--zli-tick-off); transition: background-color var(--zli-duration-fast) var(--zli-ease); }
+.usage-chart-bar:hover .usage-chart-fill { background: var(--zli-dim); }
+.usage-chart-bar.is-shown .usage-chart-fill { background: var(--zli-text); }
+.usage-chart-axis { display: flex; justify-content: space-between; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 10.5px; }
+.usage-chart-detail { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-1) var(--zli-space-3); margin-block: 0; padding: 4px 8px 0; color: var(--zli-muted); font-family: var(--zli-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.usage-chart-detail-date { color: var(--zli-text); font-family: var(--zli-font, inherit); font-weight: 500; }
 .usage-chart-detail-slice { display: inline-flex; align-items: center; gap: var(--zli-space-1); }
 
-.usage-report-scroll { min-width: 0; overflow-x: auto; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); }
-.usage-report-table { width: 100%; border-collapse: collapse; font-size: var(--zli-text-sm); font-variant-numeric: tabular-nums; }
-.usage-report-table th, .usage-report-table td { padding: var(--zli-space-2) var(--zli-space-3); text-align: right; white-space: nowrap; }
-.usage-report-table thead th { color: var(--zli-dim); font-size: var(--zli-text-xs); font-weight: 500; border-bottom: 1px solid var(--zli-border); }
+.usage-report-scroll { min-width: 0; overflow-x: auto; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.usage-report-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.usage-report-table th, .usage-report-table td { padding: 9px 14px; text-align: right; white-space: nowrap; }
+.usage-report-table thead th { color: var(--zli-dim); font-size: 11.5px; font-weight: 400; border-bottom: 1px solid var(--zli-border); }
 .usage-report-table th:first-child { width: 100%; text-align: left; }
-.usage-report-table tbody th { color: var(--zli-text); font-weight: 400; }
-.usage-report-table tbody td { color: var(--zli-muted); }
+.usage-report-table tbody th { color: var(--zli-text); font-weight: 500; }
+.usage-report-table tbody td { color: var(--zli-muted); font-family: var(--zli-mono); font-size: 11.5px; }
 .usage-report-table tbody tr + tr > * { border-top: 1px solid var(--zli-border); }
 .usage-report-table td.is-unknown, .usage-report-partial { color: var(--zli-dim); }
 .usage-report-name { display: inline-flex; max-width: 28ch; align-items: center; gap: var(--zli-space-2); }

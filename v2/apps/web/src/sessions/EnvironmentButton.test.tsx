@@ -201,7 +201,13 @@ describe("EnvironmentButton", () => {
   });
 });
 
-function CardHarness({ initial }: { initial: ReviewProjection | undefined }) {
+function CardHarness({
+  initial,
+  onOpenChanges = () => undefined,
+}: {
+  initial: ReviewProjection | undefined;
+  onOpenChanges?: () => void;
+}) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [current, set] = useState(initial);
   setReview = set;
@@ -212,7 +218,7 @@ function CardHarness({ initial }: { initial: ReviewProjection | undefined }) {
         worktree={worktree}
         review={current}
         noGit={false}
-        onOpenChanges={() => undefined}
+        onOpenChanges={onOpenChanges}
         card={{ open: true, host, onOpenChange: () => undefined }}
       />
     </>
@@ -224,6 +230,41 @@ const inCard = (text: string) =>
   [...(card()?.querySelectorAll("button") ?? [])].find((button) => button.textContent?.includes(text));
 
 describe("EnvironmentButton card", () => {
+  it("is one Environment well of blocks, with no Context card, and Review opens Changes", async () => {
+    const opened = vi.fn();
+    await renderWithRuntime(
+      <CardHarness
+        initial={review([file("src/a.ts", false, true, 40, 2), file("b.ts", false, true, 1, 1)])}
+        onOpenChanges={opened}
+      />,
+      (command) => (command.type === "review.git.branches" ? { result: BRANCHES } : { result: {} }),
+    );
+    const well = card()?.querySelector('section.zli-well[aria-label="Environment"]');
+    expect(well).not.toBeNull();
+    expect(well?.querySelector(".env-where")?.textContent).toContain("Local");
+    // The context moved to the composer's ring.
+    expect(card()?.querySelector('[aria-label="Context"]')).toBeNull();
+    expect(card()?.textContent).not.toContain("Session usage");
+    const changes = well?.querySelector('[aria-label="Changes"]');
+    expect(changes?.textContent).toContain("2 files not committed");
+    expect([...(changes?.querySelectorAll(".ov-file-name") ?? [])].map((name) => name.textContent)).toEqual([
+      "a.ts",
+      "b.ts",
+    ]);
+    await act(async () => changes?.querySelector<HTMLButtonElement>('button[aria-label="Review changes"]')?.click());
+    expect(opened).toHaveBeenCalledOnce();
+  });
+
+  it("says the branch is up to date with a dot pill", async () => {
+    await renderWithRuntime(<CardHarness initial={review([])} />, (command) =>
+      command.type === "review.git.branches" ? { result: BRANCHES } : { result: {} },
+    );
+    const pill = inCard("Commit & push")?.querySelector(".zli-pill");
+    expect(pill?.textContent).toBe("Up to date");
+    expect(pill?.classList.contains("is-ok")).toBe(true);
+    expect(card()?.querySelector('[aria-label="Changes"]')?.textContent).toContain("No changes yet");
+  });
+
   it("switches branch from a dropdown list instead of a dialog", async () => {
     const commands = await renderWithRuntime(<CardHarness initial={review([])} />, (command) =>
       command.type === "review.git.branches" || command.type === "review.git.switchBranch"
@@ -266,7 +307,8 @@ describe("EnvironmentButton card", () => {
       (command) => (command.type === "review.git.branches" ? { result: BRANCHES } : { result: {} }),
     );
     const row = inCard("Commit & push");
-    expect(row?.textContent).toContain("1 file");
+    // The commit state is a dot pill: what waits to be committed.
+    expect(row?.querySelector(".zli-pill")?.textContent).toBe("1 to commit");
     await act(async () => row?.click());
     expect(card()?.textContent).toContain(
       "Saves all 1 changed file as one commit on feature, then sends it to origin.",

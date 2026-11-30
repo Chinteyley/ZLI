@@ -235,15 +235,15 @@ describe("ProviderReactor warm limit", () => {
         command,
       });
     };
-    await dispatch({ type: "project.register", path: "C:\workspace\warm" });
+    await dispatch({ type: "project.register", path: "C:workspacewarm" });
     const project = (await engine.projection()).projects[0];
     if (!project) throw new Error("Expected the registered project.");
     await dispatch({
       type: "worktree.create",
       worktreeId,
       projectId: ProjectId.parse(project.projectId),
-      path: "C:\workspace\warm-tree",
-      workspaceRoot: "C:\workspace",
+      path: "C:workspacewarm-tree",
+      workspaceRoot: "C:workspace",
       branch: "feature/warm",
     });
     const ids = [1, 2, 3].map((index) => ThreadId.parse(`00000000-0000-4000-8000-000000000b1${index}`));
@@ -253,7 +253,7 @@ describe("ProviderReactor warm limit", () => {
         threadId: id,
         worktreeId,
         provider: "codex",
-        cwd: "C:\workspace\warm-tree",
+        cwd: "C:workspacewarm-tree",
         name: `Warm${index + 1}`,
         shareWorktree: true,
       });

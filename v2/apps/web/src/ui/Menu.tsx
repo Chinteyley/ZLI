@@ -38,6 +38,8 @@ export type MenuAction = {
   /** Tells items apart when two can share a label. */
   id?: string | undefined;
   label: string;
+  /** A fuller accessible name than the label, when the menu's context is not in the label. */
+  ariaLabel?: string | undefined;
   icon?: IconName | undefined;
   /** Drawn in place of the icon, such as an app's logo. */
   media?: ReactNode;
@@ -170,6 +172,7 @@ export function Menu({ request, onClose }: { request: MenuRequest; onClose(): vo
         ? { role: "menuitem" }
         : { role: "menuitemcheckbox", "aria-checked": item.checked })}
       tabIndex={-1}
+      aria-label={item.ariaLabel}
       aria-disabled={item.disabled || undefined}
       title={item.title}
       onClick={() => {
@@ -229,7 +232,7 @@ type AnchoredMenuButtonProps = {
   icon: IconName;
   items: readonly MenuEntry[];
   tooltip?: string | undefined;
-  /** Shown as key caps in the tooltip. */
+  /** Shown beside the label in the tooltip. */
   shortcut?: string | undefined;
   size?: "xs" | "sm" | "md";
   iconSize?: number | undefined;

@@ -31,6 +31,12 @@ export async function readAgentLogin(
         return await kimiLogin(context);
       case "grok":
         return await grokLogin(context);
+      case "qwen":
+        return await qwenLogin(context);
+      case "goose":
+        return await gooseLogin(context);
+      case "copilot":
+        return await copilotLogin(context);
       default:
         return undefined;
     }
@@ -98,7 +104,11 @@ async function geminiLogin(context: LoginContext): Promise<AgentLogin | undefine
   const accounts = await readJson(join(dir, "google_accounts.json"));
   const email = text(accounts?.active);
   if (email || (await isFile(join(dir, "oauth_creds.json")))) return { status: "signed-in", ...withEmail(email) };
-  if (context.env.GEMINI_API_KEY?.trim()) return { status: "signed-in", method: "api-key" };
+  if (context.env.GEMINI_API_KEY?.trim() || context.env.GOOGLE_API_KEY?.trim())
+    return { status: "signed-in", method: "api-key" };
+  // With encrypted storage on, the token lives in the system keychain and only the chosen sign-in is left here.
+  const settings = await readJson(join(dir, "settings.json"));
+  if (text(record(record(settings?.security)?.auth)?.selectedType)) return { status: "signed-in" };
   return undefined;
 }
 
@@ -125,14 +135,72 @@ async function openCodeLogin(context: LoginContext): Promise<AgentLogin | undefi
   return { status: "signed-in", method: oauth ? "subscription" : "api-key" };
 }
 
-/** Kimi Code saves its OAuth token as a JSON file in the credentials folder of its home. */
+/**
+ * Kimi Code saves its OAuth token as a JSON file in the credentials folder of its home, and signing in fills
+ * config.toml with the account's provider and models. A token with an empty config.toml is a sign-in that never
+ * finished setting the account up: it lists no models and cannot run, so it reads as signed out. A Moonshot
+ * platform key also lives in config.toml.
+ */
 async function kimiLogin(context: LoginContext): Promise<AgentLogin> {
-  const dir = join(configDir("kimi", context, join(context.home, ".kimi-code")), "credentials");
+  const home = configDir("kimi", context, join(context.home, ".kimi-code"));
+  const config = await readFile(join(home, "config.toml"), "utf8").catch(() => "");
+  const settings = config.replace(/^\s*#.*$/gmu, "");
+  const providers = /^\s*\[(providers|models)\b/mu.test(settings);
+  if (/^\s*api_key\s*=\s*"[^"]+"/mu.test(settings)) return { status: "signed-in", method: "api-key" };
+  const dir = join(home, "credentials");
   const names = await readdir(dir).catch(() => [] as string[]);
   for (const name of names.filter((entry) => entry.endsWith(".json"))) {
-    if (text((await readJson(join(dir, name)))?.access_token)) return { status: "signed-in", method: "subscription" };
+    if (text((await readJson(join(dir, name)))?.access_token))
+      return providers ? { status: "signed-in", method: "subscription" } : { status: "signed-out" };
   }
   return { status: "signed-out" };
+}
+
+/**
+ * Qwen Code keeps a Qwen subscription sign-in in subscription_credentials.json (older builds: oauth_creds.json)
+ * in its home, and an API-key setup as the auth type in settings.json.
+ */
+async function qwenLogin(context: LoginContext): Promise<AgentLogin | undefined> {
+  const dir = context.env.QWEN_HOME?.trim() || join(context.home, ".qwen");
+  const subscription = await readJson(join(dir, "subscription_credentials.json"));
+  if (text(record(subscription?.tokens)?.access_token)) return { status: "signed-in", method: "subscription" };
+  if (await isFile(join(dir, "oauth_creds.json"))) return { status: "signed-in", method: "subscription" };
+  const settings = await readJson(join(dir, "settings.json"));
+  if (text(record(record(settings?.security)?.auth)?.selectedType)) return { status: "signed-in", method: "api-key" };
+  return undefined;
+}
+
+/**
+ * Goose runs on a model provider chosen in its config.yaml (or GOOSE_PROVIDER); the provider's key is in the
+ * system keyring, which ZLI does not read, so a chosen provider is as far as ZLI can tell.
+ */
+async function gooseLogin(context: LoginContext): Promise<AgentLogin | undefined> {
+  if (context.env.GOOSE_PROVIDER?.trim()) return { status: "signed-in", method: "api-key" };
+  const appData = context.env.APPDATA?.trim();
+  const xdg = context.env.XDG_CONFIG_HOME?.trim() || join(context.home, ".config");
+  const files = [
+    ...(appData ? [join(appData, "Block", "goose", "config", "config.yaml")] : []),
+    join(xdg, "goose", "config.yaml"),
+  ];
+  for (const file of files) {
+    const config = await readFile(file, "utf8").catch(() => "");
+    if (/^\s*GOOSE_PROVIDER\s*:\s*\S+/mu.test(config)) return { status: "signed-in", method: "api-key" };
+  }
+  return undefined;
+}
+
+/**
+ * The Copilot CLI takes a GitHub token from COPILOT_GITHUB_TOKEN, GH_TOKEN, or GITHUB_TOKEN, and otherwise keeps
+ * its sign-in in the system keychain, listing who signed in in config.json in its home. Keychain-only is unknown.
+ */
+async function copilotLogin(context: LoginContext): Promise<AgentLogin | undefined> {
+  if (["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"].some((name) => context.env[name]?.trim()))
+    return { status: "signed-in", method: "subscription" };
+  const dir = context.env.COPILOT_HOME?.trim() || join(context.home, ".copilot");
+  const config = await readJson(join(dir, "config.json"));
+  const users = config?.logged_in_users ?? config?.loggedInUsers;
+  if (Array.isArray(users) && users.length > 0) return { status: "signed-in", method: "subscription" };
+  return undefined;
 }
 
 /**
@@ -154,6 +222,8 @@ export function parseCursorStatus(output: string | undefined): AgentLogin | unde
   if (!output) return undefined;
   // Colour codes sit around whole lines, so the words still match without stripping them.
   if (/\bnot logged in\b/iu.test(output)) return { status: "signed-out" };
+  // Seen with a session the CLI could not use: its models and about commands both said it was not logged in.
+  if (/unable to fetch user details/iu.test(output)) return undefined;
   const match = /\blogged in\b(?: as (\S+))?/iu.exec(output);
   if (!match) return undefined;
   return { status: "signed-in", method: "subscription", ...withEmail(match[1]?.replace(/[.,;]$/u, "")) };

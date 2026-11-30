@@ -3,7 +3,7 @@ import { ListedProviderKind, READ_AGENT_CONTROL_ACTIONS, SERVICE_TOOL_ACTIONS } 
 import type { ZliBrowserCall } from "../browser-tool/client.js";
 import { createToolServer, type McpServer, type McpTool, type ToolResult } from "../browser-tool/mcp.js";
 
-export const ZLI_AGENT_TOOL_VERSION = "1.7.0";
+export const ZLI_AGENT_TOOL_VERSION = "1.8.0";
 
 const ROOM =
   "ZLI is the app you are running in. The person sees every agent in it as a tile and can watch and steer each one.";
@@ -345,6 +345,32 @@ export const AGENT_MCP_TOOLS: readonly McpTool[] = [
     required: ["service"],
     readOnly: true,
   },
+  {
+    name: "show_html",
+    title: "Show a page in the chat",
+    action: "showhtml",
+    description: `Show an HTML page inline in your chat, where the person reads your reply. Use it for things they should see rather than read: a UI mockup, a chart, a diagram, a side-by-side of options. Not for code they will keep; put that in files.
+Rules: one self-contained document or fragment with inline CSS and JS. It runs in a sandbox with no network: only fonts from fonts.googleapis.com and fonts.gstatic.com, and scripts or styles from cdn.jsdelivr.net, unpkg.com, and cdnjs.cloudflare.com load. Images must be data: URLs. The frame grows to fit the page, so do not set a page background or fixed full-window heights.
+Use these CSS variables so it matches ZLI's light or dark theme: --background, --foreground, --muted, --muted-foreground, --card, --card-foreground, --border, --primary, --primary-foreground, --accent, --accent-foreground, --green, --red, --amber, --blue, --font-sans, --font-mono, --radius.`,
+    properties: {
+      html: { type: "string", description: "The page: a full HTML document or a fragment, up to 512 KB." },
+      title: { type: "string", description: "A short name for it, such as 'Pricing card'." },
+      height: { type: "integer", minimum: 40, maximum: 4000, description: "Optional. Expected height in pixels." },
+    },
+    required: ["html", "title"],
+  },
+  {
+    name: "show_image",
+    title: "Show an image in the chat",
+    action: "showimage",
+    description:
+      "Show an image file inline in your chat, such as one you generated, rendered, or captured. ZLI keeps a copy, so it stays in the chat if the file moves. Takes .png, .jpg, .jpeg, .gif, .webp, and .svg files up to 10 MB.",
+    properties: {
+      path: { type: "string", description: "The image file: an absolute path, or one relative to your folder." },
+      caption: { type: "string", description: "Optional. One line shown under the image." },
+    },
+    required: ["path"],
+  },
   ...BUDDY_TOOLS,
 ];
 
@@ -387,6 +413,8 @@ function formatAgentResult(action: string, result: unknown): ToolResult {
       ...(result.isError === true ? { isError: true } : {}),
     };
   }
+  if ((action === "showhtml" || action === "showimage") && isRecord(result) && typeof result.output === "string")
+    return { content: [{ type: "text", text: result.output }] };
   return { content: [{ type: "text", text: JSON.stringify(result ?? null) }] };
 }
 
@@ -398,7 +426,7 @@ export function createAgentMcpServer(call: ZliBrowserCall): McpServer {
   return createToolServer(call, {
     tools: AGENT_MCP_TOOLS,
     serverInfo: { name: "zli", title: "ZLI agents", version: ZLI_AGENT_TOOL_VERSION },
-    instructions: `${ROOM} Work with other agents through list_agents, read_agent, message_agent, and start_agent; name them, or write project/agent for one in another project. A call across projects can wait for the person to allow it. Reach services the person connected, such as GitHub or Linear, with find_tools then use_tool, and connect_service when none fits or a sign-in is needed. When only the person can decide something, ask with ask_person. Buddy jobs end with task_done and give parts away with hand_off. The Primary starts a team with start_team; a team lead hands in its plan with team_plan.`,
+    instructions: `${ROOM} Work with other agents through list_agents, read_agent, message_agent, and start_agent; name them, or write project/agent for one in another project. A call across projects can wait for the person to allow it. Reach services the person connected, such as GitHub or Linear, with find_tools then use_tool, and connect_service when none fits or a sign-in is needed. When only the person can decide something, ask with ask_person. Show a mockup, chart, or diagram in your chat with show_html, and an image file with show_image. Buddy jobs end with task_done and give parts away with hand_off. The Primary starts a team with start_team; a team lead hands in its plan with team_plan.`,
     targetProperties: {
       cwd: {
         type: "string",

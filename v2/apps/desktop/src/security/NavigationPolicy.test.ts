@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   isAllowedBrowserNavigation,
   isAllowedMainNavigation,
+  isAllowedSubframeNavigation,
   isPermissionAllowed,
   RENDERER_CONTENT_SECURITY_POLICY,
   shouldOpenExternal,
+  VISUAL_FRAME_POLICY,
+  visualFrameResponse,
   withRendererPolicy,
 } from "./NavigationPolicy.js";
 
@@ -60,5 +63,26 @@ describe("renderer content security policy", () => {
     expect(response.headers.get("Content-Security-Policy")).toBe(RENDERER_CONTENT_SECURITY_POLICY);
     expect(response.headers.get("content-type")).toBe("text/html");
     expect(await response.text()).toBe("<p>hi</p>");
+  });
+});
+
+describe("show_html frames", () => {
+  it("serves the frame page with its own policy, which runs inline scripts but sends nothing", async () => {
+    const response = visualFrameResponse("zli-v2://frame/visual.html");
+    const policy = response?.headers.get("Content-Security-Policy") ?? "";
+    expect(policy).toBe(VISUAL_FRAME_POLICY);
+    expect(policy).toContain("script-src 'unsafe-inline'");
+    expect(policy).toContain("connect-src 'none'");
+    expect(await response?.text()).toContain('data.zli !== "render"');
+    expect(visualFrameResponse("zli-v2://frame/other.html")).toBeUndefined();
+    expect(visualFrameResponse("zli-v2://app/index.html")).toBeUndefined();
+  });
+
+  it("lets app frames open only inline documents and the frame page", () => {
+    expect(isAllowedSubframeNavigation("about:srcdoc")).toBe(true);
+    expect(isAllowedSubframeNavigation("zli-v2://frame/visual.html")).toBe(true);
+    expect(isAllowedSubframeNavigation("https://example.com")).toBe(false);
+    expect(isAllowedSubframeNavigation("zli-v2://app/index.html")).toBe(false);
+    expect(RENDERER_CONTENT_SECURITY_POLICY).toContain("frame-src 'self' zli-v2://frame");
   });
 });

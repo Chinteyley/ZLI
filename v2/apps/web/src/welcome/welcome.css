@@ -1,13 +1,18 @@
 /*
- * Welcome setup takes the whole window, like a native app's first launch. The window's own canvas, one
- * centered column, and a bar of actions at the bottom; rows are split by hairlines rather than boxed in
- * cards, so the page reads as a calm list. The only blue is the primary button and the chosen view.
- * Dials: ENERGY 1 / RHYTHM 2 / MOTION 2, as in DESIGN.md.
+ * Welcome setup takes the whole window, like a native app's first launch: the gray canvas, a white work
+ * card holding one centered column, and a bar of actions at the bottom of the card. Lists sit in a light
+ * well with white blocks in it (card > well > block), status reads as dot pills, and the one loud control
+ * is the black pill that moves on. Dials: ENERGY 1 / RHYTHM 2 / MOTION 2, as in DESIGN.md.
  */
-.dialog-backdrop:has(> .welcome-screen) { padding: 0; background: var(--zli-canvas); backdrop-filter: none; }
+.dialog-backdrop:has(> .welcome-screen) { padding: 0; background: var(--zli-canvas); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .dialog.welcome-screen {
   width: 100vw; max-width: none; height: 100vh; max-height: none; border: 0; border-radius: 0;
   background: var(--zli-canvas); box-shadow: none; animation: none;
+}
+/* The step and its action bar sit in the white work card, inset from the window edge like the app's main card. */
+.welcome-card {
+  display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; margin: 0 8px 8px; overflow: hidden;
+  border-radius: var(--zli-radius-card); background: var(--zli-card); box-shadow: var(--zli-shadow-card);
 }
 
 /* Matches the app's top bar: same height, draggable, clear of the window controls. */
@@ -33,41 +38,50 @@
 /* ---------- Heading ---------- */
 .welcome-head { display: flex; flex-direction: column; margin-bottom: var(--zli-space-8); }
 /* Larger than the app's 20px ceiling on purpose: this is the one screen that has a single message to give. */
-.welcome-title { margin: 0; color: var(--zli-text); font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; text-wrap: balance; }
-/* The second half of a heading, set back in the dim step so the first half carries the message. */
-.welcome-title-dim { color: var(--zli-dim); }
-.welcome-lede { margin: var(--zli-space-2-5) 0 0; max-width: 520px; color: var(--zli-muted); font-size: var(--zli-text-md); line-height: var(--zli-leading-relaxed); }
+.welcome-title { margin: 0; color: var(--zli-text); font-size: 30px; font-weight: 500; letter-spacing: -.025em; line-height: 1.15; text-wrap: balance; }
+/* The second half of a heading, set back in the disabled step so the first half carries the message. */
+.welcome-title-dim { color: var(--zli-disabled); }
+.welcome-lede { margin: var(--zli-space-2-5) 0 0; max-width: 520px; color: var(--zli-muted); font-size: var(--zli-text-sm); line-height: var(--zli-leading-relaxed); }
 .welcome-loading { display: flex; align-items: center; gap: var(--zli-space-2); margin: 0 0 var(--zli-space-4); color: var(--zli-muted); font-size: var(--zli-text-base); }
 
 /* ---------- Rows ---------- */
-.welcome-rows { margin: 0; padding: 0; border-top: 1px solid var(--zli-border-strong); list-style: none; }
-.welcome-row { display: flex; min-width: 0; align-items: center; gap: var(--zli-space-3-5, 14px); min-height: 64px; padding: var(--zli-space-3) var(--zli-space-1); border-bottom: 1px solid var(--zli-border-strong); }
+/* A well holding one white block of rows, split by hairlines. */
+.welcome-rows { margin: 0; padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); list-style: none; }
+.welcome-row { display: flex; min-width: 0; align-items: center; gap: 14px; min-height: 56px; padding: var(--zli-space-2-5) var(--zli-space-3); background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border); }
+.welcome-row:first-child { border-radius: 10px 10px 0 0; }
+.welcome-row:last-child { border-radius: 0 0 10px 10px; }
+.welcome-row:only-child { border-radius: 10px; }
+.welcome-row + .welcome-row { margin-top: 1px; }
 .welcome-mark {
-  display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; border-radius: var(--zli-radius-md);
-  background: var(--zli-raised); box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border); color: var(--zli-muted);
+  display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border-radius: var(--zli-radius-md);
+  background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-muted);
 }
-.welcome-row-copy { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 3px; }
-.welcome-row-title { display: flex; align-items: center; gap: var(--zli-space-2); overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.welcome-row-detail { overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
-.welcome-row-detail.is-mono, .welcome-row-detail code { font-family: var(--zli-mono); font-size: var(--zli-text-xs); font-variant-ligatures: none; }
+.welcome-row-copy { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 2px; }
+.welcome-row-title { display: flex; align-items: center; gap: var(--zli-space-2); overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-row-detail { overflow: hidden; color: var(--zli-muted); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.welcome-row-detail.is-mono, .welcome-row-detail code { color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; font-variant-ligatures: none; }
 .welcome-row-detail code { color: var(--zli-muted); user-select: all; }
 .welcome-row.is-missing .welcome-row-title { color: var(--zli-muted); }
 .welcome-row.is-missing .welcome-mark { opacity: .6; }
-.welcome-ready { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-1-5); color: var(--zli-green); font-size: var(--zli-text-sm); }
+/* Ready reads as a green dot pill, like every status in the app. */
+.welcome-ready { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: var(--zli-radius-pill); background: var(--zli-green-soft); color: var(--zli-green); font-size: 11.5px; font-weight: 500; }
 .welcome-ready::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+/* A tiny green pill, as for New. */
 .welcome-tag {
-  padding: 1px var(--zli-space-1-5); border-radius: var(--zli-radius-xs); box-shadow: inset 0 0 0 1px var(--zli-border-strong);
-  color: var(--zli-muted); font-size: var(--zli-text-2xs); font-weight: 500;
+  display: inline-flex; align-items: center; height: 16px; padding: 0 6px; border-radius: var(--zli-radius-pill); background: var(--zli-green-soft);
+  color: var(--zli-green); font-size: 10px; font-weight: 600; letter-spacing: 0;
 }
 
 .welcome-row.is-action { padding: 0; }
 .welcome-row-button {
-  display: flex; width: 100%; align-items: center; gap: 14px; min-height: 64px; padding: var(--zli-space-3) var(--zli-space-1);
-  border: 0; background: none; color: inherit; cursor: default; font: inherit; text-align: left;
+  display: flex; width: 100%; align-items: center; gap: 14px; min-height: 56px; padding: var(--zli-space-2-5) var(--zli-space-3);
+  border: 0; border-radius: inherit; background: none; color: inherit; cursor: default; font: inherit; text-align: left;
+  transition: background-color var(--zli-duration-fast) var(--zli-ease);
 }
 .welcome-row-button .welcome-row-title { font-weight: 500; }
-.welcome-row-button:hover:not(:disabled) .welcome-mark { color: var(--zli-text); box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border-hover); }
-.welcome-row-button:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -2px; border-radius: var(--zli-radius-sm); }
+.welcome-row-button:hover:not(:disabled) { background: var(--zli-hover); }
+.welcome-row-button:hover:not(:disabled) .welcome-mark { color: var(--zli-text); box-shadow: inset 0 0 0 1px var(--zli-border-hover); }
+.welcome-row-button:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -2px; }
 
 .welcome-under { display: flex; align-items: center; justify-content: space-between; gap: var(--zli-space-3); margin-top: var(--zli-space-4); }
 .welcome-under-note { margin: var(--zli-space-4) 0 0; color: var(--zli-dim); font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); }
@@ -81,45 +95,46 @@
 
 /* ---------- Projects ---------- */
 .welcome-row.is-folder { padding: 0; }
-.welcome-folder-pick { display: flex; min-width: 0; flex: 1 1 auto; min-height: 64px; align-items: center; gap: 14px; padding: var(--zli-space-3) var(--zli-space-1); cursor: default; }
-.welcome-check { width: 15px; height: 15px; flex: 0 0 15px; margin: 0 var(--zli-space-2-5) 0 var(--zli-space-2); accent-color: var(--zli-accent); cursor: default; }
+.welcome-folder-pick { display: flex; min-width: 0; flex: 1 1 auto; min-height: 56px; align-items: center; gap: 14px; padding: var(--zli-space-2-5) var(--zli-space-3); cursor: default; }
+.welcome-check { width: 15px; height: 15px; flex: 0 0 15px; margin: 0 var(--zli-space-1) 0 0; accent-color: var(--zli-text); cursor: default; }
 .welcome-check:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
 /* Which agents worked in the folder and when, so the person can tell old projects from current ones. */
-.welcome-folder-meta { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2); color: var(--zli-dim); font-size: var(--zli-text-sm); font-variant-numeric: tabular-nums; }
+.welcome-folder-meta { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2); color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
 .welcome-folder-marks { display: inline-flex; align-items: center; gap: var(--zli-space-1); }
 /* The branch matters more than the tail of a long path, so the path gives way first. */
 .welcome-row .folder-branch.welcome-folder-branch { max-width: 40%; flex-shrink: 0; }
 
 /* ---------- How you work ---------- */
-.welcome-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--zli-space-4); }
+/* Each choice is a well with its preview as a white block on top and the copy under it. */
+.welcome-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--zli-space-3); }
 .welcome-choice {
-  position: relative; display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--zli-border-strong);
-  border-radius: var(--zli-radius-lg); background: var(--zli-surface); cursor: default;
-  transition: border-color var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease);
+  position: relative; display: flex; min-width: 0; flex-direction: column; overflow: hidden; padding: 4px; border: 0;
+  border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); cursor: default;
+  transition: box-shadow var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease);
 }
-.welcome-choice:hover { border-color: var(--zli-border-hover); }
-.welcome-choice:has(input:checked) { border-color: var(--zli-accent-line); background: var(--zli-raised); }
+.welcome-choice:hover { box-shadow: inset 0 0 0 1px var(--zli-border-hover); }
+.welcome-choice:has(input:checked) { box-shadow: inset 0 0 0 1.5px var(--zli-text); }
 .welcome-choice:has(input:focus-visible) { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
 .welcome-choice input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
-.welcome-choice-copy { display: flex; flex-direction: column; gap: var(--zli-space-1-5); padding: var(--zli-space-4) var(--zli-space-10) var(--zli-space-5) var(--zli-space-5); }
-.welcome-choice-title { display: flex; align-items: center; gap: var(--zli-space-2); color: var(--zli-text); font-size: var(--zli-text-lg); font-weight: 500; letter-spacing: -.01em; }
-.welcome-choice-detail { color: var(--zli-muted); font-size: var(--zli-text-base); line-height: var(--zli-leading-normal); }
+.welcome-choice-copy { display: flex; flex-direction: column; gap: var(--zli-space-1); padding: var(--zli-space-3) var(--zli-space-8) var(--zli-space-3) var(--zli-space-3); }
+.welcome-choice-title { display: flex; align-items: center; gap: var(--zli-space-2); color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 500; }
+.welcome-choice-detail { color: var(--zli-muted); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
 .welcome-radio {
-  position: absolute; top: var(--zli-space-4); right: var(--zli-space-4); width: 16px; height: 16px; border-radius: 50%;
-  background: var(--zli-canvas); box-shadow: inset 0 0 0 1px var(--zli-border-hover);
+  position: absolute; right: var(--zli-space-4); bottom: var(--zli-space-4); width: 16px; height: 16px; border-radius: 50%;
+  background: var(--zli-card); box-shadow: inset 0 0 0 1px var(--zli-border-hover);
   transition: box-shadow var(--zli-duration-fast) var(--zli-ease);
 }
-.welcome-choice:has(input:checked) .welcome-radio { box-shadow: inset 0 0 0 5px var(--zli-accent); }
+.welcome-choice:has(input:checked) .welcome-radio { box-shadow: inset 0 0 0 5px var(--zli-text); }
 
 /* The two tile bodies at a small size, on the canvas, so each card shows what it opens. */
 .welcome-preview {
   display: flex; height: 172px; flex-direction: column; gap: var(--zli-space-2); overflow: hidden;
-  padding: var(--zli-space-5) var(--zli-space-10) var(--zli-space-3) var(--zli-space-5); border-bottom: 1px solid var(--zli-border);
-  background: var(--zli-canvas); font-size: var(--zli-text-2xs); line-height: 1.45;
+  padding: var(--zli-space-4) var(--zli-space-5) var(--zli-space-3); border-radius: 10px;
+  background: var(--zli-card); box-shadow: var(--zli-shadow-block); font-size: var(--zli-text-2xs); line-height: 1.45;
 }
 .preview-bubble {
-  align-self: flex-end; max-width: 80%; padding: var(--zli-space-1) var(--zli-space-2-5); border-radius: var(--zli-radius-md);
-  background: var(--zli-raised); box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border); color: var(--zli-text);
+  align-self: flex-end; max-width: 80%; padding: var(--zli-space-1) var(--zli-space-2-5); border-radius: 10px 10px 3px 10px;
+  background: var(--zli-raised); color: var(--zli-text);
 }
 .preview-step { display: flex; align-items: center; gap: var(--zli-space-1); color: var(--zli-dim); }
 .preview-step > svg { color: var(--zli-green); }
@@ -129,7 +144,7 @@
 .preview-reply { color: var(--zli-text); }
 .preview-composer {
   display: flex; align-items: center; gap: var(--zli-space-1-5); margin-top: auto; padding: var(--zli-space-1-5) var(--zli-space-2-5);
-  border-radius: var(--zli-radius-md); background: var(--zli-raised); box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border); color: var(--zli-dim);
+  border-radius: var(--zli-radius-md); background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border); color: var(--zli-dim);
 }
 .welcome-preview.is-terminal { gap: 3px; font-family: var(--zli-mono); font-variant-ligatures: none; }
 .preview-line { overflow: hidden; color: var(--zli-text); text-overflow: ellipsis; white-space: nowrap; }
@@ -139,18 +154,19 @@
 .preview-cursor { display: inline-block; width: 6px; height: 11px; margin-left: 4px; vertical-align: -2px; background: var(--zli-muted); }
 
 /* ---------- Bottom bar ---------- */
+/* The bottom of the work card, under a hairline. */
 .welcome-actions-bar {
-  display: flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2); height: 68px;
-  padding: 0 var(--zli-space-6); border-top: 1px solid var(--zli-border);
+  display: flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2); height: 60px;
+  padding: 0 var(--zli-space-5); border-top: 1px solid var(--zli-border);
 }
 .welcome-dots { display: flex; align-items: center; gap: var(--zli-space-1-5); margin: 0; padding: 0; list-style: none; }
 .welcome-dots li { width: 6px; height: 6px; border-radius: 3px; background: var(--zli-border-hover); transition: width var(--zli-duration-base) var(--zli-ease), background-color var(--zli-duration-base) var(--zli-ease); }
 .welcome-dots li.is-done { background: var(--zli-muted); }
 .welcome-dots li.is-current { width: 20px; background: var(--zli-text); }
 .welcome-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.welcome-note { min-width: 0; flex: 1; overflow: hidden; padding: 0 var(--zli-space-3); color: var(--zli-dim); font-size: var(--zli-text-sm); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-note { min-width: 0; flex: 1; overflow: hidden; padding: 0 var(--zli-space-3); color: var(--zli-dim); font-size: var(--zli-text-xs); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .welcome-error { display: inline-flex; align-items: center; gap: var(--zli-space-1-5); color: var(--zli-red-ink); white-space: normal; }
-.welcome-actions-bar .btn { min-width: 84px; justify-content: center; }
+.welcome-actions-bar .btn { min-width: 76px; justify-content: center; }
 
 @media (max-width: 640px) {
   .welcome-choices { grid-template-columns: minmax(0, 1fr); }
@@ -173,16 +189,17 @@
 @keyframes intro-draw { 0% { opacity: 0; stroke-dashoffset: 1; } 8% { opacity: 1; } 100% { opacity: 1; stroke-dashoffset: 0; } }
 
 /* Larger than the step titles: this is the single line the screen exists to say. */
-.intro-title { margin: 0; color: var(--zli-muted); font-size: clamp(34px, 5.2vw, 52px); font-weight: 600; letter-spacing: -.04em; line-height: 1.1; }
+.intro-title { margin: 0; color: var(--zli-disabled); font-size: clamp(34px, 5.2vw, 52px); font-weight: 500; letter-spacing: -.035em; line-height: 1.1; }
 .intro-word { display: inline-block; animation: intro-rise 560ms var(--zli-ease) both; }
 .intro-word.is-name { color: var(--zli-text); }
 .intro-sub { margin: var(--zli-space-4) 0 0; color: var(--zli-dim); font-size: var(--zli-text-lead, 15px); animation: intro-rise 560ms var(--zli-ease) 900ms both; }
 @keyframes intro-rise { from { opacity: 0; transform: translateY(10px); } }
 
 .intro-load { width: 240px; margin-top: var(--zli-space-10); animation: intro-fade 400ms var(--zli-ease) 1050ms both; }
-.intro-bar { height: 2px; overflow: hidden; border-radius: 1px; background: var(--zli-border-strong); }
-.intro-bar-fill { display: block; height: 100%; background: var(--zli-text); transform-origin: left; transition: transform 600ms var(--zli-ease); }
-.intro-status { min-height: 1.5em; margin: var(--zli-space-3) 0 0; color: var(--zli-dim); font-size: var(--zli-text-sm); font-variant-numeric: tabular-nums; }
+/* A thin orange line, the same progress line that runs under a card header while work is going. */
+.intro-bar { height: 1.5px; overflow: hidden; border-radius: 2px; background: var(--zli-tick-off); }
+.intro-bar-fill { display: block; height: 100%; background: var(--zli-working); transform-origin: left; transition: transform 600ms var(--zli-ease); }
+.intro-status { min-height: 1.5em; margin: var(--zli-space-3) 0 0; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 @keyframes intro-fade { from { opacity: 0; } }
 
 .intro-cta {
@@ -195,10 +212,11 @@
 .intro-hint { color: var(--zli-dim); font-size: var(--zli-text-sm); }
 
 /* ---------- Agent tiles ---------- */
-.welcome-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--zli-space-2); }
+/* Agent tiles are white blocks in one well. */
+.welcome-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
 .welcome-tile {
-  position: relative; display: flex; min-width: 0; min-height: 132px; flex-direction: column; padding: var(--zli-space-4);
-  border-radius: var(--zli-radius-lg); background: var(--zli-raised); box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border);
+  position: relative; display: flex; min-width: 0; min-height: 124px; flex-direction: column; padding: var(--zli-space-3) 14px;
+  border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block);
   color: var(--zli-text); cursor: default; animation: welcome-step var(--zli-duration-base) var(--zli-ease) both;
   transition: box-shadow var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease);
 }
@@ -206,14 +224,14 @@
 .welcome-tile:nth-child(3) { animation-delay: 60ms; }
 .welcome-tile:nth-child(4) { animation-delay: 90ms; }
 .welcome-tile:nth-child(n + 5) { animation-delay: 120ms; }
-.welcome-tile.is-ready:hover { box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border-hover); }
-/* The picked agent gets an accent edge and a filled check, not a blue panel. */
-.welcome-tile.is-picked, .welcome-tile.is-picked:hover { box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-accent-line); }
+.welcome-tile.is-ready:hover { box-shadow: 0 0 0 1px var(--zli-border-hover); }
+/* The picked agent gets an ink edge and a filled check, not a colored panel. */
+.welcome-tile.is-picked, .welcome-tile.is-picked:hover { box-shadow: 0 0 0 1.5px var(--zli-text); }
 .welcome-tile:has(.welcome-tile-input:focus-visible) { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
 .welcome-tile-input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
 .welcome-tile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--zli-space-2); min-height: 24px; }
-.welcome-tile-name { margin-top: auto; padding-top: var(--zli-space-6); overflow: hidden; font-size: var(--zli-text-md); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.welcome-tile-detail { margin-top: 2px; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
+.welcome-tile-name { margin-top: auto; padding-top: var(--zli-space-6); overflow: hidden; font-size: var(--zli-text-sm); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-tile-detail { margin-top: 2px; overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .welcome-tile.is-picked .welcome-tile-detail { color: var(--zli-text); }
 .welcome-tile.is-signed-out .welcome-tile-detail { color: var(--zli-amber); }
 .welcome-tile.is-missing .welcome-tile-name { color: var(--zli-muted); }
@@ -222,30 +240,31 @@
   display: grid; width: 20px; height: 20px; flex: 0 0 20px; place-items: center; border-radius: 50%; color: var(--zli-green);
   transition: background-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease);
 }
-.welcome-tile.is-picked .welcome-tile-check { background: var(--zli-accent); color: var(--zli-accent-ink); animation: tile-pop 260ms var(--zli-ease-spring); }
+.welcome-tile.is-picked .welcome-tile-check { background: var(--zli-primary); color: var(--zli-primary-ink); animation: tile-pop 260ms var(--zli-ease-spring); }
 @keyframes tile-pop { from { transform: scale(.6); } }
 
 /* ---------- GitHub CLI ---------- */
 .welcome-forge {
-  display: flex; align-items: center; gap: var(--zli-space-3-5, 14px); min-height: 60px; margin-top: var(--zli-space-2);
-  padding: var(--zli-space-3) var(--zli-space-4); border-radius: var(--zli-radius-lg); background: var(--zli-raised);
-  box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border); animation: welcome-step var(--zli-duration-base) var(--zli-ease) 140ms both;
+  display: flex; align-items: center; gap: 14px; min-height: 56px; margin-top: var(--zli-space-2);
+  padding: var(--zli-space-2-5) 14px; border-radius: var(--zli-radius-card); background: var(--zli-raised);
+  box-shadow: inset 0 0 0 1px var(--zli-border); animation: welcome-step var(--zli-duration-base) var(--zli-ease) 140ms both;
 }
 .welcome-forge-mark { display: grid; width: 24px; flex: 0 0 24px; place-items: center; color: var(--zli-text); }
 .welcome-forge.is-missing .welcome-forge-mark, .welcome-forge.is-error .welcome-forge-mark { opacity: .5; }
 .welcome-forge.is-signed_out .welcome-row-detail, .welcome-forge.is-outdated .welcome-row-detail { color: var(--zli-amber); }
 
 /* ---------- Meet your buddies ---------- */
-.welcome-tour { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--zli-space-2); margin: 0; padding: 0; list-style: none; }
+/* Each feature is a well: its drawing in a white block, the caption under it. */
+.welcome-tour { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--zli-space-3); margin: 0; padding: 0; list-style: none; }
 .welcome-feature {
-  display: flex; min-width: 0; flex-direction: column; overflow: hidden; border-radius: var(--zli-radius-lg); background: var(--zli-raised);
-  box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border); animation: welcome-step var(--zli-duration-base) var(--zli-ease) both;
+  display: flex; min-width: 0; flex-direction: column; overflow: hidden; padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised);
+  box-shadow: inset 0 0 0 1px var(--zli-border); animation: welcome-step var(--zli-duration-base) var(--zli-ease) both;
 }
 .feature-art {
   display: flex; height: 164px; align-items: center; justify-content: center; padding: var(--zli-space-5);
-  border-bottom: 1px solid var(--zli-border); background: var(--zli-surface);
+  border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block);
 }
-.feature-caption { margin: 0; padding: var(--zli-space-4) var(--zli-space-5) var(--zli-space-5); color: var(--zli-text); font-size: var(--zli-text-md); line-height: var(--zli-leading-normal); text-wrap: pretty; }
+.feature-caption { margin: 0; padding: var(--zli-space-3) var(--zli-space-3) var(--zli-space-2); color: var(--zli-text); font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); text-wrap: pretty; }
 
 .art-stack { display: flex; width: 100%; flex-direction: column; gap: var(--zli-space-1); font-size: var(--zli-text-xs); }
 .art-row { display: flex; min-width: 0; align-items: center; gap: var(--zli-space-2); padding: var(--zli-space-1-5) var(--zli-space-2); border-radius: var(--zli-radius-md); color: var(--zli-text); }
@@ -254,13 +273,13 @@
 .art-row-title { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .welcome-tour .is-mono { font-family: var(--zli-mono); font-variant-ligatures: none; }
 .art-state { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; font-size: var(--zli-text-2xs); }
-.art-state.is-work { color: var(--zli-blue); }
+.art-state.is-work { color: var(--zli-working); }
 .art-spinner { width: 9px; height: 9px; }
 .art-meta { flex: 0 0 auto; color: var(--zli-dim); font-size: var(--zli-text-2xs); }
 .art-plus { color: var(--zli-green); }
 .art-minus { color: var(--zli-red); }
 
-.art-button { display: inline-flex; align-items: center; gap: var(--zli-space-1); padding: 3px var(--zli-space-2); border-radius: var(--zli-radius-sm); background: var(--zli-overlay); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-text); }
+.art-button { display: inline-flex; align-items: center; gap: var(--zli-space-1); padding: 3px var(--zli-space-2); border-radius: var(--zli-radius-pill); background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border-strong); color: var(--zli-text); }
 
 @media (max-width: 640px) {
   .welcome-tour { grid-template-columns: minmax(0, 1fr); }
@@ -280,16 +299,16 @@
 .welcome-pick-count { font-variant-numeric: tabular-nums; }
 
 /* Buddy tour drawings: a chat line, a check list and the Waiting on you card. */
-.welcome-lede kbd { padding: 0 var(--zli-space-1); border-radius: var(--zli-radius-xs); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border-strong); font-family: var(--zli-mono); font-size: var(--zli-text-xs); }
+.welcome-lede kbd { height: auto; color: var(--zli-text); font-family: var(--zli-mono); font-size: var(--zli-text-xs); }
 .art-chat { display: flex; width: 100%; flex-direction: column; gap: var(--zli-space-3); font-size: var(--zli-text-xs); }
 .art-bubble {
-  align-self: flex-end; max-width: 85%; padding: var(--zli-space-1-5) var(--zli-space-2-5); border-radius: var(--zli-radius-md);
-  background: var(--zli-accent); color: var(--zli-accent-ink);
+  align-self: flex-end; max-width: 85%; padding: var(--zli-space-1-5) var(--zli-space-2-5); border-radius: 10px 10px 3px 10px;
+  background: var(--zli-raised); color: var(--zli-text);
 }
 .art-reply { display: flex; align-items: center; gap: var(--zli-space-2); color: var(--zli-text); }
 .art-check { display: grid; width: 14px; height: 14px; flex: 0 0 14px; place-items: center; border-radius: 50%; background: var(--zli-green-soft); color: var(--zli-green); }
 .art-row-copy { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 1px; }
 .art-row-copy .art-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.art-card { display: flex; width: 100%; flex-direction: column; gap: 2px; padding: var(--zli-space-2); border-radius: var(--zli-radius-md); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); font-size: var(--zli-text-xs); }
+.art-card { display: flex; width: 100%; flex-direction: column; gap: 2px; padding: 4px; border-radius: var(--zli-radius-lg); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); font-size: var(--zli-text-xs); }
 .art-card-head { padding: 0 var(--zli-space-2) var(--zli-space-1); color: var(--zli-dim); font-size: var(--zli-text-2xs); }
-.art-button.is-merge { flex: 0 0 auto; background: var(--zli-accent); box-shadow: none; color: var(--zli-accent-ink); font-size: var(--zli-text-2xs); font-weight: 500; }
+.art-button.is-merge { flex: 0 0 auto; background: var(--zli-primary); box-shadow: none; color: var(--zli-primary-ink); font-size: var(--zli-text-2xs); font-weight: 500; }

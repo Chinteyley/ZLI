@@ -1,11 +1,11 @@
-import type { ProviderModelOption } from "@zli-v2/contracts";
+import { type ProviderModelOption, USUAL_LOGIN_ACCOUNT_ID } from "@zli-v2/contracts";
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { togglePin, updateAppSettings, useAppSettings } from "../settings/appSettings.js";
 import { scrollMovesAnchor, useAnchoredPlacement } from "../ui/anchoredPopup.js";
 import { Icon } from "../ui/Icon.js";
 import { Menu, type MenuRequest } from "../ui/Menu.js";
-import { DEFAULT_MODEL, ModelMark, modelOptions } from "../ui/ModelMark.js";
+import { DEFAULT_MODEL, modelOptions } from "../ui/ModelMark.js";
 import { ProviderMark } from "../ui/ProviderMark.js";
 import { type AgentChoice, choiceKey } from "./agentModels.js";
 
@@ -122,7 +122,14 @@ export function AgentModelPicker({
   const { pinnedAgents, pinnedModels } = useAppSettings();
   // Only agents that can run right now: one that is not installed or signed in is left out, not greyed.
   // Pinned agents come first, in the order they were pinned, then the chat's own agent, then the rest.
-  const runnable = [...(autoRow && !autoOn ? [autoRow] : []), own, ...others.filter((agent) => !agent.unavailable)];
+  // Of the others, only agents ZLI can confirm will run: a plan or an API key on their sign-in, models their CLI
+  // listed for the account (Grok and OpenCode list them only when signed in), or a saved account of their own.
+  const confirmed = (agent: AgentChoice) =>
+    !agent.unavailable &&
+    (agent.plan !== undefined ||
+      (agent.models?.length ?? 0) > 0 ||
+      (agent.accountId !== undefined && agent.accountId !== USUAL_LOGIN_ACCOUNT_ID));
+  const runnable = [...(autoRow && !autoOn ? [autoRow] : []), own, ...others.filter(confirmed)];
   const pinRank = (agent: Row) => {
     // Auto always comes first.
     if (isAuto(agent)) return -1;
@@ -157,9 +164,9 @@ export function AgentModelPicker({
   );
   const splitHeight = TABS + LIST_PADDING + tallest + 2;
   const modelLabel = ownChoices.find((option) => option.value === ownValue)?.label ?? model ?? "";
-  // The default's label reads "Default · Sonnet" when the agent says which model that is.
-  const shownModel =
-    model || autoOn ? modelLabel : modelLabel.startsWith("Default · ") ? modelLabel.slice(10) : undefined;
+  // On the agent's own default the row is named for the model it runs; "Auto" means the agent did not say, so the
+  // trigger shows the agent's logo alone.
+  const shownModel = model || autoOn ? modelLabel : modelLabel === "Auto" ? undefined : modelLabel;
 
   const close = (returnFocus: boolean) => {
     setOpen(false);
@@ -336,23 +343,15 @@ export function AgentModelPicker({
           setOpen(true);
         }}
       >
-        {autoOn ? (
-          <Icon name="sparkle" size={14} />
-        ) : (
-          <ModelMark id={model} label={modelLabel} agent={provider} size={14} />
-        )}
-        {/* "Agent · Model" in one label; the model part is left out while the agent picks its own. */}
-        <span className="picker-trigger-label">
-          <span className="composer-model-agent">{own.name}</span>
-          {shownModel ? (
-            <>
-              <span className="composer-model-dot" aria-hidden="true">
-                ·
-              </span>
-              <span className="composer-model-name">{shownModel}</span>
-            </>
-          ) : null}
+        {/* The agent's logo and the model's name; the name is left out while the agent picks its own model. */}
+        <span className="composer-model-mark" aria-hidden="true">
+          {autoOn ? <Icon name="sparkle" size={14} /> : <ProviderMark provider={provider ?? ""} size={14} />}
         </span>
+        {shownModel ? (
+          <span className="picker-trigger-label">
+            <span className="composer-model-name">{shownModel}</span>
+          </span>
+        ) : null}
         <Icon name="chevronDown" size={12} className="picker-chevron" />
       </button>
       {open

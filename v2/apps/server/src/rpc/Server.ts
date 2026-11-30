@@ -1097,6 +1097,11 @@ export class RpcServer {
   /** Image bytes are written to disk before dispatch; the command that reaches the event log carries only paths. */
   private async storeAttachments(request: RpcRequest): Promise<RpcRequest> {
     const command = request.command;
+    if (command.type === "thread.show") {
+      if (!command.image) return request;
+      const [image] = await storeThreadAttachments(this.attachmentsDir, command.threadId, [command.image]);
+      return { ...request, command: { ...command, image } };
+    }
     if (command.type !== "thread.send" && command.type !== "thread.queue") return request;
     if (!command.attachments || command.attachments.length === 0) return request;
     const attachments = await storeThreadAttachments(this.attachmentsDir, command.threadId, command.attachments);

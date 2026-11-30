@@ -3,8 +3,8 @@ import { createPortal } from "react-dom";
 
 import { scrollMovesAnchor, useAnchoredPlacement } from "../ui/anchoredPopup.js";
 import { Icon } from "../ui/Icon.js";
+import { ReasoningKnob } from "./ReasoningKnob.js";
 import { EffortDial } from "./ReasoningMeter.js";
-import { ReasoningTrack } from "./ReasoningTrack.js";
 import { reasoningHint, reasoningLabel } from "./reasoning.js";
 
 /**
@@ -199,7 +199,7 @@ export function EffortSlider({
                   </button>
                 ) : null}
               </div>
-              <ReasoningTrack
+              <ReasoningKnob
                 levels={levels}
                 index={index}
                 label={reasoningLabel}

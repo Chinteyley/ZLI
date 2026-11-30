@@ -272,6 +272,41 @@ export function triggerLabel(trigger: RoutineProjection["trigger"]): string {
   }
 }
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/**
+ * A routine's trigger cut down for a list row: a short tag and, for a fixed-time schedule, the time. The full
+ * wording stays in triggerLabel.
+ */
+export function triggerParts(trigger: RoutineProjection["trigger"]): { tag: string; time?: string } {
+  switch (trigger.kind) {
+    case "ci_failed":
+      return { tag: "CI fails" };
+    case "review_requested":
+      return { tag: "Review" };
+    case "issue_labeled":
+      return { tag: "Label" };
+    case "schedule": {
+      const [minute = "", hour = "", dayOfMonth = "", month = "", day = ""] = trigger.cron.trim().split(/\s+/u);
+      const time =
+        /^\d{1,2}$/u.test(hour) && /^\d{1,2}$/u.test(minute) ? `${Number(hour)}:${minute.padStart(2, "0")}` : undefined;
+      const tag =
+        dayOfMonth !== "*" || month !== "*"
+          ? "Custom"
+          : hour === "*"
+            ? "Hourly"
+            : day === "*"
+              ? "Daily"
+              : day === "1-5"
+                ? "Weekdays"
+                : /^[0-7]$/u.test(day)
+                  ? (WEEKDAYS[Number(day)] ?? "Custom")
+                  : "Custom";
+      return time ? { tag, time } : { tag };
+    }
+  }
+}
+
 /** A buddy as a file people can share. Never chat history, tokens or project paths. */
 export const BuddyFile = z.object({
   zli: z.literal("buddy"),

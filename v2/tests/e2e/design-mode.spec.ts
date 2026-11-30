@@ -14,6 +14,7 @@ import {
   openNewAgentOptions,
   togglePanel,
   V2_ROOT,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 const execFileAsync = promisify(execFile);
@@ -66,9 +67,9 @@ test("annotates the page, sends the annotations to a chat agent in one message, 
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("design");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
+    await waitForWorktreeReady(page, "design");
+    // The design worktree's chat: its row names the branch once the agent is in it.
     const worktree = page.getByRole("button", { name: /design/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
 
     await openNewAgentOptions(page);
     const newAgent = page.getByRole("dialog", { name: "New agent" });

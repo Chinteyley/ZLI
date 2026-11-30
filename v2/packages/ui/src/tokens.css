@@ -4,10 +4,10 @@
  */
 :root {
   /*
-   * Colors. These are the Midnight theme, the default; themes.ts holds every theme and applies the
-   * chosen one over these on the root element. A test keeps this block equal to Midnight.
+   * Colors. These are the Daylight theme, the default; themes.ts holds every theme and applies the
+   * chosen one over these on the root element. A test keeps this block equal to Daylight.
    */
-  --zli-scheme: dark;
+  --zli-scheme: light;
   color-scheme: var(--zli-scheme);
 
   /*
@@ -15,83 +15,99 @@
    * gutters between work panels. Work panels (tiles, the drawer, the side panel) are islands of
    * --zli-surface on it, so tone separates regions and borders can stay faint.
    */
-  --zli-canvas: #171717;
-  --zli-sidebar: #171717;
-  --zli-surface: #212121;
-  --zli-raised: #2a2a2a;
-  --zli-overlay: #303030;
+  --zli-canvas: #ececeb;
+  --zli-sidebar: #ececeb;
+  --zli-surface: #ffffff;
+  --zli-raised: #f5f5f4;
+  --zli-overlay: #ffffff;
   /* Equals the terminal theme's background so a terminal blends into its tile. */
-  --zli-terminal: #212121;
+  --zli-terminal: #ffffff;
   /* Sunken wells for fields, code, and logs, on any surface. */
-  --zli-well: rgba(0, 0, 0, .22);
+  --zli-well: rgba(0, 0, 0, .035);
 
   /* Interaction fills drawn over any surface. */
-  --zli-hover: rgba(255, 255, 255, 0.055);
-  --zli-active: rgba(255, 255, 255, 0.09);
-  --zli-pressed: rgba(255, 255, 255, 0.12);
+  --zli-hover: rgba(0, 0, 0, 0.045);
+  --zli-active: rgba(0, 0, 0, 0.075);
+  --zli-pressed: rgba(0, 0, 0, 0.1);
 
   /* Hairlines. */
-  --zli-border: rgba(255, 255, 255, 0.06);
-  --zli-border-strong: rgba(255, 255, 255, 0.1);
-  --zli-border-hover: rgba(255, 255, 255, 0.17);
+  --zli-border: rgba(0, 0, 0, 0.08);
+  --zli-border-strong: rgba(0, 0, 0, 0.13);
+  --zli-border-hover: rgba(0, 0, 0, 0.22);
 
   /*
    * Text. Each step keeps WCAG AA (4.5:1) on every surface above, including --zli-overlay.
    * --zli-disabled is only for disabled controls and decorative glyphs, never for readable copy.
    */
-  --zli-text: #ececec;
-  --zli-muted: #b4b4b4;
-  --zli-dim: #a0a0a0;
-  --zli-disabled: #5f5f5f;
+  --zli-text: #161616;
+  --zli-muted: #55554f;
+  --zli-dim: #62625d;
+  --zli-disabled: #a8a8a3;
 
   /* The one accent: primary actions, focus, and the selected agent. */
-  --zli-accent: #4a6fdc;
-  --zli-accent-hover: #5f80e3;
-  --zli-accent-pressed: #3f60c4;
+  --zli-accent: #2f5fe0;
+  --zli-accent-hover: #2551c8;
+  --zli-accent-pressed: #1f45ad;
   --zli-accent-ink: #ffffff;
-  --zli-accent-soft: rgba(74, 111, 220, 0.14);
-  --zli-accent-line: rgba(95, 128, 227, 0.6);
-  --zli-accent-edge: rgba(95, 128, 227, 0.42);
-  --zli-focus: rgba(95, 128, 227, 0.9);
-  --zli-selection: rgba(74, 111, 220, 0.38);
-  --zli-scrollbar: rgba(255, 255, 255, 0.12);
-  --zli-active-line: rgba(255, 255, 255, 0.035);
+  --zli-accent-soft: rgba(47, 95, 224, 0.1);
+  --zli-accent-line: rgba(37, 81, 200, 0.6);
+  --zli-accent-edge: rgba(37, 81, 200, 0.5);
+  --zli-focus: rgba(37, 81, 200, 0.9);
+  --zli-selection: rgba(47, 95, 224, 0.24);
+  --zli-scrollbar: rgba(0, 0, 0, 0.18);
+  --zli-active-line: rgba(0, 0, 0, 0.03);
 
   /* Status colors carry process and Git meaning only. */
-  --zli-blue: #a3b8f0;
-  --zli-green: #57c487;
-  --zli-amber: #e3b45f;
-  --zli-red: #ef7b7b;
-  --zli-blue-soft: rgba(163, 184, 240, 0.13);
-  --zli-green-soft: rgba(87, 196, 135, 0.13);
-  --zli-amber-soft: rgba(227, 180, 95, 0.13);
-  --zli-red-soft: rgba(239, 123, 123, 0.13);
-  --zli-red-line: rgba(239, 123, 123, 0.32);
+  --zli-blue: #3b6fd8;
+  --zli-green: #2f9e44;
+  --zli-amber: #b7791f;
+  --zli-red: #e03131;
+  --zli-blue-soft: rgba(59, 111, 216, 0.13);
+  --zli-green-soft: rgba(47, 158, 68, 0.13);
+  --zli-amber-soft: rgba(183, 121, 31, 0.13);
+  --zli-red-soft: rgba(224, 49, 49, 0.13);
+  --zli-red-line: rgba(224, 49, 49, 0.32);
   /* Text on the soft fills above. */
-  --zli-green-ink: #a3e0bb;
-  --zli-amber-ink: #efd6a6;
-  --zli-red-ink: #f5c0c0;
-  --zli-amber-line: rgba(227, 180, 95, 0.32);
-  --zli-purple: #b48cf0;
-  --zli-purple-soft: rgba(180, 140, 240, 0.13);
-  --zli-danger: #c2413f;
-  --zli-danger-hover: #d14d4b;
+  --zli-green-ink: #14532d;
+  --zli-amber-ink: #78350f;
+  --zli-red-ink: #7f1d1d;
+  --zli-amber-line: rgba(183, 121, 31, 0.32);
+  --zli-purple: #6d28d9;
+  --zli-purple-soft: rgba(109, 40, 217, 0.13);
+  --zli-danger: #c62828;
+  --zli-danger-hover: #b01f1f;
 
   /* Code: the editor, Markdown code blocks, and diffs. */
-  --zli-syntax-keyword: #b3a6dc;
-  --zli-syntax-string: #a3c49a;
-  --zli-syntax-regexp: #d3a283;
-  --zli-syntax-number: #d8b67e;
-  --zli-syntax-comment: #6a6a6a;
-  --zli-syntax-function: #8fb0e3;
-  --zli-syntax-type: #80bfb8;
-  --zli-syntax-property: #a9bad6;
-  --zli-syntax-variable: #dcdcdc;
-  --zli-syntax-operator: #a3a3a3;
-  --zli-syntax-punctuation: #8a8a8a;
-  --zli-syntax-heading: #e6e6e6;
-  --zli-syntax-deleted: #de8f8f;
-  --zli-syntax-invalid: #ec7272;
+  --zli-syntax-keyword: #7c3aed;
+  --zli-syntax-string: #15803d;
+  --zli-syntax-regexp: #b45309;
+  --zli-syntax-number: #a16207;
+  --zli-syntax-comment: #8a8a94;
+  --zli-syntax-function: #1d4ed8;
+  --zli-syntax-type: #0f766e;
+  --zli-syntax-property: #475a7a;
+  --zli-syntax-variable: #27272a;
+  --zli-syntax-operator: #52525b;
+  --zli-syntax-punctuation: #71717a;
+  --zli-syntax-heading: #18181b;
+  --zli-syntax-deleted: #b91c1c;
+  --zli-syntax-invalid: #dc2626;
+
+  /* Cards, glass, ticks and primary pills (see themes.ts). */
+  --zli-card: #ffffff;
+  --zli-primary: #161616;
+  --zli-primary-hover: #2e2e2e;
+  --zli-primary-ink: #ececeb;
+  --zli-working: #2f5fe0;
+  --zli-working-soft: rgba(47, 95, 224, 0.1);
+  --zli-tick-off: #e3e3e0;
+  --zli-glass: rgba(255, 255, 255, .72);
+  --zli-glass-strong: rgba(255, 255, 255, .86);
+  --zli-glass-edge: rgba(255, 255, 255, .9);
+  --zli-scrim: rgba(20, 20, 20, .16);
+  --zli-shadow-card: 0 0 0 1px rgba(0, 0, 0, .04), 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px -10px rgba(0, 0, 0, .1);
+  --zli-shadow-block: 0 0 0 1px rgba(0, 0, 0, .06);
+  --zli-shadow-float: 0 0 0 1px rgba(0, 0, 0, .05), 0 2px 4px rgba(0, 0, 0, .04), 0 18px 40px -12px rgba(0, 0, 0, .18);
 
   /* Spacing: a 4px scale. */
   --zli-space-0-5: 2px;
@@ -150,16 +166,20 @@
   --zli-radius-lg: 12px;
   --zli-radius-xl: 16px;
   --zli-radius-pill: 999px;
+  /* The main work card and floating panels. */
+  --zli-radius-card: 14px;
+  /* Frosted surfaces: menus, popovers, the palette, toasts. */
+  --zli-blur: 18px;
 
   /*
    * Elevation: popovers and dialogs only. Islands sit flat on the canvas.
    * The top highlight is the light edge raised controls and floating surfaces catch.
    */
-  --zli-highlight: inset 0 1px 0 rgba(255, 255, 255, .055);
-  --zli-shadow-pop: 0 0 0 1px rgba(0, 0, 0, .5), 0 12px 32px -8px rgba(0, 0, 0, .7);
+  --zli-highlight: inset 0 1px 0 rgba(255, 255, 255, .7);
+  --zli-shadow-pop: 0 0 0 1px rgba(0, 0, 0, .08), 0 12px 32px -8px rgba(0, 0, 0, .18);
   /* The soft drop under the chat composer. */
-  --zli-shadow-lift: 0 14px 32px -18px rgba(0, 0, 0, .8);
-  --zli-shadow-dialog: 0 0 0 1px rgba(0, 0, 0, .55), 0 32px 80px -20px rgba(0, 0, 0, .85);
+  --zli-shadow-lift: 0 14px 32px -18px rgba(0, 0, 0, .22);
+  --zli-shadow-dialog: 0 0 0 1px rgba(0, 0, 0, .08), 0 32px 80px -20px rgba(0, 0, 0, .3);
 
   /* Motion. Fast for hover, color, and opacity; base for movement, size, and entrances. */
   --zli-ease: cubic-bezier(.22, 1, .36, 1);

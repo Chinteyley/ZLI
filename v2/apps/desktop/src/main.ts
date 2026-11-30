@@ -84,7 +84,7 @@ import { registerMobileAccess } from "./remote/electronMobileAccess.js";
 import { ensureDesktopDaemon, shutdownDesktopDaemon } from "./runtime/DesktopDaemon.js";
 import { EnvironmentProcess } from "./runtime/EnvironmentProcess.js";
 import { ensureScratchFolder } from "./scratch/ScratchFolder.js";
-import { shouldOpenExternal, withRendererPolicy } from "./security/NavigationPolicy.js";
+import { shouldOpenExternal, visualFrameResponse, withRendererPolicy } from "./security/NavigationPolicy.js";
 import { presenceSettings, registerPresenceIpc } from "./security/presenceSettings.js";
 import {
   handOffKey,
@@ -202,6 +202,8 @@ async function main(): Promise<void> {
   if (dockIcon) app.dock?.setIcon(dockIcon);
   const rendererRoot = process.env.ZLI_RENDERER_ROOT ?? defaultRendererRoot();
   protocol.handle("zli-v2", async (request) => {
+    const frame = visualFrameResponse(request.url);
+    if (frame) return frame;
     const asset = resolveAppAsset(rendererRoot, request.url);
     if (!asset) return new Response("Not found", { status: 404 });
     return withRendererPolicy(await net.fetch(pathToFileURL(asset).toString()));

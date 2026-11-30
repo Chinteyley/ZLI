@@ -37,26 +37,6 @@
 .chat-queue-index { flex: 0 0 auto; min-width: 12px; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-xs); text-align: right; }
 .chat-queue-text { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .chat-queue-meta { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; color: var(--zli-muted); font-size: var(--zli-text-xs); }
-.chat-request { display: flex; flex-direction: column; border: 1px solid var(--zli-amber-line); }
-.chat-request-title { display: inline-flex; align-items: center; font-size: var(--zli-text-sm); }
-.chat-request-head { display: flex; align-items: center; justify-content: space-between; gap: var(--zli-space-2); }
-.chat-request-count { color: var(--zli-muted); font-size: var(--zli-text-xs); white-space: nowrap; }
-.chat-request-heading { margin: 0; color: var(--zli-text); font-size: var(--zli-text-sm); font-weight: 600; }
-.chat-request-fields { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--zli-space-1-5) var(--zli-space-3); margin: 0; }
-.chat-request-field { display: contents; }
-.chat-request-field dt { color: var(--zli-muted); font-size: var(--zli-text-xs); line-height: 1.6; }
-.chat-request-field dd { max-height: 120px; margin: 0; overflow: auto; color: var(--zli-text); font-size: var(--zli-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
-.chat-request-field dd.is-mono { font-family: var(--zli-mono); font-size: var(--zli-text-xs); line-height: 1.6; }
-.chat-request-form { display: flex; flex-direction: column; gap: var(--zli-space-3); }
-.chat-request-question { display: flex; flex-direction: column; gap: var(--zli-space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
-.chat-request-question legend { display: flex; flex-direction: column; padding: 0; color: var(--zli-text); }
-.chat-request-options { display: flex; flex-direction: column; }
-.chat-request-option { display: flex; cursor: default; }
-.chat-request-option input { margin: 3px 0 0; accent-color: var(--zli-accent); }
-.chat-request-option > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.chat-request-option-label { color: var(--zli-text); font-size: var(--zli-text-sm); }
-.chat-request-option-detail { color: var(--zli-muted); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
-.chat-request-actions { display: flex; flex-wrap: wrap; gap: var(--zli-space-2); }
 .chat-ended { display: flex; align-items: center; gap: var(--zli-space-3); padding: var(--zli-space-2-5) var(--zli-space-2-5) var(--zli-space-2-5) var(--zli-space-4); border: 1px solid var(--zli-border-strong); border-radius: var(--zli-radius-lg); background: var(--zli-raised); }
 .chat-ended > svg { color: var(--zli-dim); }
 /* Amber, not red: nothing failed yet, the agent only needs a login before the first message. */
@@ -102,9 +82,7 @@
 .step-row { display: flex; max-width: 100%; align-items: center; gap: var(--zli-space-2); min-height: 28px; padding: 0 var(--zli-space-2) 0 var(--zli-space-1-5); margin-left: calc(-1 * var(--zli-space-1-5)); border: 0; border-radius: var(--zli-radius-sm); background: transparent; color: var(--zli-text); cursor: default; font-size: var(--zli-text-sm); text-align: left; transition: background-color var(--zli-duration-fast) var(--zli-ease); }
 .step-row:disabled, .step-row.is-static { cursor: default; }
 button.step-row:hover:not(:disabled) { background: var(--zli-hover); }
-.step-icon { flex: 0 0 auto; color: var(--zli-muted); }
 .step-verb { flex: 0 0 auto; color: var(--zli-text); white-space: nowrap; }
-.step.is-completed .step-icon { color: var(--zli-dim); }
 .step-muted { min-width: 0; overflow: hidden; color: var(--zli-dim); text-overflow: ellipsis; white-space: nowrap; }
 .step-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .step-title.is-mono { font-family: var(--zli-mono); font-size: var(--zli-text-xs); }
@@ -379,7 +357,7 @@ svg.permission-icon.is-full-access, .composer-footer .picker-trigger > svg.permi
 /* The level is the headline and the model it applies to sits under it. One thick pill runs from least to most
    thinking; the blue fill ends under the knob, and the knob carries the same rising bars as the chip in the
    message box, so the two read as one control. Each level's name sits under its stop and can be clicked. */
-/* Effort: a black popup with the effort track (ReasoningTrack) under a one-line header. */
+/* Effort: a popup with the reasoning knob (ReasoningKnob) under a one-line header. */
 .effort-popup { position: fixed; z-index: calc(var(--zli-z-dialog) + 1); width: 280px; padding: 12px 12px 14px; border: 1px solid color-mix(in srgb, var(--zli-border-strong) 70%, transparent); border-radius: var(--zli-radius-xl); background: var(--zli-overlay); box-shadow: var(--zli-highlight), var(--zli-shadow-pop); color: var(--zli-text); transform-origin: bottom right; animation: picker-in var(--zli-duration-base) var(--zli-ease) both; user-select: none; }
 .effort-popup[data-side="bottom"] { transform-origin: top right; }
 .effort-head { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 2px; }
@@ -387,7 +365,6 @@ svg.permission-icon.is-full-access, .composer-footer .picker-trigger > svg.permi
 .effort-reset { display: grid; width: 22px; height: 22px; flex: 0 0 auto; place-items: center; padding: 0; border: 0; border-radius: var(--zli-radius-pill); background: transparent; color: var(--zli-muted); cursor: default; animation: zli-fade-in var(--zli-duration-fast) var(--zli-ease) both; }
 .effort-reset:hover { background: var(--zli-hover); color: var(--zli-text); }
 .effort-reset:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
-.effort-popup .rt-root { margin-top: 10px; }
 .effort-hint { margin: 10px 2px 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: 1.45; }
 @media (prefers-reduced-motion: reduce) { .effort-popup, .effort-reset { animation: none; transition: none; } }
 
@@ -410,12 +387,17 @@ svg.permission-icon.is-full-access, .composer-footer .picker-trigger > svg.permi
 
 /* The steps of an earlier turn, folded into one line that says what the agent did. */
 .turn-fold { display: flex; flex-direction: column; }
-.turn-fold-row { display: inline-flex; max-width: 100%; height: 26px; align-items: center; align-self: flex-start; gap: 6px; margin-left: -6px; padding: 0 var(--zli-space-2) 0 6px; border: 0; border-radius: var(--zli-radius-sm); background: transparent; color: var(--zli-dim); cursor: default; font: inherit; font-size: var(--zli-text-sm); transition: background-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease); }
+.turn-fold-row { display: flex; width: 100%; min-width: 0; height: 30px; align-items: center; gap: 8px; margin-left: -8px; padding: 0 8px; border: 0; border-radius: var(--zli-radius-md); background: transparent; color: var(--zli-dim); cursor: default; font: inherit; font-size: var(--zli-text-sm); text-align: left; transition: background-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease); }
 .turn-fold-row:hover, .turn-fold.is-open > .turn-fold-row { color: var(--zli-muted); }
 .turn-fold-row:hover { background: var(--zli-hover); }
 .turn-fold-chevron { flex: 0 0 auto; transition: transform var(--zli-duration-fast) var(--zli-ease); }
 .turn-fold-row[aria-expanded="true"] .turn-fold-chevron { transform: rotate(90deg); }
-.turn-fold-summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn-fold-summary { min-width: 0; flex: 0 1 auto; overflow: hidden; color: var(--zli-dim); text-overflow: ellipsis; white-space: nowrap; }
+.turn-fold-row::after { min-width: 16px; height: 1px; flex: 1; order: 3; background: var(--zli-border); content: ""; }
+.turn-fold-chevron { order: 4; }
+.turn-fold > .turn-fold-row .turn-fold-time { flex: 0 0 auto; color: var(--zli-muted); font-size: var(--zli-text-sm); font-weight: 500; }
+.turn-fold > .turn-fold-row .turn-fold-time::before { content: none; }
+.turn-fold-row:hover .turn-fold-time, .turn-fold.is-open .turn-fold-time { color: var(--zli-text); }
 .turn-fold-body { display: flex; flex-direction: column; gap: var(--zli-space-4); margin: var(--zli-space-2) 0 var(--zli-space-1) 5px; padding-left: var(--zli-space-4); border-left: 1px solid var(--zli-border); }
 
 /* The way back to the end of the chat, shown once the person scrolls up. */
@@ -674,11 +656,7 @@ span.room-person-chip { color: var(--zli-muted); }
 .plan-card-toggle:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -2px; }
 .plan-card-done { flex: 0 0 auto; color: var(--zli-green); }
 .plan-card-now { min-width: 0; flex: 1; overflow: hidden; color: var(--zli-muted); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.plan-card-steps { display: inline-flex; flex: 0 0 auto; gap: 3px; }
-.plan-card-tick { width: 10px; height: 3px; border-radius: 2px; background: var(--zli-border-strong); transition: background-color var(--zli-duration-base) var(--zli-ease); }
-.plan-card-tick.is-completed { background: var(--zli-muted); }
-.plan-card-tick.is-in_progress { background: var(--zli-accent); }
-.plan-card.is-done .plan-card-tick { background: var(--zli-green); opacity: .7; }
+.plan-card-steps { flex: 0 0 auto; }
 .plan-card-count { min-width: 26px; flex: 0 0 auto; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; text-align: right; }
 .plan-card-chevron { flex: 0 0 auto; color: var(--zli-dim); transition: transform var(--zli-duration-fast) var(--zli-ease); }
 .plan-card-toggle[aria-expanded="true"] .plan-card-chevron { transform: rotate(180deg); }
@@ -890,30 +868,47 @@ span.room-person-chip { color: var(--zli-muted); }
 .trace-link:hover, .trace-link:focus-visible { color: var(--zli-text); text-decoration-color: currentColor; }
 .trace-copy { position: absolute; top: -2px; right: 0; opacity: 0; transition: opacity var(--zli-duration-fast) var(--zli-ease); }
 
-/* Context meter: a ring that fills with the context window, amber only when nearly full. */
-.composer-context { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--zli-radius-pill); background: none; color: var(--zli-muted); cursor: default; }
-.composer-context:hover, .composer-context:focus-visible { background: var(--zli-hover); color: var(--zli-text); }
-.composer-context.is-full { color: var(--zli-amber); }
-.context-ring-track, .context-ring-fill { fill: none; stroke-width: 1.75; }
-.context-ring-track { stroke: var(--zli-border-strong); }
-.context-ring-fill { stroke: currentColor; stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset var(--zli-duration-base) var(--zli-ease); }
-.context-popup { position: fixed; z-index: calc(var(--zli-z-dialog) + 1); min-width: 168px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--zli-border-strong) 70%, transparent); border-radius: var(--zli-radius-md); background: var(--zli-overlay); box-shadow: var(--zli-highlight), var(--zli-shadow-pop); color: var(--zli-text); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; pointer-events: none; animation: picker-in var(--zli-duration-fast) var(--zli-ease) both; }
+/* Context meter: a small ring that fills with the context window (green, amber from 80%, red when full) and the
+   share beside it in tiny mono. Its popup is frosted glass with the share in big type and a tick bar under it. */
+.composer-context { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 5px; height: 22px; margin-left: 4px; padding: 0 6px 0 4px; border: 0; border-radius: var(--zli-radius-pill); background: none; color: var(--zli-muted); cursor: default; font-family: var(--zli-mono); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.composer-context:hover, .composer-context:focus-visible, .composer-context[aria-expanded="true"] { background: var(--zli-hover); color: var(--zli-text); }
+.composer-context:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 0; }
+.context-ring { flex: 0 0 auto; }
+.context-ring-off, .context-ring-fill { fill: none; stroke-width: 2.5; }
+.context-ring-off { stroke: var(--zli-tick-off); }
+.context-ring-fill { stroke: var(--zli-green); stroke-linecap: round; transition: stroke-dasharray var(--zli-duration-base) var(--zli-ease); }
+.composer-context.is-warn .context-ring-fill { stroke: var(--zli-amber); }
+.composer-context.is-full .context-ring-fill { stroke: var(--zli-red); }
+.composer-context.is-warn .context-meter-label { color: var(--zli-amber-ink, var(--zli-amber)); }
+.composer-context.is-full .context-meter-label { color: var(--zli-red); }
+.context-popup { position: fixed; z-index: calc(var(--zli-z-dialog) + 1); width: 240px; padding: 12px 14px; color: var(--zli-text); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; pointer-events: none; animation: picker-in var(--zli-duration-fast) var(--zli-ease) both; }
 .context-popup-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--zli-space-3); }
-.context-popup-title { color: var(--zli-muted); }
-.context-popup-percent { font-size: var(--zli-text-sm); }
-.context-popup-percent.is-full { color: var(--zli-amber); }
-.context-popup-tokens { margin: 2px 0 0; color: var(--zli-muted); font-family: var(--zli-mono); }
-.context-popup-section { margin: var(--zli-space-2) 0 2px; padding-top: var(--zli-space-2); border-top: 1px solid var(--zli-border); color: var(--zli-dim); }
-.context-popup-turn { display: grid; gap: 1px; margin: 0; }
+.context-popup-title { color: var(--zli-muted); font-weight: 500; }
+.context-popup-percent { color: var(--zli-text); font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+.context-popup-unit { color: var(--zli-dim); font-size: var(--zli-text-xs); font-weight: 400; letter-spacing: 0; }
+.context-popup.is-warn .context-popup-percent { color: var(--zli-amber-ink, var(--zli-amber)); }
+.context-popup.is-full .context-popup-percent { color: var(--zli-red); }
+.context-popup-tokens { margin: 4px 0 0; color: var(--zli-muted); font-family: var(--zli-mono); font-size: 11px; }
+.context-popup-ticks { margin-top: var(--zli-space-2); }
+.context-popup.is-warn .context-popup-ticks { --c: var(--zli-amber); }
+.context-popup.is-full .context-popup-ticks { --c: var(--zli-red); }
+.context-popup-section { display: flex; justify-content: space-between; gap: var(--zli-space-2); margin: var(--zli-space-2-5) 0 4px; padding-top: var(--zli-space-2); border-top: 1px solid var(--zli-border); color: var(--zli-dim); }
+.context-popup-total { font-family: var(--zli-mono); font-size: 11px; }
+.context-popup-turn { display: grid; gap: 2px; margin: 0; }
 .context-popup-row { display: flex; justify-content: space-between; gap: var(--zli-space-3); }
-.context-popup-row dt { color: var(--zli-muted); }
-.context-popup-row dd { margin: 0; font-family: var(--zli-mono); }
+.context-popup-row dt { display: inline-flex; align-items: center; gap: 6px; color: var(--zli-muted); }
+.context-popup-row dd { display: inline-flex; gap: 8px; margin: 0; font-family: var(--zli-mono); font-size: 11px; }
+.context-popup-share { width: 30px; color: var(--zli-dim); text-align: right; }
+.context-popup-dot { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; }
+.context-popup-dot.is-cached { background: var(--zli-blue); }
+.context-popup-dot.is-uncached { background: var(--zli-amber); }
+.context-popup-dot.is-output { background: var(--zli-green); }
 .context-popup-cache { margin: var(--zli-space-2) 0 0; padding-top: var(--zli-space-2); border-top: 1px solid var(--zli-border); color: var(--zli-muted); }
-.context-popup-note { max-width: 220px; margin: var(--zli-space-2) 0 0; color: var(--zli-amber-ink); line-height: var(--zli-leading-normal); }
+.context-popup-note { margin: var(--zli-space-2) 0 0; color: var(--zli-amber-ink); line-height: var(--zli-leading-normal); }
 .context-popup.is-interactive { pointer-events: auto; }
-.context-popup-compact { margin-top: var(--zli-space-2); padding-top: var(--zli-space-2); border-top: 1px solid var(--zli-border); }
-.context-popup-compact .context-popup-cache { max-width: 220px; margin-top: var(--zli-space-1); padding-top: 0; border-top: 0; line-height: var(--zli-leading-normal); }
-@media (prefers-reduced-motion: reduce) { .context-popup { animation: none; } .context-ring-fill, .trace-chevron, .step-copy, .trace-copy { transition: none; } }
+.context-popup-compact { display: flex; flex-direction: column; align-items: flex-start; gap: var(--zli-space-1); margin-top: var(--zli-space-2-5); padding-top: var(--zli-space-2-5); border-top: 1px solid var(--zli-border); }
+.context-popup-compact .context-popup-cache { margin-top: 0; padding-top: 0; border-top: 0; color: var(--zli-dim); line-height: var(--zli-leading-normal); }
+@media (prefers-reduced-motion: reduce) { .context-popup { animation: none; } .trace-chevron, .step-copy, .trace-copy { transition: none; } }
 
 /* Thinking: a row of its own. While it streams it stays open, dim and small, pinned to its newest line with the
    older lines fading out above; done, it folds to how long it took. */
@@ -988,37 +983,7 @@ button.thought-row:hover .thought-label { color: var(--zli-muted); }
 .chat-start-issue:hover { background: var(--zli-hover); color: var(--zli-text); }
 .chat-start-issue:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
 
-/* Questions asked one at a time: a count and a dot per question, the current one wide, answered ones lit. */
-.chat-request-steps { display: flex; align-items: center; justify-content: space-between; gap: var(--zli-space-3); }
-.chat-request-step-count { color: var(--zli-dim); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; }
-.chat-request-step-dots { display: flex; align-items: center; gap: 4px; }
-.chat-request-step-dot { width: 5px; height: 5px; border-radius: var(--zli-radius-pill); background: var(--zli-border-strong); transition: width var(--zli-duration-base) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease); }
-.chat-request-step-dot.is-done { background: var(--zli-muted); }
-.chat-request-step-dot.is-current { width: 14px; background: var(--zli-text); }
-.chat-request-form .chat-request-question { animation: request-step-in var(--zli-duration-base) var(--zli-ease) both; }
-@keyframes request-step-in { from { opacity: 0; transform: translateX(8px); } }
-@media (prefers-reduced-motion: reduce) { .chat-request-form .chat-request-question { animation: none; } .chat-request-step-dot { transition: none; } }
 
-/* The question and approval card, calm: a dark card with a hairline, a small amber pulse for "needs you",
-   choices as rows that take a check when picked, and the buttons at the right. */
-.chat-request { gap: var(--zli-space-3); padding: 14px 16px; border-color: var(--zli-border-strong); border-radius: var(--zli-radius-xl); background: var(--zli-raised); box-shadow: var(--zli-highlight); }
-.chat-request-title { gap: 8px; color: var(--zli-text); font-weight: 500; }
-.chat-request-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--zli-amber); box-shadow: 0 0 0 0 color-mix(in srgb, var(--zli-amber) 45%, transparent); animation: request-pulse 2s ease-out infinite; }
-@keyframes request-pulse { 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
-.chat-request-question legend { gap: 4px; margin-bottom: var(--zli-space-3); font-size: var(--zli-text-base); font-weight: 500; line-height: 1.4; }
-.chat-request-question-header { color: var(--zli-dim); font-size: var(--zli-text-xs); font-weight: 400; }
-.chat-request-options { gap: 6px; }
-.chat-request-option { align-items: center; gap: var(--zli-space-3); padding: 9px 12px; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); transition: border-color var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease); }
-.chat-request-option:hover { border-color: var(--zli-border-strong); background: var(--zli-hover); }
-.chat-request-option.is-picked { border-color: color-mix(in srgb, var(--zli-text) 55%, transparent); background: var(--zli-hover); }
-.chat-request-option:has(input:focus-visible) { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
-.chat-request-option > span { flex: 1; }
-.chat-request-option-check { flex: 0 0 auto; color: var(--zli-text); opacity: 0; transform: scale(.6); transition: opacity var(--zli-duration-fast) var(--zli-ease), transform var(--zli-duration-base) var(--zli-ease-spring); }
-.chat-request-option.is-picked .chat-request-option-check { opacity: 1; transform: none; }
-.chat-request-question .input { height: 36px; margin-top: 2px; border-color: var(--zli-border); border-radius: var(--zli-radius-lg); background: transparent; }
-.chat-request-actions { justify-content: flex-end; }
-.chat-request-steps { margin-bottom: var(--zli-space-1); }
-@media (prefers-reduced-motion: reduce) { .chat-request-pulse { animation: none; } }
 
 
 /* ---------- Agent A: dock and cards ---------- */
@@ -1030,8 +995,8 @@ button.thought-row:hover .thought-label { color: var(--zli-muted); }
 @keyframes chat-slot-in { from { opacity: 0; } }
 
 /* One card for everything that sits in or beside the conversation: a raised fill, a hairline, a 12px corner. */
-.chat-request, .chat-connector, .chat-queue, .chat-ended, .review-card, .follow-ups, .composer-tray.is-loose, .chat-note { border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-raised); box-shadow: none; }
-.chat-request, .chat-connector, .chat-ended { padding: var(--zli-space-3) 14px; }
+.chat-connector, .chat-queue, .chat-ended, .review-card, .follow-ups, .composer-tray.is-loose, .chat-note { border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-raised); box-shadow: none; }
+.chat-connector, .chat-ended { padding: var(--zli-space-3) 14px; }
 .chat-queue, .follow-ups { padding: var(--zli-space-1); }
 .chat-queue-head { padding: var(--zli-space-1) var(--zli-space-2) 2px; }
 .composer-tray { border-color: var(--zli-border); border-radius: var(--zli-radius-lg) var(--zli-radius-lg) 0 0; background: var(--zli-raised); }
@@ -1089,9 +1054,6 @@ button.thought-row:hover .thought-label { color: var(--zli-muted); }
 @media (prefers-reduced-motion: reduce) { .chat-slot { transition: none; } .chat-slot-item, .pr-chip.is-pending .pr-chip-dot { animation: none; } }
 
 /* ---------- Agent C: actions and plans ---------- */
-.chat-request-pager { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 2px; }
-.chat-request-pager .chat-request-count { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; }
-.chat-request-prev svg { transform: rotate(180deg); }
 .plan-card-actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-1); }
 .plan-card.is-approval .plan-card-label { padding-left: 6px; }
 
@@ -1196,3 +1158,252 @@ button.chat-context-tag:hover, button.chat-context-tag[aria-expanded="true"] { b
 .chat-context-tag-icon { flex: 0 0 auto; color: var(--zli-muted); }
 .chat-context-tag-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-context-text { max-width: 100%; max-height: 18rem; margin: var(--zli-space-1-5) 0 0; padding: var(--zli-space-2) var(--zli-space-2-5); overflow: auto; border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); background: var(--zli-surface); color: var(--zli-text); font-family: var(--zli-mono); font-size: var(--zli-text-xs); line-height: 1.5; white-space: pre; tab-size: 2; }
+
+/* ---------- Minimal redesign ----------
+   After the approved prototype (docs/superpowers/specs/2026-11-28-minimal-redesign.html): one 680px reading
+   column on the white work card, the agent's work as a run card (a light well holding white blocks), small
+   type with mono for counts, paths, and times, dot pills for state, and orange for "working". These rules
+   come last so they set the look over the older layers above. */
+
+/* The reading column. */
+.chat-view { --chat-column-max: 680px; }
+.chat-view:has(.turn-rail) { --chat-column-max: 720px; }
+.chat-log > .chat-column { gap: 18px; padding-top: 28px; }
+
+/* The person's message: a light bubble on the right with one tucked corner. */
+.chat-message-user { max-width: 78%; padding: 9px 13px; border-radius: 14px 14px 4px 14px; background: var(--zli-raised); }
+.chat-message-user p { line-height: 1.55; }
+
+/* The agent's prose, with inline code on the light well. */
+.markdown { line-height: 1.65; }
+.markdown :not(pre) > code { padding: 1px 5px; border-radius: 5px; background: var(--zli-raised); color: var(--zli-text); font-family: var(--zli-mono); font-size: calc(var(--zli-text-code) - .5px); }
+.markdown pre, .markdown .md-code, .markdown .md-code-block { border: 0; border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.markdown .md-code-block > .md-code { box-shadow: none; }
+
+/* The working line under the log: an orange dot, then what the agent is on, then the time in mono. */
+.chat-working { font-size: var(--zli-text-xs); }
+.chat-working::before { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: var(--zli-working); content: ""; }
+.chat-working-time { font-family: var(--zli-mono); font-size: 11px; }
+
+/* ---------- The run card ---------- */
+.chat-work.run-card { gap: 0; }
+.chat-message-user + .chat-work { margin-top: 0; }
+.run-card-head { position: relative; display: flex; min-width: 0; align-items: center; gap: 9px; min-height: 34px; padding: 6px 10px 8px; font-size: 12.5px; }
+.run-card-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--zli-green); }
+.run-card.is-running .run-card-dot { background: var(--zli-working); }
+.run-card-agent { flex: 0 0 auto; color: var(--zli-text); font-weight: 500; }
+.run-card-task { min-width: 0; overflow: hidden; color: var(--zli-muted); text-overflow: ellipsis; white-space: nowrap; }
+.run-card-pill { margin-left: auto; }
+/* A thin line along the header's foot fills with the plan; with no plan it sweeps to say "still going". */
+.run-card-line { position: absolute; right: 10px; bottom: 0; left: 10px; height: 1.5px; overflow: hidden; border-radius: 2px; background: var(--zli-tick-off); }
+.run-card-line > i { display: block; width: 0; height: 100%; background: var(--zli-working); transition: width var(--zli-duration-base) var(--zli-ease); }
+.run-card-line.is-unknown > i { width: 30%; animation: run-card-sweep 1.6s var(--zli-ease) infinite; }
+@keyframes run-card-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+.run-card-block { padding: 6px 4px; }
+.zli-well > .run-card-head + .zli-block { margin-top: 0; }
+.run-card-foot { display: flex; align-items: center; gap: 12px; padding: 8px 10px 5px; color: var(--zli-muted); font-family: var(--zli-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* Steps: a 15px round mark, the words, and the time in mono at the far right. */
+.run-card .step-list { gap: 0; }
+.run-card .step-row { width: 100%; min-height: 28px; gap: 10px; margin-left: 0; padding: 0 8px; border-radius: 7px; color: var(--zli-text); font-size: 12.5px; }
+.step-mark { display: inline-grid; width: 15px; height: 15px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: var(--zli-card); }
+.step-mark.is-completed { background: var(--zli-green); }
+.step-mark.is-failed { background: var(--zli-red); }
+.step-mark.is-denied { box-shadow: inset 0 0 0 1.5px var(--zli-border-strong); }
+.step-mark.is-running { border: 1.5px solid var(--zli-working); border-right-color: transparent; animation: step-mark-turn .9s linear infinite; }
+@keyframes step-mark-turn { to { transform: rotate(1turn); } }
+.run-card .step-verb, .run-card .step-title { color: var(--zli-text); }
+.run-card .step-muted { color: var(--zli-dim); }
+.run-card .step-title.is-mono { font-size: 12px; }
+.run-card .step-file { height: 20px; padding: 0 6px; border-radius: 5px; background: var(--zli-raised); font-size: 12px; }
+.run-card .step-counts { margin-left: 4px; padding-left: 0; border-left: 0; }
+.run-card .step-time { margin-left: auto; padding-left: var(--zli-space-2); color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; }
+.run-card .step-failed, .run-card .step-denied { margin-left: auto; }
+.run-card .step-failed + .step-time, .run-card .step-denied + .step-time { margin-left: 0; }
+/* What a step opens to lines up with its words, past the mark. */
+.run-card :is(.step-detail, .step-input, .step-pending, .source-chips) { margin-right: 8px; margin-left: 33px; }
+.run-card .step-detail { border: 0; border-radius: 8px; background: var(--zli-raised); }
+.run-card .step-children { margin: 0 0 var(--zli-space-1) 15px; padding-left: 18px; }
+.run-card .step-child { min-height: 24px; font-size: 12px; }
+/* Thinking keeps its chevron, sized to the mark so its words line up with the steps. */
+.run-card .step.is-reasoning > .thought-row { gap: 10px; }
+.run-card .thought-chevron { width: 15px; margin: 0; }
+.run-card .thought-row.is-static:not(:has(.thought-chevron))::before { width: 15px; flex: 0 0 auto; content: ""; }
+.run-card .thought-body { margin-left: 15px; padding-left: 18px; }
+/* The turn's changed files, when there is no checkpoint, sit flat in their own block. */
+.run-card .changed-files { border: 0; background: transparent; }
+.run-card .changed-files-header { height: 30px; padding: 0 4px 0 8px; border-bottom: 0; font-size: 12px; }
+.run-card .changed-files-list { padding: 0 0 2px; }
+.run-card .changed-files-list button { border-radius: 7px; }
+
+/* ---------- What a turn changed ---------- */
+.turn-changes { padding: 4px; border: 0; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.turn-changes-header { height: 34px; padding: 0 4px 0 10px; border-bottom: 0; font-size: 12.5px; }
+.turn-changes-header > svg { color: var(--zli-muted); }
+.turn-changes-block { padding: 4px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.turn-changes-list { padding: 0; }
+.turn-file { height: 30px; padding: 0 8px; border-radius: 7px; }
+.turn-file-path { gap: 0; }
+.turn-file-dir { flex: 0 1 auto; color: var(--zli-dim); font-size: 12px; }
+.turn-file-name { flex: 0 0 auto; max-width: 100%; color: var(--zli-text); font-size: 12px; }
+.turn-counts .is-add, .guest-work .is-add { color: var(--zli-green); }
+.turn-counts .is-del, .guest-work .is-del { color: var(--zli-red); }
+.turn-changes-toggle { width: 100%; margin: 0; padding: 0 8px; border-radius: 7px; }
+.turn-changes-more { padding: 4px 8px; }
+
+/* ---------- Cards in the chat: a light well, blocks inside, dot pills for state ---------- */
+.chat-connector, .chat-queue, .chat-ended, .review-card, .follow-ups, .composer-tray.is-loose, .chat-note, .guest-work {
+  border: 0; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border);
+}
+.chat-ended, .chat-connector { padding: 10px 10px 10px 14px; }
+.chat-note.is-limit { box-shadow: inset 0 0 0 1px var(--zli-amber-line); }
+.chat-ended-title, .chat-connector-title { font-size: 12.5px; font-weight: 500; }
+.chat-ended-detail, .chat-connector-detail { font-size: var(--zli-text-xs); }
+/* Up next: the title and a count badge in the well, each queued message on its own white card, its
+   buttons faint until the card is hovered or focused. */
+.chat-queue { padding: 4px; }
+.chat-queue-head { align-items: center; justify-content: flex-start; gap: 8px; min-height: 28px; padding: 2px 10px 4px; }
+.chat-queue-head .chat-queue-title { overflow: visible; color: var(--zli-text); font-size: 12.5px; font-weight: 500; }
+.chat-queue-head .chat-queue-count { display: inline-grid; min-width: 18px; height: 18px; flex: 0 0 auto; padding: 0 5px; place-items: center; border-radius: var(--zli-radius-pill); background: var(--zli-primary); color: var(--zli-primary-ink); font-family: var(--zli-mono); font-size: 10.5px; font-weight: 500; }
+.chat-queue-head .chat-queue-note { flex: 1 1 auto; min-width: 0; color: var(--zli-dim); font-size: 11.5px; text-align: right; }
+.chat-queue-list { gap: 3px; }
+.chat-queue-item { min-height: 36px; gap: 8px; padding: 4px 4px 4px 10px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.chat-queue-item:hover, .chat-queue-item:focus-within { background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border-strong); }
+.chat-queue-index { font-size: 11px; }
+.chat-queue-text { font-size: 13px; }
+.chat-queue-action { width: 26px; height: 26px; border-radius: 8px; color: var(--zli-muted); opacity: .55; transition: opacity var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease); }
+.chat-queue-item:hover .chat-queue-action, .chat-queue-item:focus-within .chat-queue-action { opacity: 1; }
+.chat-queue-action:hover:not(:disabled) { background: var(--zli-hover); color: var(--zli-text); }
+.chat-queue-item .chat-queue-action:disabled { opacity: .3; }
+.follow-ups { padding: 4px; }
+.follow-up { border-radius: 8px; font-size: 12.5px; }
+/* Another agent's copy: the head in the well, its files on a block, the notes and buttons under it. */
+.guest-work { gap: 0; padding: 4px; }
+.guest-work-head { min-height: 34px; padding: 4px 6px 6px 10px; }
+.guest-work-title { font-size: 12.5px; }
+.guest-work-totals { font-family: var(--zli-mono); font-size: 11px; }
+.guest-work-files { padding: 4px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.guest-work-file { height: 28px; padding: 0 8px; border-radius: 7px; }
+.guest-work-file > .is-add, .guest-work-file > .is-del { font-family: var(--zli-mono); font-size: 11px; }
+.guest-work-note, .guest-work-actions { padding: 8px 10px 4px; font-size: var(--zli-text-xs); }
+/* Review findings: a block per file. */
+.review-card { padding: 4px; }
+.review-card-head { padding: 4px 6px 6px 10px; border-bottom: 0; }
+.review-card-title { font-size: 12.5px; }
+.review-file { border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.review-file + .review-file { margin-top: 4px; border-top: 0; }
+/* The plan in the tray: its progress as ticks, the count in mono. */
+.plan-card-steps { width: 56px; }
+.plan-step-mark { width: 15px; height: 15px; margin-top: 2.5px; }
+.plan-step.is-completed .plan-step-mark { background: var(--zli-green); color: var(--zli-card); }
+.plan-step.is-completed .plan-step-mark > svg { width: 9px; height: 9px; }
+.plan-step.is-in_progress .plan-step-mark { border-color: var(--zli-working); border-right-color: transparent; }
+.plan-card.is-done .plan-card-steps { opacity: .8; }
+
+/* ---------- The message box ----------
+   A light well holds the white input block and, under it, a tray row for where the chat works, what it may
+   do, and how full its context is. */
+.composer-shell > .composer-well { position: relative; z-index: 1; }
+.composer-well { padding: 4px; border-radius: 16px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.composer, .composer:hover, .composer:focus-within, .chat-dock .composer {
+  padding: 11px 10px 8px 14px; border: 0; border-radius: 12px; background: var(--zli-card);
+  box-shadow: var(--zli-shadow-block), 0 2px 6px -2px rgb(0 0 0 / .06); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.composer:focus-within { box-shadow: 0 0 0 1px var(--zli-border-strong), 0 2px 6px -2px rgb(0 0 0 / .06); }
+.composer-shell.is-working .composer { box-shadow: 0 0 0 1px color-mix(in srgb, var(--zli-working) 30%, var(--zli-border)), 0 2px 6px -2px rgb(0 0 0 / .06); }
+.composer.is-dragging { box-shadow: 0 0 0 1px var(--zli-accent-line), 0 2px 6px -2px rgb(0 0 0 / .06); }
+.composer-drop { inset: 4px; border-radius: 9px; }
+.composer textarea { min-height: 40px; padding: 0 6px 0 0; line-height: 1.5; }
+.composer textarea::placeholder { color: var(--zli-dim); }
+/* The control row: ghost chips, then the round black send. */
+.composer-footer { gap: 2px; margin-left: -4px; padding-top: 4px; }
+.composer-footer > .composer-add { width: 26px; height: 26px; border-radius: 7px; }
+.composer-footer .picker-trigger { height: 26px; padding: 0 8px; border-radius: 7px; color: var(--zli-muted); font-size: var(--zli-text-xs); }
+.composer-footer .picker-trigger:hover, .composer-footer .picker-trigger[aria-expanded="true"] { background: var(--zli-hover); color: var(--zli-text); }
+.composer-fast { height: 26px; border-radius: 7px; }
+/* While a turn runs: what Enter does, Steer or Queue. The picked one is a white pill, Steer in the accent. */
+.composer-mode { display: inline-flex; flex: 0 0 auto; margin-left: 4px; padding: 2px; border-radius: var(--zli-radius-pill); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.composer-mode-option { position: relative; display: inline-flex; height: 22px; align-items: center; gap: 5px; padding: 0 9px 0 8px; border-radius: var(--zli-radius-pill); color: var(--zli-muted); cursor: pointer; font-size: 12px; transition: color var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease); }
+.composer-mode-option:hover { color: var(--zli-text); }
+.composer-mode-option:has(input:checked) { background: var(--zli-card); box-shadow: var(--zli-shadow-block); color: var(--zli-text); }
+.composer-mode-option.is-steer:has(input:checked) { color: var(--zli-accent); }
+.composer-mode-option:has(input:focus-visible) { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+.send-button { width: 28px; height: 28px; margin-left: 4px; border-radius: var(--zli-radius-pill); background: var(--zli-primary); box-shadow: none; color: var(--zli-primary-ink); }
+.send-button:hover:not(:disabled), .send-button:active:not(:disabled) { background: var(--zli-primary-hover); }
+.send-button:disabled { background: var(--zli-primary); color: var(--zli-primary-ink); opacity: .28; }
+.composer-footer .composer-stop { --stop-size: 28px; --stop-glyph: 16px; margin-left: 4px; background: var(--zli-primary); box-shadow: none; color: var(--zli-primary-ink); }
+.composer-footer .composer-stop:hover:not(:disabled) { background: var(--zli-primary-hover); }
+/* The tray row inside the well, under the white block. */
+.composer-below { min-height: 0; padding: 5px 6px 2px; color: var(--zli-muted); font-size: var(--zli-text-xs); }
+.composer-below .composer-workspace-item, .composer-below > .picker-trigger, .composer-below > .composer-badge, .composer-isolate { height: 22px; border-radius: 7px; color: var(--zli-muted); }
+.composer-below .composer-workspace-item > svg, .composer-below > .picker-trigger > svg:not(.picker-chevron), .composer-below > .composer-badge > svg { color: var(--zli-muted); }
+.composer-below .composer-workspace-item.is-branch .composer-workspace-label { font-family: var(--zli-mono); font-size: 11px; }
+
+/* ---------- Floating layers: frosted glass, 12px corners ---------- */
+.composer-menu.zli-glass, .best-of.zli-glass { border: 0; border-radius: 12px; background: var(--zli-glass-strong); }
+.best-of-counts { border-radius: 8px; background: var(--zli-hover); }
+.best-of-count[aria-pressed="true"] { background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.best-of-run-label { font-family: var(--zli-mono); font-size: 11px; }
+.effort-popup, .context-popup, .cite-card, .turn-rail-card {
+  border: 0; border-radius: 12px; background: var(--zli-glass-strong); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge);
+  -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4);
+}
+.chat-jump { border: 0; background: var(--zli-glass-strong); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge); -webkit-backdrop-filter: blur(var(--zli-blur)); backdrop-filter: blur(var(--zli-blur)); }
+.chat-jump.is-new > svg { color: var(--zli-working); }
+/* The window picker sits in the box, not over it: a light well with white tiles. */
+.capture-picker { padding: 4px 6px 6px; border: 0; border-radius: 12px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.capture-picker-header { margin-bottom: 4px; padding-left: 4px; }
+.capture-source { border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.capture-source:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--zli-border-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  .step-mark.is-running, .run-card-line.is-unknown > i { animation: none; }
+  .run-card-line > i { transition: none; }
+}
+/* Narrow tiles keep their tighter spacing. */
+@container tile (max-width: 520px) {
+  .chat-log > .chat-column { gap: var(--zli-space-3); padding-top: var(--zli-space-3); }
+  .chat-message-user { max-width: 92%; }
+}
+
+/* ---------- Model picker: the agent's logo and the model's name; the menu in the card > well > block style ---------- */
+.composer-model { gap: 6px; padding-left: 3px; border-radius: var(--zli-radius-pill); }
+.composer-model-mark { display: inline-grid; width: 20px; height: 20px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--zli-card); box-shadow: var(--zli-shadow-block); color: var(--zli-text); }
+.composer-model .picker-trigger-label { align-items: center; }
+.composer-model .composer-model-name { color: var(--zli-text); font-weight: 500; }
+.composer-model .picker-chevron { margin-left: -2px; }
+.composer-model:not(:has(.picker-trigger-label)) { padding-right: 6px; }
+
+.agent-model-menu { width: 272px; padding: 4px; border-radius: 14px; }
+/* The agents: a pill track, the one being browsed a white chip. */
+.agent-model-top { flex-basis: 46px; margin: 0 0 4px; padding: 4px; border-bottom: 0; border-radius: 11px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.agent-model-agents { padding: 0 2px; -webkit-mask-image: none; mask-image: none; }
+.agent-model-agent { width: 32px; height: 32px; border-radius: 9px; opacity: .6; }
+.agent-model-agent[aria-selected="true"] { background: var(--zli-card); box-shadow: var(--zli-shadow-block); opacity: 1; }
+.agent-model-head { min-height: 28px; padding: 2px 6px 2px 10px; font-size: 11px; font-weight: 500; }
+/* The models: rows, the chosen one a white chip with its check. */
+.agent-model-models { padding: 0 0 2px; }
+.agent-model-models .picker-option { height: 32px; gap: 10px; border-radius: 9px; color: var(--zli-muted); }
+.agent-model-models .picker-option:hover, .agent-model-models .picker-option:focus { background: var(--zli-hover); color: var(--zli-text); }
+.agent-model-models .picker-option[aria-selected="true"] { background: var(--zli-card); box-shadow: var(--zli-shadow-block); color: var(--zli-text); font-weight: 500; }
+.agent-model-models .picker-option-icon { display: inline-grid; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: var(--zli-hover); }
+.agent-model-check { color: var(--zli-working); }
+.agent-model-models .picker-option.is-last-pinned { box-shadow: 0 5px 0 -4px var(--zli-border); }
+
+/* A message sent while the agent worked: tagged above, tinted with the accent. */
+.chat-message-user.is-steered { margin-top: 22px; background: var(--zli-accent-soft); box-shadow: inset 0 0 0 1px var(--zli-accent-line); }
+.chat-message-steered { position: absolute; right: 4px; bottom: 100%; display: inline-flex; align-items: center; gap: 4px; margin-bottom: 5px; color: var(--zli-accent); font-size: var(--zli-text-xs); font-weight: 500; white-space: nowrap; }
+
+/* A page or image the agent showed. The page sits on the chat with no frame; its bar shows on hover or focus. */
+.chat-shown { position: relative; margin: var(--zli-space-2) 0 var(--zli-space-3); }
+.chat-shown-frame { display: block; width: 100%; border: 0; background: transparent; }
+.chat-shown-bar { position: absolute; top: 6px; right: 6px; z-index: 1; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 12px); padding: 2px 2px 2px 10px; border-radius: var(--zli-radius-pill); background: var(--zli-glass-strong); box-shadow: var(--zli-shadow-float); backdrop-filter: blur(12px); opacity: 0; pointer-events: none; transition: opacity var(--zli-duration-fast) var(--zli-ease); }
+.chat-shown-page:hover .chat-shown-bar, .chat-shown-bar:focus-within { opacity: 1; pointer-events: auto; }
+.chat-shown-title { overflow: hidden; margin-right: 4px; color: var(--zli-muted); font-size: var(--zli-text-xs); white-space: nowrap; text-overflow: ellipsis; }
+.chat-shown-image .chat-image-wrap { margin: 0; }
+.chat-shown-image .chat-image > img { max-height: 480px; }
+.chat-shown-image figcaption { margin-top: var(--zli-space-1-5); color: var(--zli-dim); font-size: var(--zli-text-sm); }
+.chat-shown-dialog { width: min(1100px, calc(100vw - 64px)); max-width: none; }
+.chat-shown-dialog-frame { display: block; width: 100%; height: min(78vh, 900px); border: 0; background: transparent; }
+/* A reply's html block grows to its page, up to the frame's own cap, so it no longer needs a drag handle. */
+.md-preview.is-sized { min-height: 0; max-height: none; resize: none; }

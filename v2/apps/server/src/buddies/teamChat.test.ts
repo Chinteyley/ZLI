@@ -115,3 +115,58 @@ describe("teamOf", () => {
     expect(teamOf([message({})])).toEqual({});
   });
 });
+
+describe("groups", () => {
+  const GROUP = "00000000-0000-4000-8000-000000000601";
+  const makeGroup = (
+    extra: Partial<{ buddyIds: string[]; leadId: string; projectId: string }> = {},
+  ): RuntimeCommand => ({
+    type: "buddies.group.create",
+    group: { groupId: GROUP, name: "Checkout revamp", buddyIds: [BOB, BOBBY], leadId: BOB, ...extra },
+  });
+  const say = (text: string): RuntimeCommand => ({
+    type: "buddies.team.send",
+    messageId: TEAM_MESSAGE,
+    text,
+    groupId: GROUP,
+  });
+  const reached = (state: RuntimeProjection) => (state.buddyMessages ?? []).map((message) => message.buddyId);
+
+  it("sends a message that names nobody to the group's lead, tagged with the group", () => {
+    const state = run([makeGroup(), say("plan the payment step")], team());
+    expect(reached(state)).toEqual([BOB]);
+    expect(state.buddyMessages?.[0]).toMatchObject({ team: TEAM_MESSAGE, group: GROUP });
+  });
+
+  it("reaches the members it names, and never someone outside the group", () => {
+    expect(reached(run([makeGroup(), say("@Bobby check the coupon field")], team()))).toEqual([BOBBY]);
+    expect(reached(run([makeGroup(), say("@Pip what do you think?")], team()))).toEqual([BOB]);
+  });
+
+  it("hands the lead to the next member when the lead leaves or is removed", () => {
+    const edited = run(
+      [makeGroup(), { type: "buddies.group.update", groupId: GROUP, changes: { buddyIds: [BOBBY, PRIMARY] } }],
+      team(),
+    );
+    expect(edited.buddyGroups?.[0]).toMatchObject({ buddyIds: [BOBBY, PRIMARY], leadId: BOBBY });
+    const archived = run([makeGroup(), { type: "buddy.archive", buddyId: BOB }], team());
+    expect(archived.buddyGroups?.[0]).toMatchObject({ buddyIds: [BOBBY], leadId: BOBBY });
+  });
+
+  it("refuses a lead outside the group, a project ZLI does not have, and work for a deleted group", () => {
+    expect(() => run([makeGroup({ leadId: PRIMARY })], team())).toThrow("The lead has to be in the group.");
+    expect(() => run([makeGroup({ projectId: "nowhere" })], team())).toThrow("That project is not in ZLI.");
+    const gone = run([makeGroup(), { type: "buddies.group.remove", groupId: GROUP }], team());
+    expect(gone.buddyGroups).toEqual([]);
+    expect(() => run([say("hello")], gone)).toThrow("That group was deleted.");
+  });
+
+  it("takes the project off a group when changed to null", () => {
+    const start = { ...team(), projects: [{ projectId: "p1", path: "/work/shop", name: "shop" }] } as RuntimeProjection;
+    const state = run(
+      [makeGroup({ projectId: "p1" }), { type: "buddies.group.update", groupId: GROUP, changes: { projectId: null } }],
+      start,
+    );
+    expect(state.buddyGroups?.[0]?.projectId).toBeUndefined();
+  });
+});

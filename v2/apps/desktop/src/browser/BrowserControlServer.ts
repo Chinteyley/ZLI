@@ -7,7 +7,8 @@ import type { BrowserControlEndpoint } from "@zli-v2/contracts";
 
 import { type BrowserControlDispatch, BrowserControlError } from "./BrowserControlActions.js";
 
-const MAX_BODY_BYTES = 1024 * 1024;
+// A show_html page runs up to 512K characters, which JSON escaping can push past 1 MiB.
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const ROUTE = /^\/v1\/([a-z]+)$/u;
 
 export type BrowserControlServerOptions = {

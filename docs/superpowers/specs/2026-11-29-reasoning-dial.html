@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI reasoning dial</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+ * The reasoning control built on its own icon: a dial whose arc fills and needle turns up with the level.
+ * Three ways to make it interactive. Everything here works: drag the dial, scroll on it, use the arrow keys.
+ */
+:root{
+  --ground:#ececeb;--card:#fff;--well:#f5f5f4;--hover:rgba(0,0,0,.045);--line:#e7e7e5;--line-2:#d6d6d3;
+  --ink:#161616;--ink-2:#3b3b3a;--muted:#6b6b68;--faint:#9c9c98;--off:#e1e1de;
+  --go:#c2410c;--go-soft:#fdeee4;--btn:#161616;--btn-ink:#fff;--amber:#b7791f;--amber-soft:#fcf2dc;
+  --block:0 0 0 1px rgba(0,0,0,.06);--float:0 0 0 1px rgba(0,0,0,.05),0 2px 4px rgba(0,0,0,.04),0 18px 40px -12px rgba(0,0,0,.2);
+  --glass:rgba(255,255,255,.86);
+  --sans:Geist,"Segoe UI Variable Text",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
+  --spring:cubic-bezier(.34,1.45,.55,1);
+}
+[data-theme="dark"]{
+  --ground:#0f0f0f;--card:#1a1a1a;--well:#141414;--hover:rgba(255,255,255,.05);--line:#262626;--line-2:#3a3a3a;
+  --ink:#ededed;--ink-2:#cfcfcf;--muted:#a0a0a0;--faint:#6e6e6e;--off:#2e2e2e;
+  --go:#ff7a33;--go-soft:#33200f;--btn:#ededed;--btn-ink:#111;--amber:#f0b23c;--amber-soft:#2e2510;
+  --block:0 0 0 1px rgba(255,255,255,.06);--float:0 0 0 1px rgba(255,255,255,.07),0 18px 40px -12px rgba(0,0,0,.7);
+  --glass:rgba(28,28,28,.9);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.review{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px;font-size:13px}
+.review button{padding:5px 11px;border-radius:999px;color:#777;border:1px solid transparent}
+.review button[aria-pressed="true"]{color:#111;border-color:#d6d6d3;background:#fff}
+.review .lbl{color:#999;margin:0 4px 0 8px}
+.review .sep{flex:1}
+.note{font-size:13px;color:#888;margin:4px 0 12px;max-width:860px;line-height:1.55}
+.note b{color:#333;font-weight:500}
+
+.stage{width:900px;height:460px;background:var(--ground);border-radius:14px;padding:8px;color:var(--ink);font-size:13px}
+.card{height:100%;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.04),0 8px 24px -10px rgba(0,0,0,.1);position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 24px 18px}
+[data-theme="dark"] .card{box-shadow:0 0 0 1px rgba(255,255,255,.05)}
+.composer{width:640px;border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);padding:4px;position:relative}
+.in{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 2px 6px -2px rgba(0,0,0,.06);padding:12px 10px 8px 14px}
+.ph{color:var(--faint);height:36px;font-size:14px}
+.ctl{display:flex;align-items:center;gap:4px}
+.ghost{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:999px;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.mark{width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:var(--block);display:grid;place-items:center}
+.send{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:grid;place-items:center}
+.tray{display:flex;align-items:center;gap:4px;padding:6px 8px 3px;font-size:12px;color:var(--muted);white-space:nowrap}
+.tray .ctx{margin-left:auto;font:11px var(--mono)}
+
+/* ---------- the dial (same drawing at every size) ---------- */
+.dial{overflow:visible;display:block}
+.dial .track{fill:none;stroke:var(--off);stroke-linecap:round}
+.dial .value{fill:none;stroke:var(--go);stroke-linecap:round;transition:stroke-dasharray .26s cubic-bezier(.22,1,.36,1)}
+.dial .tick{stroke:var(--line-2);stroke-linecap:round;transition:stroke .2s}
+.dial .tick.lit{stroke:var(--go)}
+.dial .needle{stroke:var(--ink);stroke-linecap:round;transition:transform .34s var(--spring)}
+.dial .hub{fill:var(--ink)}
+.dial.auto .value{stroke:var(--muted)}
+.dial.auto .tick.lit{stroke:var(--muted)}
+
+/* the chip, as today: label + dial + chevron */
+.chip{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px 0 10px;border-radius:999px;color:var(--ink-2);font-size:12.5px;user-select:none;touch-action:none}
+.chip:hover,.chip[aria-expanded="true"],.chip.scrubbing{background:var(--hover)}
+.chip .lv{font-weight:500;color:var(--ink);display:inline-block;min-width:44px;text-align:right}
+.chip .lv.swap{animation:swap .24s cubic-bezier(.22,1,.36,1)}
+@keyframes swap{from{filter:blur(2px);opacity:.3;transform:translateY(3px)}}
+.chip .chev{color:var(--faint);font-size:10px}
+.chip .bolt{color:var(--amber);font-size:11px}
+.chip:focus-visible{outline:2px solid var(--go);outline-offset:1px}
+
+/* scrub ruler (design 2): shows under the chip while you drag or scroll on it */
+.ruler{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) translateY(4px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:var(--float);transition:opacity .15s,transform .2s var(--spring);white-space:nowrap}
+.chip.scrubbing .ruler,.chip:hover .ruler.peek{opacity:1;transform:translateX(-50%) translateY(0)}
+.ruler .stops{display:flex;gap:6px;align-items:center}
+.ruler .stop{width:6px;height:6px;border-radius:50%;background:var(--off);transition:transform .2s var(--spring),background .2s}
+.ruler .stop.lit{background:var(--go)}
+.ruler .stop.at{transform:scale(1.6)}
+.ruler b{font-weight:500;font-size:12px}
+.ruler small{font:11px var(--mono);color:var(--faint)}
+
+/* popover */
+.pop{position:absolute;bottom:calc(100% + 8px);right:44px;width:300px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--float);padding:4px;display:none;z-index:5;user-select:none}
+.pop.open{display:block;animation:pop .2s cubic-bezier(.22,1,.36,1)}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}}
+.pop-h{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px}
+.pop-h b{font-weight:500}
+.pop-h .model{font:11px var(--mono);color:var(--faint)}
+.pop-h .sp{flex:1}
+.fast{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;color:var(--muted);font-size:12px}
+.fast:hover{background:var(--hover);color:var(--ink)}
+.fast.on{background:var(--amber-soft);color:var(--amber)}
+.reset{width:24px;height:24px;border-radius:999px;color:var(--muted);display:grid;place-items:center}
+.reset:hover{background:var(--hover);color:var(--ink)}
+.blk{background:var(--card);border-radius:12px;box-shadow:var(--block)}
+.hint{padding:8px 10px 6px;font-size:11.5px;color:var(--muted);line-height:1.45;min-height:32px}
+
+/* design 1: big dial knob */
+.knob{display:grid;justify-items:center;padding:18px 10px 40px;position:relative;touch-action:none;cursor:grab}
+.knob:active{cursor:grabbing}
+.knob .center{position:absolute;top:150px;text-align:center;pointer-events:none}
+.knob .center b{display:block;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.knob .center small{font:11px var(--mono);color:var(--faint)}
+.knob .labels{position:absolute;inset:0;pointer-events:none}
+.knob .labels span{position:absolute;transform:translate(-50%,-50%);font-size:10.5px;color:var(--faint);pointer-events:auto;cursor:pointer;padding:2px 4px;border-radius:5px}
+.knob .labels span.at{color:var(--go);font-weight:600}
+.knob .labels span:hover{color:var(--ink);background:var(--hover)}
+.knob:focus-visible{outline:2px solid var(--go);outline-offset:-2px;border-radius:12px}
+
+/* design 3: old track with a live dial on top */
+.combo{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:12px;padding:14px 14px 6px}
+.combo .big b{display:block;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.combo .big small{font:11px var(--mono);color:var(--faint)}
+.track{position:relative;margin:12px 14px 4px;height:34px;touch-action:none;cursor:pointer}
+.track .rail{position:absolute;left:0;right:0;top:9px;height:6px;border-radius:999px;background:repeating-linear-gradient(90deg,var(--off) 0 3px,transparent 3px 6px)}
+.track .fill{position:absolute;left:0;top:9px;height:6px;border-radius:999px;background:repeating-linear-gradient(90deg,var(--go) 0 3px,transparent 3px 6px);transition:width .26s cubic-bezier(.22,1,.36,1)}
+.track .knobdot{position:absolute;top:3px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--card);box-shadow:0 0 0 1.5px var(--go),0 2px 6px rgba(0,0,0,.18);transition:left .3s var(--spring)}
+.track .names{position:absolute;left:0;right:0;top:22px;display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint)}
+.track .names span{cursor:pointer;padding:1px 3px;border-radius:4px}
+.track .names span.at{color:var(--go);font-weight:600}
+.track:focus-visible{outline:2px solid var(--go);outline-offset:4px;border-radius:8px}
+</style>
+</head>
+<body>
+<nav class="review">
+  <span class="lbl">Design</span>
+  <button data-v="knob" aria-pressed="true">1 · Dial knob</button>
+  <button data-v="scrub">2 · Scrub the chip</button>
+  <button data-v="combo">3 · Dial + track</button>
+  <span class="lbl">Agent</span>
+  <button data-a="claude" aria-pressed="true">Claude Code</button>
+  <button data-a="codex">Codex</button>
+  <button data-a="grok">Grok 4.5</button>
+  <button data-a="kimi">Kimi</button>
+  <span class="sep"></span>
+  <button data-theme-set="light" aria-pressed="true">Light</button>
+  <button data-theme-set="dark">Dark</button>
+</nav>
+<p class="note" id="note"></p>
+<div id="fit">
+<div class="stage" id="stage" data-theme="light">
+  <div class="card">
+    <div class="composer">
+      <div class="in">
+        <div class="ph" id="ph"></div>
+        <div class="ctl">
+          <span class="ghost">＋</span>
+          <span class="ghost"><span class="mark"><i id="mk" style="width:8px;height:8px;border-radius:50%;display:block"></i></span><span id="model"></span></span>
+          <span id="slot"></span>
+          <span class="send">↑</span>
+        </div>
+      </div>
+      <div class="tray"><span class="ghost" style="height:22px">⛉ Auto approve</span><span class="ctx">Context 34%</span></div>
+      <div class="pop" id="pop"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const AGENTS = {
+  claude: { noun: "Effort", model: "Opus 5.5", ph: "Ask Claude Code anything", levels: ["low", "medium", "high", "xhigh", "max"], def: "high", fast: true, mark: "#d97757" },
+  codex: { noun: "Reasoning", model: "GPT-5.1 Codex", ph: "Ask Codex anything", levels: ["minimal", "low", "medium", "high", "xhigh"], def: "medium", fast: false, mark: "#161616" },
+  grok: { noun: "Reasoning", model: "grok-4.5", ph: "Ask Grok anything", levels: ["low", "medium", "high"], def: "high", fast: false, mark: "#7a7a7a" },
+  kimi: { noun: "Thinking", model: "kimi-k2", ph: "Ask Kimi anything", levels: ["off", "on"], def: "on", fast: false, mark: "#3b6fd8" },
+};
+const LABEL = { minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max", off: "Off", on: "On" };
+const SHORT = { minimal: "Min", low: "Low", medium: "Med", high: "High", xhigh: "XHigh", max: "Max", off: "Off", on: "On" };
+const WHAT = {
+  minimal: "Answers right away, almost no thinking.", low: "Quick answers for small, clear tasks.",
+  medium: "Thinks a little first. Good for most edits.", high: "Thinks the change through before writing it.",
+  xhigh: "Works the problem longer. Slower, uses more of your limit.", max: "Thinks as long as it needs. Slowest, uses the most.",
+  off: "Answers without thinking first.", on: "Thinks before it answers.",
+};
+const NOTES = {
+  knob: "<b>1 · Dial knob.</b> The chip's own dial, grown into the popover. Drag around the arc, scroll on it, or click a level's name; the needle springs to the nearest stop and the arc fills orange. Auto (no level picked) shows the model's own level in gray. Fast and Reset sit in the header, as today.",
+  scrub: "<b>2 · Scrub the chip.</b> No popover needed: drag left or right on the chip, or scroll on it, and the dial turns while a small glass ruler shows the stops and the level. Click still opens today's slider popover for the full view. The quickest to use once you know it.",
+  combo: "<b>3 · Dial + track.</b> Today's popover, kept: the ticked track and knob you know, now with the big dial beside the level's name that turns as you drag. Closest to the old style, with the dial making each step feel alive.",
+};
+let v = "knob", agent = "claude", picked, fast = false;
+const pop = document.getElementById("pop");
+const A = () => AGENTS[agent];
+const idx = () => A().levels.indexOf(picked ?? A().def);
+const frac = (i) => (A().levels.length > 1 ? i / (A().levels.length - 1) : 1);
+const SWEEP = 240, START = -210; // degrees, same arc as the chip's icon
+
+function dialSVG(size, i, { auto = false, ticks = true } = {}) {
+  const r = size * 0.4, cx = size / 2, cy = size * 0.55, w = size <= 20 ? 1.6 : Math.min(5, Math.max(2, size / 34));
+  const pt = (deg, rad) => [cx + rad * Math.cos((deg * Math.PI) / 180), cy + rad * Math.sin((deg * Math.PI) / 180)];
+  const [sx, sy] = pt(START, r), [ex, ey] = pt(START + SWEEP, r);
+  const arc = `M${sx} ${sy} A${r} ${r} 0 1 1 ${ex} ${ey}`;
+  const length = (SWEEP / 360) * 2 * Math.PI * r;
+  const f = frac(i);
+  const n = A().levels.length;
+  const tickMarks = ticks
+    ? A().levels.map((_, k) => {
+        const deg = START + SWEEP * frac(k);
+        const [x1, y1] = pt(deg, r + w + 3), [x2, y2] = pt(deg, r + w + (size > 60 ? 9 : 4));
+        return `<line class="tick ${k <= i ? "lit" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${Math.max(1.2, w / 2)}"/>`;
+      }).join("")
+    : "";
+  const needleLen = size > 60 ? r * 0.5 : r * 0.78;
+  return `<svg class="dial ${auto ? "auto" : ""}" width="${size}" height="${size * 0.92}" viewBox="0 0 ${size} ${size * 0.92}" aria-hidden="true">
+    ${tickMarks}
+    <path class="track" d="${arc}" stroke-width="${w}"/>
+    <path class="value" d="${arc}" stroke-width="${w}" stroke-dasharray="${length * f} ${length}"/>
+    <line class="needle" x1="${cx}" y1="${cy}" x2="${cx + needleLen}" y2="${cy}" stroke-width="${Math.max(1.3, w * 0.8)}"
+      style="transform-origin:${cx}px ${cy}px;transform:rotate(${START + SWEEP * f}deg)"/>
+    <circle class="hub" cx="${cx}" cy="${cy}" r="${Math.max(1.6, w * 0.9)}"/>
+  </svg>`;
+}
+function chip() {
+  const auto = picked === undefined, i = idx();
+  const ruler = v === "scrub"
+    ? `<span class="ruler ${"peek"}"><span class="stops">${A().levels.map((_, k) => `<i class="stop ${k <= i ? "lit" : ""} ${k === i ? "at" : ""}"></i>`).join("")}</span><b>${LABEL[A().levels[i]]}</b><small>${auto ? "auto" : "drag · scroll"}</small></span>`
+    : "";
+  return `<button class="chip" id="chip" aria-expanded="${pop.classList.contains("open")}" aria-label="${A().noun}: ${auto ? "Auto" : LABEL[picked]}">
+    <span class="lv" id="lv">${auto ? A().noun : SHORT[picked]}</span>${dialSVG(16, i, { auto, ticks: false })}${fast ? '<span class="bolt">⚡</span>' : ""}<span class="chev">⌄</span>${ruler}</button>`;
+}
+function head() {
+  return `<div class="pop-h"><b>${A().noun}</b><span class="model">${A().model}</span><span class="sp"></span>
+    ${A().fast ? `<button class="fast ${fast ? "on" : ""}" data-fast>⚡ Fast</button>` : ""}
+    ${picked !== undefined ? `<button class="reset" data-pick="" title="Back to Auto">↺</button>` : ""}</div>`;
+}
+const hint = () => `<div class="hint">${picked === undefined ? `<b>Auto.</b> The model's own level, ${LABEL[A().def]}. ` : ""}${WHAT[A().levels[idx()]]}</div>`;
+function knobPop() {
+  const size = 170, i = idx(), r = size * 0.4, cx = 141, cy = size * 0.55 + 18;
+  const labels = A().levels.map((level, k) => {
+    const deg = START + SWEEP * frac(k), rad = r + 26;
+    return `<span class="${k === i ? "at" : ""}" data-pick="${level}" style="left:${cx + rad * Math.cos((deg * Math.PI) / 180)}px;top:${cy + rad * Math.sin((deg * Math.PI) / 180)}px">${SHORT[level]}</span>`;
+  }).join("");
+  return `${head()}<div class="blk"><div class="knob" id="knob" tabindex="0">${dialSVG(size, i, { auto: picked === undefined })}
+    <div class="labels">${labels}</div><div class="center"><b>${LABEL[A().levels[i]]}</b><small>${picked === undefined ? "auto" : A().model}</small></div></div>${hint()}</div>`;
+}
+function comboPop() {
+  const i = idx(), f = frac(i);
+  return `${head()}<div class="blk"><div class="combo">${dialSVG(54, i, { auto: picked === undefined })}<div class="big"><b>${LABEL[A().levels[i]]}</b><small>${picked === undefined ? "auto · the model's own" : A().model}</small></div></div>
+    <div class="track" id="track" tabindex="0"><span class="rail"></span><span class="fill" style="width:${f * 100}%"></span><span class="knobdot" style="left:${f * 100}%"></span>
+    <span class="names">${A().levels.map((level, k) => `<span class="${k === i ? "at" : ""}" data-pick="${level}">${SHORT[level]}</span>`).join("")}</span></div>${hint()}</div>`;
+}
+function render(swap) {
+  document.getElementById("ph").textContent = `${A().ph}. @ files, $ skills, / commands`;
+  document.getElementById("model").textContent = A().model;
+  document.getElementById("mk").style.background = A().mark;
+  document.getElementById("slot").innerHTML = chip();
+  if (swap) document.getElementById("lv").classList.add("swap");
+  pop.innerHTML = v === "knob" ? knobPop() : comboPop();
+  pop.style.width = v === "knob" ? "290px" : "300px";
+  document.getElementById("note").innerHTML = NOTES[v];
+  wire();
+}
+function setLevel(k, keepOpen = true) {
+  const L = A().levels; const next = L[Math.max(0, Math.min(L.length - 1, k))];
+  if (next === picked) return; picked = next; render(true);
+}
+function wire() {
+  const knob = document.getElementById("knob");
+  if (knob) {
+    const angleTo = (e) => {
+      const svg = knob.querySelector("svg").getBoundingClientRect();
+      const cx = svg.left + svg.width / 2, cy = svg.top + svg.height * (0.55 / 0.92);
+      let deg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
+      let rel = ((deg - START) % 360 + 360) % 360; if (rel > SWEEP + 60) rel = 0; rel = Math.min(SWEEP, rel);
+      setLevel(Math.round((rel / SWEEP) * (A().levels.length - 1)));
+    };
+    knob.onpointerdown = (e) => { if (e.target.closest("[data-pick]")) return; knob.setPointerCapture(e.pointerId); angleTo(e); knob.onpointermove = angleTo; };
+    knob.onpointerup = () => { knob.onpointermove = null; };
+    knob.onwheel = (e) => { e.preventDefault(); setLevel(idx() + (e.deltaY < 0 ? 1 : -1)); };
+    knob.onkeydown = (e) => { if (/Arrow(Right|Up)/.test(e.key)) setLevel(idx() + 1); if (/Arrow(Left|Down)/.test(e.key)) setLevel(idx() - 1); };
+  }
+  const track = document.getElementById("track");
+  if (track) {
+    const at = (e) => { const b = track.getBoundingClientRect(); setLevel(Math.round(((e.clientX - b.left) / b.width) * (A().levels.length - 1))); };
+    track.onpointerdown = (e) => { if (e.target.closest("[data-pick]")) return; track.setPointerCapture(e.pointerId); at(e); track.onpointermove = at; };
+    track.onpointerup = () => { track.onpointermove = null; };
+    track.onwheel = (e) => { e.preventDefault(); setLevel(idx() + (e.deltaY < 0 ? 1 : -1)); };
+    track.onkeydown = (e) => { if (/Arrow(Right|Up)/.test(e.key)) setLevel(idx() + 1); if (/Arrow(Left|Down)/.test(e.key)) setLevel(idx() - 1); };
+  }
+  const c = document.getElementById("chip");
+  if (v === "scrub") {
+    let startX, startI, moved;
+    c.onpointerdown = (e) => { startX = e.clientX; startI = idx(); moved = false; c.setPointerCapture(e.pointerId);
+      c.onpointermove = (m) => { const d = Math.round((m.clientX - startX) / 22); if (d !== 0) { moved = true; c.classList.add("scrubbing"); if (startI + d !== idx()) { setLevel(startI + d); document.getElementById("chip").classList.add("scrubbing"); } } }; };
+    c.onpointerup = () => { c.onpointermove = null; const now = document.getElementById("chip"); now.classList.remove("scrubbing"); if (!moved) { pop.classList.toggle("open"); render(); } };
+    c.onwheel = (e) => { e.preventDefault(); setLevel(idx() + (e.deltaY < 0 ? 1 : -1)); document.getElementById("chip").classList.add("scrubbing"); clearTimeout(window.__t); window.__t = setTimeout(() => document.getElementById("chip")?.classList.remove("scrubbing"), 700); };
+  }
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-v],[data-a],[data-theme-set],[data-pick],[data-fast],#chip");
+  if (!t) { if (!e.target.closest("#pop")) { pop.classList.remove("open"); render(); } return; }
+  if (t.dataset.v) { v = t.dataset.v; pop.classList.toggle("open", v !== "scrub"); document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b === t)); render(); }
+  else if (t.dataset.a) { agent = t.dataset.a; picked = undefined; fast = false; document.querySelectorAll("[data-a]").forEach((b) => b.setAttribute("aria-pressed", b === t)); render(); }
+  else if (t.dataset.themeSet) { document.getElementById("stage").dataset.theme = t.dataset.themeSet; document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", b === t)); }
+  else if ("pick" in t.dataset) { picked = t.dataset.pick || undefined; render(true); }
+  else if ("fast" in t.dataset) { fast = !fast; render(); }
+  else if (t.id === "chip" && v !== "scrub") { pop.classList.toggle("open"); render(); }
+});
+const fit = () => { document.getElementById("stage").style.zoom = Math.min(1, document.getElementById("fit").clientWidth / 900); };
+addEventListener("resize", fit); fit();
+const q = new URLSearchParams(location.search);
+v = q.get("v") || "knob"; agent = q.get("a") || "claude"; if (q.get("pick")) picked = q.get("pick");
+if (q.get("theme")) document.getElementById("stage").dataset.theme = q.get("theme");
+document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+document.querySelectorAll("[data-a]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.a === agent));
+pop.classList.toggle("open", v !== "scrub");
+render();
+if (q.get("scrub")) document.getElementById("chip").classList.add("scrubbing");
+</script>
+</body>
+</html>

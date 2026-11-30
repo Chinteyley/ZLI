@@ -1,12 +1,11 @@
+import { TerminalId } from "@zli-v2/contracts";
 import { describe, expect, it } from "vitest";
 
-import { TerminalId } from "@zli-v2/contracts";
-
 import {
-  MAX_TERMINAL_FRAME_BYTES,
-  OutputProtocolError,
   decodeTerminalStreamMessage,
   encodeTerminalStreamMessage,
+  MAX_TERMINAL_FRAME_BYTES,
+  OutputProtocolError,
 } from "./OutputProtocol.js";
 
 const terminalId = TerminalId.parse("00000000-0000-4000-8000-000000000401");

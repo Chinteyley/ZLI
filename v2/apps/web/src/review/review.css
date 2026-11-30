@@ -437,3 +437,179 @@ span.review-file-check { cursor: default; }
 .pr-stack-mark.is-passed { color: var(--zli-green); }
 .pr-stack-mark.is-failed { color: var(--zli-red); }
 .pr-stack-mark.is-pending { color: var(--zli-amber); }
+
+/* ---------- Minimal redesign: the Changes panel ---------- */
+/*
+ * The panel's content is one light well inset from the panel's edges, with white blocks nested in it: the ship
+ * pipeline, the file list, a diff, review notes. The commit box and the Git rows sit on the well itself.
+ */
+.review-pane { height: calc(100% - 2 * var(--zli-space-1)); margin: var(--zli-space-1); padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); gap: 4px; }
+.review-pane > .pane-header { height: 36px; padding: 0 var(--zli-space-1) 0 var(--zli-space-2-5); }
+.review-pane .pane-detail-button { color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
+.review-pane > .toolbar { min-height: 32px; padding: 0 var(--zli-space-1) 0 var(--zli-space-2-5); border: 0; background: transparent; }
+.review-pane > :is(.empty-state, .loading-state) { border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.review-totals { font-size: var(--zli-text-2xs); }
+.review-body { gap: 4px; }
+.review-summary-row { padding: 2px var(--zli-space-1) 0 var(--zli-space-2-5); }
+.review-summary { font-size: var(--zli-text-2xs); font-weight: 400; }
+
+/* Ship: connected round nodes, done green with a check, the current one ringed orange, the rest gray. */
+.ship-pipe { position: relative; flex: 0 0 auto; padding: 12px 6px; overflow: hidden; }
+.ship-steps { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.ship-steps::before { position: absolute; top: 12px; right: 12.5%; left: 12.5%; border-top: 1px solid var(--zli-border-strong); content: ""; }
+.ship-step { position: relative; display: grid; min-width: 0; justify-items: center; gap: 4px; color: var(--zli-muted); font-size: var(--zli-text-2xs); text-align: center; }
+.ship-node { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border-strong); color: var(--zli-dim); }
+.ship-step.is-done .ship-node { background: var(--zli-green-soft); box-shadow: 0 0 0 1px color-mix(in srgb, var(--zli-green) 35%, transparent); color: var(--zli-green); }
+.ship-step.is-now .ship-node { box-shadow: 0 0 0 1px var(--zli-working); color: var(--zli-working); }
+.ship-step.is-failed .ship-node { background: var(--zli-red-soft); box-shadow: 0 0 0 1px color-mix(in srgb, var(--zli-red) 40%, transparent); color: var(--zli-red); }
+.ship-step:is(.is-done, .is-now, .is-failed) { color: var(--zli-text); }
+.ship-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-detail { color: var(--zli-dim); font-family: var(--zli-mono); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.ship-progress { position: absolute; right: 10px; bottom: 0; left: 10px; height: 1.5px; overflow: hidden; border-radius: 2px; background: var(--zli-tick-off); }
+.ship-progress::after { position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: var(--zli-working); content: ""; transition: width var(--zli-duration-base) var(--zli-ease); }
+.ship-progress.is-ok::after { background: var(--zli-green); }
+.ship-progress.is-bad::after { background: var(--zli-red); }
+
+/* The file list: one white block, mono paths with the folder dim, +n green and -n red. */
+.review-file-list { padding: 4px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.review-file-row { min-height: 30px; padding: 0 2px 0 var(--zli-space-2); border-radius: 7px; }
+.review-file-row.is-selected { background: var(--zli-raised); }
+.review-file { height: 28px; }
+.review-file .review-file-name { font-family: var(--zli-mono); font-size: var(--zli-text-xs); }
+.review-file-dir { font-size: var(--zli-text-2xs); }
+.review-file .file-stat { font-size: var(--zli-text-2xs); }
+.file-kind { font-size: var(--zli-text-2xs); }
+
+/* Reading a file: its header and diff in one block. */
+.review-body.is-reading { overflow: hidden; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.review-pane .review-diff-panel { margin: 0; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.review-pane .review-body.is-reading .review-diff-panel { box-shadow: none; }
+.review-diff { padding: 6px 0; color: var(--zli-muted); font-size: 11.5px; line-height: 1.75; }
+.diff-line.is-add { background: var(--zli-green-soft); color: var(--zli-green); }
+.diff-line.is-del { background: var(--zli-red-soft); color: var(--zli-red); }
+.diff-line.is-hunk { margin-top: 0; background: transparent; color: var(--zli-dim); }
+.diff-hunk-actions { background: var(--zli-card); }
+.diff-line.is-selected { background: var(--zli-working-soft); box-shadow: inset 2px 0 0 var(--zli-working); }
+.diff-mark { color: var(--zli-working); }
+.diff-num { opacity: .6; }
+.diff-find { background: var(--zli-card); }
+.diff-composer { background: var(--zli-raised); }
+
+/* Review notes: a block like the list. */
+.review-comments { margin: 0; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.review-comments-title { font-weight: 500; }
+
+/* The commit area sits on the well: a field with an inset hairline ring, then the black pill Commit. */
+.review-actions { gap: var(--zli-space-2); padding: var(--zli-space-2); border-top: 0; background: transparent; }
+.review-actions.is-clean { padding-top: var(--zli-space-1); }
+.review-commit-message { border: 0; border-radius: 8px; background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border-strong); font-size: var(--zli-text-xs); }
+.review-commit-message:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--zli-border-hover); }
+.review-commit-message:focus-visible { box-shadow: 0 0 0 1px var(--zli-text); }
+.review-commit-split > .btn:first-child { border-top-left-radius: var(--zli-radius-pill); border-bottom-left-radius: var(--zli-radius-pill); }
+.review-commit-split > .review-commit-more { border-top-right-radius: var(--zli-radius-pill); border-bottom-right-radius: var(--zli-radius-pill); box-shadow: inset 1px 0 0 color-mix(in srgb, var(--zli-primary-ink) 22%, transparent); }
+.review-merge .review-branch-picker { font-size: var(--zli-text-2xs); }
+.review-clean { gap: 4px; }
+.review-clean > .empty-state { border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.review-pane > .inline-error, .review-notice { margin: 0 var(--zli-space-2) var(--zli-space-2); }
+.review-stash-list { padding: 2px var(--zli-space-2); border-radius: 8px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.review-pr-setup { border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+
+/* Pull request state as a dot pill. */
+.pr-state { gap: 6px; height: 22px; padding: 0 9px; border-radius: var(--zli-radius-pill); font-size: var(--zli-text-2xs); }
+.pr-state > svg { display: none; }
+.pr-state::before { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: currentColor; content: ""; }
+.pr-state.is-merged { background: var(--zli-blue-soft); color: var(--zli-blue); }
+
+/* ---------- Minimal redesign: the pull request panel ---------- */
+.pr-pane-title { font-size: 17px; font-weight: 500; letter-spacing: -.015em; }
+.pr-pane-byline { font-size: var(--zli-text-2xs); }
+.pr-pane-branches, .pr-pane-number, .pr-pane-time { font-family: var(--zli-mono); }
+/* Summary and Code as pill tabs, the open one a white chip. */
+.pr-pane-tabs { gap: 2px; padding: var(--zli-space-1) var(--zli-space-5) var(--zli-space-3); border-bottom: 0; }
+.pr-pane-tab { height: 26px; padding: 0 12px; border-radius: var(--zli-radius-pill); color: var(--zli-muted); font-size: var(--zli-text-xs); }
+.pr-pane-tab:hover { background: transparent; color: var(--zli-text); }
+.pr-pane-tab.is-on, .pr-pane-tab.is-on:hover { background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border-strong), 0 1px 2px rgba(0, 0, 0, .05); color: var(--zli-text); }
+.pr-pane-tab-count { background: var(--zli-raised); font-family: var(--zli-mono); }
+.pr-pane-size { font-size: var(--zli-text-2xs); }
+.pr-pane-body { gap: var(--zli-space-4); }
+.pr-pane-section-title { color: var(--zli-dim); font-size: var(--zli-text-2xs); font-weight: 400; }
+/* Checks: a well, with the summary line and the list as white blocks in it. */
+.pr-pane-section:has(> .pr-pane-checks-head) { padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.pr-pane-section:has(> .pr-pane-checks-head[aria-expanded="true"]) { gap: 4px; }
+.pr-pane-checks-head, .pr-pane-checks-head[aria-expanded="true"] { height: 40px; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); font-size: var(--zli-text-xs); }
+.pr-pane-checks-head:hover { background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border-hover); }
+.pr-pane-check-list { padding: 4px; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.pr-pane-check { min-height: 28px; border-radius: 7px; font-size: var(--zli-text-xs); }
+.pr-pane-check-name { font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
+.pr-pane-check-state { font-size: var(--zli-text-2xs); }
+.pr-code-files { gap: 0; margin: 0 var(--zli-space-3) var(--zli-space-4); padding: 4px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.pr-code-summary > :is(.diff-add, .diff-del), .pr-code-base { font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
+
+/* ---------- Minimal redesign: the pull requests page ---------- */
+/* Like the Buddies list: a plain head, a small filter, mono section labels, flat rows on tinted tiles. */
+.pr-list { width: 320px; }
+.pr-list-head { height: 52px; align-items: center; padding: 0 var(--zli-space-2) 0 18px; }
+.pr-list-head h2 { min-width: 0; flex: 1; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.pr-filter { display: flex; min-width: 0; flex: 0 0 auto; gap: 2px; border: 0; margin: var(--zli-space-1-5) var(--zli-space-3) var(--zli-space-1); padding: 3px; border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.pr-filter > button { display: inline-flex; height: 24px; flex: 1; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: var(--zli-muted); cursor: default; font: inherit; font-size: var(--zli-text-xs); }
+.pr-filter > button:hover { color: var(--zli-text); }
+.pr-filter > button[aria-pressed="true"] { background: var(--zli-card); box-shadow: var(--zli-shadow-block); color: var(--zli-text); }
+.pr-filter > button:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+.pr-list-scroll { padding: 2px 10px 12px; }
+.pr-list-section + .pr-list-section { margin-top: 0; }
+.pr-list-heading { margin: 14px 0 4px; padding: 0 8px; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 10.5px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
+.pr-list-heading-count { font-family: var(--zli-mono); }
+.pr-list-section ul { gap: 2px; }
+.pr-list-row { align-items: center; padding: 8px 10px; border-radius: 12px; transition: background-color var(--zli-duration-fast) var(--zli-ease), box-shadow var(--zli-duration-fast) var(--zli-ease); }
+.pr-list-row:hover { background: var(--zli-hover); }
+.pr-list-row.is-active, .pr-list-row.is-active:hover { background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border), 0 6px 16px -10px rgb(0 0 0 / .25); }
+.pr-list-row:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
+/* The icon on a tile tinted with where it stands, the way a buddy sits on its color. */
+.pr-list-tile { --tone: var(--zli-green); display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--tone) 14%, var(--zli-card)); color: var(--tone); }
+.pr-list-row.is-failed .pr-list-tile { --tone: var(--zli-red); }
+.pr-list-row.is-pending .pr-list-tile { --tone: var(--zli-working); }
+.pr-list-row.is-merged .pr-list-tile { --tone: var(--zli-purple); }
+.pr-list-row:is(.is-draft, .is-closed) .pr-list-tile { --tone: var(--zli-dim); }
+.pr-list-text { gap: 2px; }
+.pr-list-name { font-weight: 600; }
+.pr-list-time { color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
+.pr-list-meta { gap: 6px; color: var(--zli-muted); font-size: var(--zli-text-xs); }
+.pr-list-number { font-family: var(--zli-mono); font-size: var(--zli-text-2xs); color: var(--zli-dim); }
+.pr-list-project { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pr-list-word { flex: 0 0 auto; font-weight: 500; }
+.pr-list-word.is-failed { color: var(--zli-red); }
+.pr-list-word.is-draft { color: var(--zli-dim); }
+.pr-list-word.is-approved { color: var(--zli-green); }
+.pr-list-checks { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; }
+.pr-list-checks > .zli-ticks { width: 40px; }
+.pr-list-empty { margin: var(--zli-space-3) var(--zli-space-2); }
+@media (max-width: 860px) { .pr-list { width: 280px; } }
+
+/* The detail: one calm column, the title large, the sections as a well of white blocks. */
+.pr-page-detail > .pr-pane { max-width: 780px; }
+.pr-page-detail .pr-pane-head { padding: var(--zli-space-6) var(--zli-space-6) var(--zli-space-3); }
+.pr-page-detail .pr-pane-title { font-size: 21px; font-weight: 600; letter-spacing: -.015em; line-height: 28px; }
+.pr-page-detail .pr-pane-tabs { padding: var(--zli-space-1) var(--zli-space-6) var(--zli-space-3); }
+.pr-page-detail .pr-pane-body { gap: var(--zli-space-4); padding: var(--zli-space-2) var(--zli-space-6) var(--zli-space-8); }
+.pr-page-detail .pr-pane-section-title { color: var(--zli-dim); font-family: var(--zli-mono); font-size: 10.5px; font-weight: 400; letter-spacing: .06em; text-transform: uppercase; }
+
+/* Summary and Code: the same small switch as the list's filter, in a chat's panel too. */
+.pr-pane-switch { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.pr-pane-switch .pr-pane-tab, .pr-pane-switch .pr-pane-tab:hover { height: 24px; padding: 0 12px; border-radius: 7px; background: transparent; box-shadow: none; color: var(--zli-muted); font-size: var(--zli-text-xs); }
+.pr-pane-switch .pr-pane-tab:hover { color: var(--zli-text); }
+.pr-pane-switch .pr-pane-tab.is-on, .pr-pane-switch .pr-pane-tab.is-on:hover { background: var(--zli-card); box-shadow: var(--zli-shadow-block); color: var(--zli-text); }
+.pr-pane-switch .pr-pane-tab-count { background: transparent; color: var(--zli-dim); font-family: var(--zli-mono); }
+
+/* ---------- Minimal redesign: a chat's pull requests ---------- */
+.pr-stack-list { gap: 4px; }
+.pr-stack-item { padding: 8px 10px; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.pr-stack-item.is-merged .pr-stack-open > svg { color: var(--zli-blue); }
+.pr-stack-meta { font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
+.pr-stack-fix { border-radius: var(--zli-radius-pill); font-family: var(--zli-font, inherit); }
+
+/* ---------- Minimal redesign: branches and dialogs ---------- */
+.branch-list { padding: 4px; border: 0; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.branch-row { border-radius: 7px; }
+.branch-row.is-active { background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.branch-group { font-size: var(--zli-text-2xs); font-weight: 400; }
+.send-preview, .pr-url { border: 0; border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI premium marks</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+ * Round two: app icons with depth and light instead of flat clip-art. Each concept has the full icon
+ * (big, in a dock, in a taskbar) and a flat glyph for the 16-20px places where shading turns to mud.
+ */
+:root{--ground:#e9e8e6;--card:#fff;--well:#f4f3f1;--ink:#141414;--muted:#6b6b68;--faint:#9c9c98;--line:#e5e4e1;--go:#c2410c;--sans:Geist,system-ui,sans-serif}
+[data-theme="dark"]{--ground:#0b0b0b;--card:#161616;--well:#111;--ink:#ededed;--muted:#a0a0a0;--faint:#6e6e6e;--line:#262626;--go:#ff7a33}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ground)}
+body{font-family:var(--sans);color:var(--ink);font-size:13px;-webkit-font-smoothing:antialiased;padding:22px 16px 56px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.top{max-width:1040px;margin:0 auto 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:18px;font-weight:600;letter-spacing:-.015em}
+.top p{color:var(--muted);flex:1;min-width:220px}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.seg button{height:26px;padding:0 12px;border-radius:999px;color:var(--muted);font-size:12.5px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.grid{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.c{background:var(--card);border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.04),0 12px 32px -16px rgba(0,0,0,.16);overflow:hidden;display:flex;flex-direction:column}
+[data-theme="dark"] .c{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.stage{position:relative;height:250px;display:grid;place-items:center;background:
+  radial-gradient(60% 70% at 50% 40%,rgba(255,255,255,.9),rgba(255,255,255,0) 70%),
+  linear-gradient(180deg,#f3f2ef,#e4e2de)}
+[data-theme="dark"] .stage{background:radial-gradient(60% 70% at 50% 40%,rgba(255,255,255,.06),rgba(255,255,255,0) 70%),linear-gradient(180deg,#141414,#090909)}
+.icon{width:148px;height:148px;filter:drop-shadow(0 22px 26px rgba(0,0,0,.28)) drop-shadow(0 4px 6px rgba(0,0,0,.18))}
+.shadow{position:absolute;bottom:34px;width:120px;height:14px;border-radius:50%;background:rgba(0,0,0,.18);filter:blur(10px)}
+.ctx{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:14px 16px;border-top:1px solid var(--line)}
+.dock{display:flex;gap:8px;align-items:flex-end;padding:7px 9px;border-radius:16px;background:linear-gradient(135deg,#c9b9ab,#7c8aa0 60%,#3f4a5e);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.dock .ph{width:34px;height:34px;border-radius:9px;background:rgba(255,255,255,.35);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.dock svg{width:44px;height:44px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35))}
+.task{display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:10px;background:#202020}
+.task .ph{width:22px;height:22px;border-radius:5px;background:#3a3a3a}
+.task svg{width:24px;height:24px}
+.marks{display:flex;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--line)}
+.lock{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;letter-spacing:-.02em}
+.lock svg{width:24px;height:24px}
+.side{display:flex;align-items:center;gap:7px;padding:5px 9px;border-radius:9px;background:var(--well);font-weight:600;font-size:13px}
+.side svg{width:18px;height:18px}
+.marks .t{margin-left:auto;display:flex;gap:6px;align-items:center;color:var(--faint);font-size:11px}
+.marks .t svg{width:16px;height:16px}
+.meta{padding:12px 16px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.meta b{font-size:14px;font-weight:600;letter-spacing:-.01em}
+.meta b i{font-style:normal;color:var(--faint);font-weight:500;margin-right:6px}
+.meta p{color:var(--muted);line-height:1.5;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>ZLI marks, round two</h1>
+  <p>Built as real app icons: a squircle tile, lit from above, with depth and glass. The flat glyph under each is what the sidebar and favicon would use.</p>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" aria-pressed="true" data-theme-set="light">Light</button>
+    <button type="button" aria-pressed="false" data-theme-set="dark">Dark</button>
+  </div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <path id="sq" d="M50 0C79 0 88.5 1.6 93.6 6.4C98.4 11.5 100 21 100 50C100 79 98.4 88.5 93.6 93.6C88.5 98.4 79 100 50 100C21 100 11.5 98.4 6.4 93.6C1.6 88.5 0 79 0 50C0 21 1.6 11.5 6.4 6.4C11.5 1.6 21 0 50 0Z"/>
+    <clipPath id="sq-clip"><use href="#sq"/></clipPath>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="soft-s" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter>
+    <filter id="soft-xs" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".8"/></filter>
+
+    <!-- shared tile materials -->
+    <radialGradient id="graphite" cx="30%" cy="0%" r="120%"><stop offset="0" stop-color="#3a3a3c"/><stop offset=".55" stop-color="#151516"/><stop offset="1" stop-color="#050505"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".25" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="ember" cx="70%" cy="85%" r="70%"><stop offset="0" stop-color="#ff7a1a" stop-opacity=".75"/><stop offset=".5" stop-color="#c2410c" stop-opacity=".25"/><stop offset="1" stop-color="#c2410c" stop-opacity="0"/></radialGradient>
+    <linearGradient id="orange-tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa057"/><stop offset=".45" stop-color="#f25c12"/><stop offset="1" stop-color="#9a2d07"/></linearGradient>
+    <linearGradient id="face-hi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d6d2"/></linearGradient>
+    <linearGradient id="face-lo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b9893"/><stop offset="1" stop-color="#4b4946"/></linearGradient>
+    <linearGradient id="face-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb06b"/><stop offset=".6" stop-color="#f25c12"/><stop offset="1" stop-color="#b8380a"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></linearGradient>
+    <linearGradient id="glass-edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".4"/></linearGradient>
+    <radialGradient id="orb" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#ffd2a8"/><stop offset=".25" stop-color="#ff8a3d"/><stop offset=".7" stop-color="#d9480f"/><stop offset="1" stop-color="#6e1f05"/></radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#ffd7b5"/><stop offset="1" stop-color="#ff7a1a" stop-opacity=".0"/></linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb37a"/><stop offset="1" stop-color="#c2410c"/></linearGradient>
+  </defs>
+
+  <!-- ===== 1 Faceted prompt: a chevron cut like a gem, on graphite ===== -->
+  <symbol id="i1" viewBox="0 0 100 100">
+    <use href="#sq" fill="url(#graphite)"/>
+    <g clip-path="url(#sq-clip)"><rect width="100" height="100" fill="url(#ember)"/></g>
+    <polygon points="27,24 45,24 69,50 51,50" fill="url(#face-hi)"/>
+    <polygon points="51,50 69,50 45,76 27,76" fill="url(#face-lo)"/>
+    <polygon points="45,24 69,50 64,50 43,27" fill="#fff" opacity=".55"/>
+    <rect x="66" y="69" width="14" height="7" rx="2" fill="url(#face-or)"/>
+    <rect x="66" y="69" width="14" height="2.2" rx="1.1" fill="#fff" opacity=".55"/>
+    <use href="#sq" fill="url(#rim)"/>
+    <use href="#sq" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
+  </symbol>
+  <symbol id="g1" viewBox="0 0 100 100">
+    <polygon points="14,14 38,14 70,50 46,50" fill="currentColor"/>
+    <polygon points="46,50 70,50 38,86 14,86" fill="currentColor" opacity=".55"/>
+    <rect x="70" y="74" width="20" height="12" rx="3" fill="var(--go)"/>
+  </symbol>
+
+  <!-- ===== 2 Aperture: six lit blades closing on a dark core ===== -->
+  <symbol id="i2" viewBox="0 0 100 100">
+    <use href="#sq" fill="url(#graphite)"/>
+    <g clip-path="url(#sq-clip)"><circle cx="50" cy="52" r="34" fill="#ff6a1a" opacity=".35" filter="url(#soft)"/></g>
+    <g id="blades"></g>
+    <circle cx="50" cy="50" r="9.5" fill="#0b0b0b"/>
+    <circle cx="50" cy="50" r="9.5" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".6"/>
+    <circle cx="47" cy="47" r="2.2" fill="#fff" opacity=".6" filter="url(#soft-xs)"/>
+    <use href="#sq" fill="url(#rim)"/>
+    <use href="#sq" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
+  </symbol>
+  <symbol id="g2" viewBox="0 0 100 100"><g id="blades-flat"></g><circle cx="50" cy="50" r="12" fill="var(--card,#fff)"/></symbol>
+
+  <!-- ===== 3 Glass stack: three frosted panes over an ember glow ===== -->
+  <symbol id="i3" viewBox="0 0 100 100">
+    <use href="#sq" fill="url(#graphite)"/>
+    <g clip-path="url(#sq-clip)">
+      <circle cx="62" cy="64" r="30" fill="#ff5a0a" opacity=".9" filter="url(#soft)"/>
+      <circle cx="36" cy="34" r="18" fill="#ffb066" opacity=".55" filter="url(#soft)"/>
+    </g>
+    <rect x="20" y="20" width="40" height="40" rx="11" fill="url(#glass)" stroke="url(#glass-edge)" stroke-width=".9" opacity=".55"/>
+    <rect x="30" y="30" width="40" height="40" rx="11" fill="url(#glass)" stroke="url(#glass-edge)" stroke-width=".9" opacity=".8"/>
+    <rect x="40" y="40" width="40" height="40" rx="11" fill="url(#glass)" stroke="url(#glass-edge)" stroke-width="1"/>
+    <path d="M51 53l8 7-8 7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="62" y="65" width="9" height="3.4" rx="1.7" fill="#fff"/>
+    <use href="#sq" fill="url(#rim)"/>
+    <use href="#sq" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
+  </symbol>
+  <symbol id="g3" viewBox="0 0 100 100">
+    <rect x="8" y="8" width="52" height="52" rx="15" fill="currentColor" opacity=".25"/>
+    <rect x="24" y="24" width="52" height="52" rx="15" fill="currentColor" opacity=".5"/>
+    <rect x="40" y="40" width="52" height="52" rx="15" fill="var(--go)"/>
+  </symbol>
+
+  <!-- ===== 4 Ember orb: a glass sphere with a carved prompt ===== -->
+  <symbol id="i4" viewBox="0 0 100 100">
+    <use href="#sq" fill="url(#graphite)"/>
+    <g clip-path="url(#sq-clip)"><ellipse cx="50" cy="84" rx="30" ry="8" fill="#ff5a0a" opacity=".55" filter="url(#soft)"/></g>
+    <circle cx="50" cy="48" r="29" fill="url(#orb)"/>
+    <circle cx="50" cy="48" r="29" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width=".7"/>
+    <path d="M40 38l12 10-12 10" fill="none" stroke="#5a1804" stroke-opacity=".55" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(.6 1)"/>
+    <path d="M40 38l12 10-12 10" fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="55" y="55" width="10" height="4.6" rx="2.3" fill="#fff"/>
+    <ellipse cx="39" cy="30" rx="12" ry="6.5" fill="#fff" opacity=".55" filter="url(#soft-s)" transform="rotate(-25 39 30)"/>
+    <use href="#sq" fill="url(#rim)"/>
+    <use href="#sq" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
+  </symbol>
+  <symbol id="g4" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="44" fill="var(--go)"/>
+    <path d="M36 34l18 16-18 16" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="58" y="60" width="14" height="8" rx="4" fill="#fff"/>
+  </symbol>
+
+  <!-- ===== 5 Monolith: one slanted slab of light with its reflection ===== -->
+  <symbol id="i5" viewBox="0 0 100 100">
+    <use href="#sq" fill="url(#graphite)"/>
+    <g clip-path="url(#sq-clip)">
+      <ellipse cx="54" cy="80" rx="26" ry="7" fill="#ff6a1a" opacity=".7" filter="url(#soft)"/>
+      <rect x="40" y="16" width="20" height="62" rx="10" fill="#fff" opacity=".25" filter="url(#soft)" transform="skewX(-14)" />
+    </g>
+    <rect x="44" y="18" width="18" height="60" rx="9" fill="url(#beam)" transform="skewX(-14) translate(12 0)"/>
+    <rect x="44" y="18" width="5" height="40" rx="2.5" fill="#fff" opacity=".9" transform="skewX(-14) translate(13.5 3)"/>
+    <circle cx="30" cy="70" r="5" fill="url(#face-or)"/>
+    <use href="#sq" fill="url(#rim)"/>
+    <use href="#sq" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width=".8"/>
+  </symbol>
+  <symbol id="g5" viewBox="0 0 100 100">
+    <rect x="44" y="8" width="24" height="84" rx="12" fill="currentColor" transform="skewX(-14) translate(14 0)"/>
+    <circle cx="22" cy="78" r="10" fill="var(--go)"/>
+  </symbol>
+
+  <!-- ===== 6 Ember tile: orange body, embossed tick ring from the app's knob ===== -->
+  <symbol id="i6" viewBox="0 0 100 100">
+    <use href="#sq" fill="url(#orange-tile)"/>
+    <g clip-path="url(#sq-clip)"><circle cx="30" cy="10" r="40" fill="#fff" opacity=".22" filter="url(#soft)"/></g>
+    <g id="ticks" transform="translate(0 .8)" opacity=".35"></g>
+    <g id="ticks2"></g>
+    <circle cx="50" cy="50" r="15" fill="#1a0a03" opacity=".25" transform="translate(0 1.5)" filter="url(#soft-s)"/>
+    <circle cx="50" cy="50" r="14" fill="url(#graphite)"/>
+    <circle cx="50" cy="50" r="14" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".7"/>
+    <rect x="49" y="39" width="2" height="7" rx="1" fill="#fff" transform="rotate(40 50 50)"/>
+    <use href="#sq" fill="url(#rim)"/>
+    <use href="#sq" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width=".8"/>
+  </symbol>
+  <symbol id="g6" viewBox="0 0 100 100"><g id="ticks-flat"></g><circle cx="50" cy="50" r="17" fill="currentColor"/></symbol>
+</svg>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+// aperture blades
+const P = (r, deg) => { const a = (deg * Math.PI) / 180; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; };
+const shades = ["#ffd0a6", "#ffa462", "#f9792a", "#e2570f", "#b9400b", "#ff8a3d"];
+for (let i = 0; i < 6; i++) {
+  const a = i * 60 - 90;
+  const pts = [P(34, a), P(34, a + 60), P(9.5, a + 60 + 38), P(9.5, a + 38)];
+  const d = pts.map((p) => p.join(",")).join(" ");
+  document.getElementById("blades").append(el("polygon", { points: d, fill: shades[i], stroke: "#000", "stroke-opacity": ".25", "stroke-width": ".6" }));
+  document.getElementById("blades-flat").append(el("polygon", { points: [P(46, a), P(46, a + 60), P(12, a + 98), P(12, a + 38)].map((p) => p.join(",")).join(" "), fill: i % 2 ? "var(--go)" : "currentColor", opacity: i % 2 ? 1 : 0.85 }));
+}
+// tick rings
+for (let i = 0; i < 36; i++) {
+  const deg = i * 10 - 90, major = i % 3 === 0;
+  const [x1, y1] = P(major ? 24 : 26, deg), [x2, y2] = P(33, deg);
+  const lit = i < 26;
+  document.getElementById("ticks").append(el("line", { x1, y1, x2, y2, stroke: "#5a1804", "stroke-width": major ? 2.4 : 1.6, "stroke-linecap": "round" }));
+  document.getElementById("ticks2").append(el("line", { x1, y1, x2, y2, stroke: "#fff", "stroke-opacity": lit ? 1 : 0.35, "stroke-width": major ? 2.4 : 1.6, "stroke-linecap": "round" }));
+  const [a1, b1] = P(major ? 26 : 30, deg), [a2, b2] = P(44, deg);
+  document.getElementById("ticks-flat").append(el("line", { x1: a1, y1: b1, x2: a2, y2: b2, stroke: lit ? "var(--go)" : "currentColor", "stroke-opacity": lit ? 1 : 0.3, "stroke-width": 5, "stroke-linecap": "round" }));
+}
+
+const concepts = [
+  ["Faceted prompt", "A terminal chevron cut like a gem: the top face catches the light, the lower face falls into shadow, and an orange cursor glows in the corner. Says command line without being a plain >_."],
+  ["Aperture", "Six lit blades closing toward a dark core: many agents focusing on one task. Reads like camera glass; the flat version still works at 16px."],
+  ["Glass stack", "Three frosted panes over an ember glow, the front one holding a prompt. Matches the glass and blur in the new UI."],
+  ["Ember orb", "A lit glass sphere with the prompt carved into it and a soft reflection below. Warm and friendly; strongest in a dock."],
+  ["Monolith", "One slanted slab of light with an orange spark at its base. The quietest of the six, in the style of the minimal dev-tool marks."],
+  ["Ember dial", "An orange tile with the tick ring from the reasoning knob and a dark knob in the middle. Ties the logo to the app's own tick style."],
+];
+const use = (id, cls = "", style = "") => `<svg class="${cls}" viewBox="0 0 100 100" style="${style}"><use href="#${id}"/></svg>`;
+document.getElementById("grid").innerHTML = concepts.map(([name, why], n) => {
+  const i = `i${n + 1}`, g = `g${n + 1}`;
+  return `<section class="c">
+    <div class="stage">${use(i, "icon")}<span class="shadow"></span></div>
+    <div class="ctx">
+      <div class="dock"><span class="ph"></span><span class="ph"></span>${use(i)}<span class="ph"></span></div>
+      <div class="task"><span class="ph"></span>${use(i)}<span class="ph"></span></div>
+    </div>
+    <div class="marks">
+      <span class="lock">${use(g, "", "color:var(--ink)")}ZLI</span>
+      <span class="side">${use(g, "", "color:var(--ink)")}ZLI</span>
+      <span class="t">${use(g, "", "color:var(--ink)")}16px</span>
+    </div>
+    <div class="meta"><b><i>${n + 1}</i>${name}</b><p>${why}</p></div>
+  </section>`;
+}).join("");
+document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => {
+  document.documentElement.dataset.theme = b.dataset.themeSet === "dark" ? "dark" : "";
+  document.querySelectorAll("[data-theme-set]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+}));
+</script>
+</body>
+</html>

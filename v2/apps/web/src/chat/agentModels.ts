@@ -8,7 +8,7 @@ import type {
 } from "@zli-v2/contracts";
 import { USUAL_LOGIN_ACCOUNT_ID } from "@zli-v2/contracts";
 
-import { accountsFor, defaultAccountId } from "../accounts/accounts.js";
+import { accountsFor, defaultAccountId, loginKey } from "../accounts/accounts.js";
 
 import { agentStatus, agentUsable, pickerLine } from "../agent/agentStatus.js";
 import { listedDiscoveries, planLabel } from "../agent/providers.js";
@@ -106,9 +106,12 @@ export function accountChoices(
      * this one too: its other logins are choices of their own.
      */
     current: { provider: string; accountId: string | undefined };
+    /** Login keys switched off in Settings > Providers: never offered, though the chat's own login keeps running. */
+    accountsOff?: readonly string[] | undefined;
   },
 ): AgentChoice[] {
-  const { accounts, readings, providers, current } = options;
+  const { accounts, readings, providers, current, accountsOff = [] } = options;
+  const switchedOff = (provider: string, accountId: string) => accountsOff.includes(loginKey(provider, accountId));
   const readingOf = (provider: string, accountId: string) =>
     readings.find((reading) => reading.provider === provider && reading.accountId === accountId);
   return choices.flatMap((choice): AgentChoice[] => {
@@ -120,12 +123,16 @@ export function accountChoices(
     const { unavailable: _usualReason, ...base } = choice;
     const own = accountsFor(accounts, choice.provider);
     const usualKnownIn = login?.status === "found" && login.login?.status === "signed-in";
+    const usualOff = switchedOff(choice.provider, USUAL_LOGIN_ACCOUNT_ID);
     const usualOut = usualBlocked || (!usualKnownIn && loginOut(readingOf(choice.provider, USUAL_LOGIN_ACCOUNT_ID)));
     const isCurrent = choice.provider === current.provider;
+    const ownOn = own.filter((account) => !switchedOff(choice.provider, account.id));
+    // Every login switched off: the agent is off for new choices, whatever its state.
+    if (usualOff && ownOn.length === 0) return [];
     if (own.length === 0) return usualBlocked ? [choice] : usualOut || isCurrent ? [] : [choice];
     const currentId = isCurrent ? (current.accountId ?? defaultAccountId(accounts, choice.provider)) : undefined;
     const logins = [
-      ...(usualOut
+      ...(usualOut || usualOff
         ? []
         : [
             {
@@ -134,7 +141,7 @@ export function accountChoices(
               account: undefined,
             },
           ]),
-      ...own
+      ...ownOn
         .filter((account) => !loginOut(readingOf(choice.provider, account.id)))
         .map((account) => ({ id: account.id, label: account.label, account })),
     ];

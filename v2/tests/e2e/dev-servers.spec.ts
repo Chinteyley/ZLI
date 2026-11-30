@@ -11,6 +11,7 @@ import {
   launchDesktop,
   openCreateWorktree,
   startTerminal,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("finds a dev server in terminal output and opens it in the browser panel", async () => {
@@ -26,9 +27,7 @@ test("finds a dev server in terminal output and opens it in the browser panel", 
     const dialog = page.getByRole("dialog", { name: "Create worktree" });
     await dialog.getByLabel("Branch").fill("preview");
     await dialog.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /preview/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "preview");
 
     const port = await freePort();
     await writeFile(

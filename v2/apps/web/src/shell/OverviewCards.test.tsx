@@ -60,7 +60,15 @@ const full: OverviewData = {
       deletions: 35294,
       changedFiles: 2218,
     },
-    local: { files: 3, additions: 12, deletions: 4 },
+    local: {
+      files: 3,
+      additions: 12,
+      deletions: 4,
+      top: [
+        { path: "src/panel/Panel.tsx", additions: 9, deletions: 3 },
+        { path: "src/panel/panel.css", additions: 3, deletions: 1 },
+      ],
+    },
   },
   checks: {
     count: "7/7",
@@ -68,16 +76,6 @@ const full: OverviewData = {
     tone: "passed",
     checks: Array.from({ length: 7 }, (_, index) => ({ name: `check ${index}`, state: "passed" as const })),
   },
-  context: { tokens: 80_100, window: 1_000_000 },
-  tokens: {
-    total: 1000,
-    rows: [
-      { id: "cached", label: "Cache read", tokens: 800, share: 0.8 },
-      { id: "uncached", label: "Uncached input", tokens: 100, share: 0.1 },
-      { id: "output", label: "Output", tokens: 100, share: 0.1 },
-    ],
-  },
-  compact: { status: "ready", run: vi.fn() },
   mcps: [{ server: "github", calls: 1, failed: 0 }],
   running: [
     {
@@ -102,7 +100,9 @@ describe("OverviewCards", () => {
     const container = await render(<OverviewCards data={full} onOpen={noop} />);
     const titles = [...container.querySelectorAll(".ov-card h3")].map((node) => node.textContent);
     // What runs for the chat sits in Environment's list, under the folder and the Git actions.
-    expect(titles).toEqual(["Environment", "Changes", "Checks", "Context", "MCPs"]);
+    // How full the context is moved to the composer's ring, so there is no Context card.
+    expect(titles).toEqual(["Environment", "Changes", "Checks", "MCPs"]);
+    expect(container.querySelector('[aria-label="Context"]')).toBeNull();
     const text = container.textContent ?? "";
     // Environment says where the chat runs. The agent and when it started are in the composer, not repeated here.
     const environment = container.querySelector('[aria-label="Environment"]')?.textContent ?? "";
@@ -117,9 +117,7 @@ describe("OverviewCards", () => {
     expect(text).toContain("3 files not committed");
     expect(text).toContain("Checks7/7");
     expect(text).toContain("Show 2 more checks");
-    expect(text).toContain("8% used");
-    expect(text).toContain("80k / 1M");
-    expect(text).toContain("Cache read");
+    expect(text).not.toContain("Session usage");
     expect(text).toContain("1 call");
   });
 
@@ -155,13 +153,19 @@ describe("OverviewCards", () => {
     expect(dispatched).toContainEqual({ type: "terminal.stop", terminalId: "t1" });
   });
 
-  it("compacts from the context card, opens panels from rows, and remembers a folded card", async () => {
+  it("lists the most changed files under the totals with a tick bar of added against deleted lines", async () => {
+    const container = await render(<OverviewCards data={full} onOpen={noop} />);
+    const files = [...container.querySelectorAll('[aria-label="Most changed files"] .ov-file')];
+    expect(files.map((file) => file.textContent)).toEqual(["Panel.tsx+9−3", "panel.css+3−1"]);
+    expect(files[0]?.getAttribute("data-tooltip")).toBe("src/panel/Panel.tsx");
+    expect(container.querySelector<HTMLElement>(".ov-diff-ticks")?.style.getPropertyValue("--p")).toBe("75%");
+  });
+
+  it("opens panels from rows and remembers a folded card", async () => {
     const onOpen = vi.fn();
     const container = await render(<OverviewCards data={full} onOpen={onOpen} />);
     const button = (label: string) =>
       [...container.querySelectorAll("button")].find((node) => node.textContent?.includes(label)) as HTMLButtonElement;
-    await act(async () => button("Compact now").click());
-    expect(full.compact?.run).toHaveBeenCalled();
     await act(async () => button("Redesign the right panel").click());
     expect(onOpen).toHaveBeenCalledWith("pullRequest");
     await act(async () => button("files not committed").click());

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI reasoning, four designs</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+ * Four reasoning pickers for the composer, all working: drag, scroll, click a level, or use the arrow keys.
+ * 1 and 2 refine today's pill slider; 3 is a dark knob ringed with tick lines; 4 is new.
+ */
+:root{
+  --ground:#ececeb;--card:#fff;--well:#f5f5f4;--hover:rgba(0,0,0,.045);--line:#e7e7e5;--line-2:#d6d6d3;
+  --ink:#161616;--ink-2:#3b3b3a;--muted:#6b6b68;--faint:#9c9c98;--off:#e1e1de;
+  --go:#c2410c;--go-2:#e8590c;--go-soft:#fdeee4;--btn:#161616;--btn-ink:#fff;--amber:#b7791f;--amber-soft:#fcf2dc;
+  --block:0 0 0 1px rgba(0,0,0,.06);--float:0 0 0 1px rgba(0,0,0,.05),0 2px 4px rgba(0,0,0,.04),0 18px 40px -12px rgba(0,0,0,.2);
+  --glass:rgba(255,255,255,.88);
+  --sans:Geist,"Segoe UI Variable Text",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
+  --spring:cubic-bezier(.34,1.45,.55,1);--ease:cubic-bezier(.22,1,.36,1);
+}
+[data-theme="dark"]{
+  --ground:#0f0f0f;--card:#1a1a1a;--well:#141414;--hover:rgba(255,255,255,.05);--line:#262626;--line-2:#3a3a3a;
+  --ink:#ededed;--ink-2:#cfcfcf;--muted:#a0a0a0;--faint:#6e6e6e;--off:#2e2e2e;
+  --go:#ff7a33;--go-2:#ff9152;--go-soft:#33200f;--btn:#ededed;--btn-ink:#111;--amber:#f0b23c;--amber-soft:#2e2510;
+  --block:0 0 0 1px rgba(255,255,255,.06);--float:0 0 0 1px rgba(255,255,255,.07),0 18px 40px -12px rgba(0,0,0,.7);
+  --glass:rgba(28,28,28,.92);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.review{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px;font-size:13px}
+.review button{padding:5px 11px;border-radius:999px;color:#777;border:1px solid transparent}
+.review button[aria-pressed="true"]{color:#111;border-color:#d6d6d3;background:#fff}
+.review .lbl{color:#999;margin:0 4px 0 8px}
+.review .sep{flex:1}
+.note{font-size:13px;color:#888;margin:4px 0 12px;max-width:880px;line-height:1.55}
+.note b{color:#333;font-weight:500}
+
+.stage{width:900px;height:470px;background:var(--ground);border-radius:14px;padding:8px;color:var(--ink);font-size:13px}
+.card{height:100%;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.04),0 8px 24px -10px rgba(0,0,0,.1);position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 24px 18px}
+[data-theme="dark"] .card{box-shadow:0 0 0 1px rgba(255,255,255,.05)}
+.composer{width:640px;border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);padding:4px;position:relative}
+.in{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 2px 6px -2px rgba(0,0,0,.06);padding:12px 10px 8px 14px}
+.ph{color:var(--faint);height:36px;font-size:14px}
+.ctl{display:flex;align-items:center;gap:4px}
+.ghost{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:999px;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.mark{width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:var(--block);display:grid;place-items:center}
+.send{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:grid;place-items:center}
+.tray{display:flex;align-items:center;gap:4px;padding:6px 8px 3px;font-size:12px;color:var(--muted);white-space:nowrap}
+.tray .ctx{margin-left:auto;font:11px var(--mono)}
+
+/* chip: label + small dial, as today */
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px 0 10px;border-radius:999px;color:var(--ink-2);font-size:12.5px;user-select:none}
+.chip:hover,.chip[aria-expanded="true"]{background:var(--hover)}
+.chip .lv{font-weight:500;color:var(--ink)}
+.chip .lv.swap{animation:swap .24s var(--ease)}
+@keyframes swap{from{filter:blur(2px);opacity:.3;transform:translateY(3px)}}
+.chip .chev{color:var(--faint);font-size:10px}
+.chip .bolt{color:var(--amber);font-size:11px}
+.mini{overflow:visible}
+.mini .tr{fill:none;stroke:var(--line-2);stroke-width:1.6;stroke-linecap:round}
+.mini .va{fill:none;stroke:var(--go);stroke-width:1.6;stroke-linecap:round;transition:stroke-dasharray .26s var(--ease)}
+.mini .nd{stroke:var(--ink);stroke-width:1.3;stroke-linecap:round;transition:transform .34s var(--spring)}
+
+/* popover shell */
+.pop{position:absolute;bottom:calc(100% + 8px);right:44px;width:304px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--float);padding:4px;z-index:5;user-select:none;animation:pop .2s var(--ease)}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}}
+.pop-h{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 10px}
+.pop-h b{font-weight:500}
+.pop-h .model{font:11px var(--mono);color:var(--faint)}
+.pop-h .sp{flex:1}
+.fast{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:999px;color:var(--muted);font-size:12px}
+.fast:hover{background:var(--hover);color:var(--ink)}
+.fast.on{background:var(--amber-soft);color:var(--amber)}
+.reset{width:24px;height:24px;border-radius:999px;color:var(--muted);display:grid;place-items:center}
+.reset:hover{background:var(--hover);color:var(--ink)}
+.blk{background:var(--card);border-radius:12px;box-shadow:var(--block)}
+.hint{padding:6px 12px 10px;font-size:11.5px;color:var(--muted);line-height:1.45;min-height:30px}
+.hint b{color:var(--ink);font-weight:500}
+.names{display:flex;justify-content:space-between;padding:0 4px;font-size:10.5px;color:var(--faint)}
+.names span{cursor:pointer;padding:1px 4px;border-radius:5px;transition:color .15s}
+.names span:hover{color:var(--ink);background:var(--hover)}
+.names span.at{color:var(--go);font-weight:600}
+[tabindex]:focus-visible{outline:2px solid var(--go);outline-offset:3px;border-radius:12px}
+
+/* ---------- 1: refined pill, the fill made of tick lines ---------- */
+.p1{position:relative;margin:14px 12px 8px;height:30px;border-radius:999px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);touch-action:none;cursor:grab}
+.p1:active{cursor:grabbing}
+.p1 .fill{position:absolute;left:3px;top:7px;bottom:7px;border-radius:999px;background:repeating-linear-gradient(90deg,var(--go) 0 1.5px,transparent 1.5px 5px);transition:width .3s var(--ease)}
+.p1 .stops{position:absolute;inset:0 18px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.p1 .stops i{width:4px;height:4px;border-radius:50%;background:var(--line-2)}
+.p1 .stops i.lit{background:transparent}
+.p1 .thumb{position:absolute;top:3px;width:42px;height:24px;margin-left:-21px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--line-2),0 2px 6px rgba(0,0,0,.14);display:grid;place-items:center;font:600 10px var(--mono);color:var(--go);transition:left .32s var(--spring)}
+
+/* ---------- 2: pill with a lifting label, as today, plus faster/deeper ends ---------- */
+.p2wrap{padding:30px 12px 6px;position:relative}
+.p2{position:relative;height:32px;border-radius:16px;background:var(--off);touch-action:none;cursor:grab}
+.p2:active{cursor:grabbing}
+.p2 .fill{position:absolute;left:0;top:0;bottom:0;border-radius:16px;background:linear-gradient(90deg,var(--go-2),var(--go));box-shadow:inset 0 1px 1px rgba(255,255,255,.18);transition:width .3s var(--ease)}
+.p2 .tick{position:absolute;top:50%;width:1.5px;height:10px;margin:-5px 0 0 -.75px;border-radius:1px;background:rgba(0,0,0,.18)}
+.p2 .tick.lit{background:rgba(255,255,255,.55)}
+.p2 .thumb{position:absolute;top:3px;width:28px;height:26px;margin-left:-14px;border-radius:999px;background:linear-gradient(180deg,#fff,#f3f3f3);box-shadow:0 1px 3px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.08);transition:left .32s var(--spring),width .2s var(--ease)}
+.p2:active .thumb{width:34px;margin-left:-17px}
+.p2 .bubble{position:absolute;top:-28px;transform:translateX(-50%);padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--card);font-size:11px;font-weight:500;white-space:nowrap;transition:left .32s var(--spring)}
+.p2 .bubble::after{content:"";position:absolute;left:50%;bottom:-4px;margin-left:-4px;border:4px solid transparent;border-bottom:0;border-top-color:var(--ink)}
+.ends{display:flex;justify-content:space-between;padding:8px 14px 0;font-size:10.5px;color:var(--faint)}
+.ends span{display:inline-flex;align-items:center;gap:4px}
+
+/* ---------- 3: dark knob, ringed with tick lines ---------- */
+.p3{display:grid;justify-items:center;padding:16px 8px 4px;position:relative;touch-action:none;cursor:grab}
+.p3:active{cursor:grabbing}
+.p3 .ring line{stroke:var(--off);stroke-width:2.2;stroke-linecap:round;transition:stroke .2s}
+.p3 .ring line.lit{stroke:var(--go)}
+.p3 .ring line.stop{stroke-width:3}
+.p3 .knob{position:absolute;left:50%;top:50px;width:88px;height:88px;margin-left:-44px;border-radius:50%;
+  background:radial-gradient(circle at 35% 28%,#3a3a3a,#141414 62%);box-shadow:0 10px 22px -8px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14),0 0 0 1px rgba(0,0,0,.4);transition:transform .38s var(--spring)}
+.p3 .knob::before{content:"";position:absolute;inset:9px;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.05) 0 4deg,transparent 4deg 8deg)}
+.p3 .knob .notch{position:absolute;left:50%;top:9px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--go-2);box-shadow:0 0 8px var(--go-2)}
+.p3 .read{position:absolute;top:148px;text-align:center;pointer-events:none}
+.p3 .read b{display:block;font-size:16px;font-weight:600;letter-spacing:-.01em}
+.p3 .read small{font:11px var(--mono);color:var(--faint)}
+.p3 .lbls span{position:absolute;transform:translate(-50%,-50%);font-size:10.5px;color:var(--faint);cursor:pointer;padding:1px 4px;border-radius:5px}
+.p3 .lbls span.at{color:var(--go);font-weight:600}
+.p3 .lbls span:hover{color:var(--ink);background:var(--hover)}
+
+/* ---------- 4: thinking wave ---------- */
+.p4{position:relative;margin:14px 12px 4px;height:64px;touch-action:none;cursor:ew-resize;display:flex;align-items:center;gap:2px}
+.p4 i{flex:1;border-radius:2px;background:var(--off);transition:height .35s var(--spring),background .2s}
+.p4 i.lit{background:var(--go)}
+.p4 i.edge{background:var(--go-2);box-shadow:0 0 10px var(--go-2)}
+.p4.live i.lit{animation:breathe var(--speed,1.6s) ease-in-out infinite;animation-delay:calc(var(--k) * -60ms)}
+@keyframes breathe{50%{transform:scaleY(.72)}}
+@media (prefers-reduced-motion: reduce){.p4.live i.lit{animation:none}}
+.p4 .marker{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);transition:left .32s var(--spring)}
+.p4 .marker::before{content:"";position:absolute;top:-4px;left:-3px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.p4meta{display:flex;align-items:center;gap:10px;padding:4px 14px 0;font:11px var(--mono);color:var(--faint)}
+.p4meta .sp{flex:1}
+.p4meta .pace{display:inline-flex;align-items:center;gap:5px}
+.p4meta .pace i{width:6px;height:6px;border-radius:50%;background:var(--go);animation:pulse var(--speed,1.6s) ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+</style>
+</head>
+<body>
+<nav class="review">
+  <span class="lbl">Design</span>
+  <button data-v="1" aria-pressed="true">1 · Refined pill</button>
+  <button data-v="2">2 · Pill + label</button>
+  <button data-v="3">3 · Dark knob</button>
+  <button data-v="4">4 · Thinking wave</button>
+  <span class="lbl">Agent</span>
+  <button data-a="claude" aria-pressed="true">Claude Code</button>
+  <button data-a="codex">Codex</button>
+  <button data-a="grok">Grok 4.5</button>
+  <button data-a="kimi">Kimi</button>
+  <span class="sep"></span>
+  <button data-theme-set="light" aria-pressed="true">Light</button>
+  <button data-theme-set="dark">Dark</button>
+</nav>
+<p class="note" id="note"></p>
+<div id="fit">
+<div class="stage" id="stage" data-theme="light">
+  <div class="card">
+    <div class="composer">
+      <div class="in">
+        <div class="ph" id="ph"></div>
+        <div class="ctl">
+          <span class="ghost">＋</span>
+          <span class="ghost"><span class="mark"><i id="mk" style="width:8px;height:8px;border-radius:50%;display:block"></i></span><span id="model"></span></span>
+          <span id="slot"></span>
+          <span class="send">↑</span>
+        </div>
+      </div>
+      <div class="tray"><span class="ghost" style="height:22px">⛉ Auto approve</span><span class="ctx">Context 34%</span></div>
+      <div id="popSlot"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const AGENTS = {
+  claude: { noun: "Effort", model: "Opus 5.5", ph: "Ask Claude Code anything", levels: ["low", "medium", "high", "xhigh", "max"], def: "high", fast: true, mark: "#d97757" },
+  codex: { noun: "Reasoning", model: "GPT-5.1 Codex", ph: "Ask Codex anything", levels: ["minimal", "low", "medium", "high", "xhigh"], def: "medium", fast: false, mark: "#161616" },
+  grok: { noun: "Reasoning", model: "grok-4.5", ph: "Ask Grok anything", levels: ["low", "medium", "high"], def: "high", fast: false, mark: "#7a7a7a" },
+  kimi: { noun: "Thinking", model: "kimi-k2", ph: "Ask Kimi anything", levels: ["off", "on"], def: "on", fast: false, mark: "#3b6fd8" },
+};
+const LABEL = { minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max", off: "Off", on: "On" };
+const SHORT = { minimal: "Min", low: "Low", medium: "Med", high: "High", xhigh: "XHigh", max: "Max", off: "Off", on: "On" };
+const WHAT = {
+  minimal: "Answers right away, almost no thinking.", low: "Quick answers for small, clear tasks.",
+  medium: "Thinks a little first. Good for most edits.", high: "Thinks the change through before writing it.",
+  xhigh: "Works the problem longer. Slower, uses more of your limit.", max: "Thinks as long as it needs. Slowest, uses the most.",
+  off: "Answers without thinking first.", on: "Thinks before it answers.",
+};
+const NOTES = {
+  1: "<b>1 · Refined pill.</b> Today's slider, cleaner: the pill is a light well, the filled part is drawn as orange tick lines like the rest of the app, and the handle carries the level's short name so you read it where you drag. Small dots mark each stop; level names sit under it.",
+  2: "<b>2 · Pill + label.</b> Today's slider, livelier: the solid orange fill and white handle stay, the label lifts above the handle as a dark tag and follows it, the handle widens while held, and the ends say what the scale means: faster on the left, deeper on the right.",
+  3: "<b>3 · Dark knob.</b> A real-feeling knob: a dark, knurled dial with a glowing orange notch, turned by dragging around it or scrolling. Instead of a solid curve, the arc around it is a ring of tick lines (llllll) that light up orange to the level, with a thicker tick at each stop.",
+  4: "<b>4 · Thinking wave.</b> New: the level as a wave of bars that grows taller toward deeper thinking. Drag or scroll across it; the bars light up to the marker and breathe while lit, slower at higher levels, so it hints how long the model will take.",
+};
+let v = "1", agent = "claude", picked, fast = false, open = true;
+const A = () => AGENTS[agent];
+const L = () => A().levels;
+const idx = () => L().indexOf(picked ?? A().def);
+const frac = (i) => (L().length > 1 ? i / (L().length - 1) : 1);
+const auto = () => picked === undefined;
+
+function miniDial(i) {
+  const r = 5.5, cx = 8, cy = 8.6, pt = (d) => [cx + r * Math.cos((d * Math.PI) / 180), cy + r * Math.sin((d * Math.PI) / 180)];
+  const [sx, sy] = pt(-210), [ex, ey] = pt(30), len = (240 / 360) * 2 * Math.PI * r, f = frac(i);
+  return `<svg class="mini" width="16" height="15" viewBox="0 0 16 15"><path class="tr" d="M${sx} ${sy} A${r} ${r} 0 1 1 ${ex} ${ey}"/><path class="va" d="M${sx} ${sy} A${r} ${r} 0 1 1 ${ex} ${ey}" stroke-dasharray="${len * f} ${len}" ${auto() ? 'style="stroke:var(--muted)"' : ""}/><line class="nd" x1="${cx}" y1="${cy}" x2="${cx + 4.5}" y2="${cy}" style="transform-origin:${cx}px ${cy}px;transform:rotate(${-210 + 240 * f}deg)"/></svg>`;
+}
+function chip(swap) {
+  return `<button class="chip" id="chip" aria-expanded="${open}"><span class="lv ${swap ? "swap" : ""}">${auto() ? A().noun : SHORT[picked]}</span>${miniDial(idx())}${fast ? '<span class="bolt">⚡</span>' : ""}<span class="chev">⌄</span></button>`;
+}
+const head = () => `<div class="pop-h"><b>${A().noun}</b><span class="model">${A().model}</span><span class="sp"></span>
+  ${A().fast ? `<button class="fast ${fast ? "on" : ""}" data-fast>⚡ Fast</button>` : ""}
+  ${!auto() ? `<button class="reset" data-pick="" title="Back to the model's own level">↺</button>` : ""}</div>`;
+const hint = () => `<div class="hint">${auto() ? `<b>Auto.</b> The model's own level, ${LABEL[A().def]}. ` : ""}${WHAT[L()[idx()]]}</div>`;
+const names = () => `<div class="names">${L().map((level, k) => `<span class="${k === idx() ? "at" : ""}" data-pick="${level}">${SHORT[level]}</span>`).join("")}</div>`;
+
+function d1() {
+  const f = frac(idx());
+  const pos = `calc(21px + (100% - 42px) * ${f})`;
+  return `${head()}<div class="blk" style="padding-top:2px"><div class="p1" id="drag" data-axis="x" tabindex="0">
+    <span class="fill" style="width:calc(${pos} - 3px + 10px)"></span>
+    <span class="stops">${L().map((_, k) => `<i class="${k <= idx() ? "lit" : ""}"></i>`).join("")}</span>
+    <span class="thumb" style="left:${pos}">${SHORT[L()[idx()]]}</span></div>${names()}${hint()}</div>`;
+}
+function d2() {
+  const f = frac(idx()), pos = `calc(14px + (100% - 28px) * ${f})`;
+  const ticks = L().map((_, k) => `<span class="tick ${k < idx() ? "lit" : ""}" style="left:calc(14px + (100% - 28px) * ${frac(k)})"></span>`).join("");
+  return `${head()}<div class="blk"><div class="p2wrap"><div class="p2" id="drag" data-axis="x" tabindex="0">
+    <span class="fill" style="width:calc(${pos} + 14px)"></span>${ticks}<span class="thumb" style="left:${pos}"></span>
+    <span class="bubble" style="left:${pos}">${A().model} · ${LABEL[L()[idx()]]}</span></div></div>
+    <div class="ends"><span>⚡ Faster</span><span>Deeper ◎</span></div>${hint()}</div>`;
+}
+function d3() {
+  const size = 200, cx = size / 2, cy = 94, rIn = 60, rOut = 72, count = 36, f = frac(idx());
+  const lines = Array.from({ length: count + 1 }, (_, k) => {
+    const t = k / count, deg = -210 + 240 * t, rad = (deg * Math.PI) / 180;
+    const stop = L().some((_, s) => Math.abs(frac(s) - t) < 0.5 / count);
+    const o = stop ? rOut + 4 : rOut;
+    return `<line class="${t <= f + 1e-6 ? "lit" : ""} ${stop ? "stop" : ""}" x1="${cx + rIn * Math.cos(rad)}" y1="${cy + rIn * Math.sin(rad)}" x2="${cx + o * Math.cos(rad)}" y2="${cy + o * Math.sin(rad)}"/>`;
+  }).join("");
+  const lbls = L().map((level, s) => {
+    const rad = ((-210 + 240 * frac(s)) * Math.PI) / 180;
+    return `<span class="${s === idx() ? "at" : ""}" data-pick="${level}" style="left:${cx + 92 * Math.cos(rad) + 48}px;top:${cy + 92 * Math.sin(rad) + 16}px">${SHORT[level]}</span>`;
+  }).join("");
+  return `${head()}<div class="blk"><div class="p3" id="drag" data-axis="angle" tabindex="0" style="height:200px">
+    <svg class="ring" width="${size}" height="${size - 20}" viewBox="0 0 ${size} ${size - 20}">${lines}</svg>
+    <div class="knob" style="transform:rotate(${-120 + 240 * f}deg)"><span class="notch"></span></div>
+    <div class="lbls">${lbls}</div>
+    <div class="read"><b>${LABEL[L()[idx()]]}</b><small>${auto() ? "auto" : A().model}</small></div></div>${hint()}</div>`;
+}
+function d4() {
+  const bars = 40, f = frac(idx()), speed = (2.4 - f * 1.4).toFixed(2);
+  const heights = Array.from({ length: bars }, (_, k) => {
+    const t = k / (bars - 1);
+    return Math.round(10 + t * 42 + Math.sin(t * 18) * 6 * (0.4 + t));
+  });
+  return `${head()}<div class="blk"><div class="p4 live" id="drag" data-axis="x" tabindex="0" style="--speed:${speed}s">
+    ${heights.map((h, k) => { const t = k / (bars - 1); return `<i class="${t <= f + 1e-6 ? "lit" : ""} ${Math.abs(t - f) < 0.6 / bars ? "edge" : ""}" style="height:${h}px;--k:${k}"></i>`; }).join("")}
+    <span class="marker" style="left:${f * 100}%"></span></div>${names()}
+    <div class="p4meta"><span class="pace"><i style="--speed:${speed}s"></i>${["quick", "brief", "steady", "careful", "long", "longest"][Math.round(f * 5)]} thinking</span><span class="sp"></span><span>${auto() ? "auto" : A().model}</span></div>${hint()}</div>`;
+}
+function render(swap) {
+  document.getElementById("ph").textContent = `${A().ph}. @ files, $ skills, / commands`;
+  document.getElementById("model").textContent = A().model;
+  document.getElementById("mk").style.background = A().mark;
+  document.getElementById("slot").innerHTML = chip(swap);
+  document.getElementById("popSlot").innerHTML = open ? `<div class="pop" id="pop" style="width:${v === "3" ? 300 : 304}px">${({ 1: d1, 2: d2, 3: d3, 4: d4 })[v]()}</div>` : "";
+  document.getElementById("note").innerHTML = NOTES[v];
+  wire();
+}
+function setLevel(k) {
+  const next = L()[Math.max(0, Math.min(L().length - 1, k))];
+  if (next === picked) return;
+  picked = next;
+  render(true);
+}
+function wire() {
+  const el = document.getElementById("drag");
+  if (!el) return;
+  const fromEvent = (e) => {
+    const b = el.getBoundingClientRect();
+    if (el.dataset.axis === "angle") {
+      const cx = b.left + b.width / 2, cy = b.top + 16 + 94;
+      const deg = (Math.atan2(e.clientY - cy, e.clientX - cx) * 180) / Math.PI;
+      let rel = (((deg + 210) % 360) + 360) % 360;
+      if (rel > 300) rel = 0;
+      return Math.round((Math.min(240, rel) / 240) * (L().length - 1));
+    }
+    return Math.round(Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (L().length - 1));
+  };
+  el.onpointerdown = (e) => {
+    if (e.target.closest("[data-pick]")) return;
+    el.setPointerCapture(e.pointerId);
+    setLevel(fromEvent(e));
+    const live = document.getElementById("drag");
+    live.setPointerCapture?.(e.pointerId);
+    const move = (m) => setLevel(fromEvent(m));
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", () => document.removeEventListener("pointermove", move), { once: true });
+  };
+  el.onwheel = (e) => { e.preventDefault(); setLevel(idx() + (e.deltaY < 0 ? 1 : -1)); document.getElementById("drag")?.focus(); };
+  el.onkeydown = (e) => {
+    if (/Arrow(Right|Up)/.test(e.key)) setLevel(idx() + 1);
+    else if (/Arrow(Left|Down)/.test(e.key)) setLevel(idx() - 1);
+    else return;
+    e.preventDefault();
+    document.getElementById("drag")?.focus();
+  };
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-v],[data-a],[data-theme-set],[data-pick],[data-fast],#chip");
+  if (!t) return;
+  if (t.dataset.v) { v = t.dataset.v; open = true; document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b === t)); }
+  else if (t.dataset.a) { agent = t.dataset.a; picked = undefined; fast = false; document.querySelectorAll("[data-a]").forEach((b) => b.setAttribute("aria-pressed", b === t)); }
+  else if (t.dataset.themeSet) { document.getElementById("stage").dataset.theme = t.dataset.themeSet; document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", b === t)); return; }
+  else if ("pick" in t.dataset) { picked = t.dataset.pick || undefined; return render(true); }
+  else if ("fast" in t.dataset) fast = !fast;
+  else if (t.id === "chip") open = !open;
+  render();
+});
+const fit = () => { document.getElementById("stage").style.zoom = Math.min(1, document.getElementById("fit").clientWidth / 900); };
+addEventListener("resize", fit); fit();
+const q = new URLSearchParams(location.search);
+v = q.get("v") || "1"; agent = q.get("a") || "claude"; if (q.get("pick")) picked = q.get("pick");
+if (q.get("theme")) document.getElementById("stage").dataset.theme = q.get("theme");
+document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+document.querySelectorAll("[data-a]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.a === agent));
+render();
+</script>
+</body>
+</html>

@@ -17,6 +17,7 @@ import {
   parseDroidModels,
   parseGrokModels,
   parseOpenCodeModels,
+  parseOpenCodeVerboseModels,
   readCachedCliModels,
   readCliModels,
   readCliVersion,
@@ -48,6 +49,23 @@ function probe(overrides: Partial<CliProbe> & Pick<CliProbe, "fileExists">): Cli
 }
 
 describe("discoverCliProviders", () => {
+  it("skips the copilot shim VS Code puts on PATH and finds the real Copilot CLI after it", async () => {
+    const shim = "/Users/kim/Microsoft VS Code/bin/copilot-shim";
+    const onlyShim = await discoverCliProviders(
+      probe({ pathEntries: [shim], fileExists: (filePath) => filePath === `${shim}/copilot` }),
+      { models: false, version: false, only: "copilot" },
+    );
+    expect(onlyShim[0]).toMatchObject({ provider: "copilot", status: "missing" });
+    const both = await discoverCliProviders(
+      probe({
+        pathEntries: [shim, "/usr/local/bin"],
+        fileExists: (filePath) => filePath === `${shim}/copilot` || filePath === "/usr/local/bin/copilot",
+      }),
+      { models: false, version: false, only: "copilot" },
+    );
+    expect(both[0]).toMatchObject({ provider: "copilot", status: "found", path: "/usr/local/bin/copilot" });
+  });
+
   it("reports a CLI found on PATH, including a version when the probe returns one", async () => {
     const versionCalls: string[] = [];
     const discovery = await discoverCliProviders(
@@ -431,6 +449,24 @@ describe("model discovery", () => {
     ]);
     expect(parseOpenCodeModels("Error: no providers")).toBeUndefined();
     expect(parseOpenCodeModels(undefined)).toBeUndefined();
+  });
+
+  it("reads each OpenCode model's reasoning variants from the verbose list", () => {
+    const block = (body: object) => JSON.stringify(body, null, 2);
+    const output = [
+      "opencode/big-pickle",
+      block({ id: "big-pickle", capabilities: { reasoning: false } }),
+      "openai/gpt-5.2",
+      block({ id: "gpt-5.2", variants: { none: {}, low: {}, high: {}, default: {} } }),
+      "openai/cut-off",
+      '{\n  "id": "cut-off",\n  "variants": {',
+    ].join("\n");
+    expect(parseOpenCodeVerboseModels(output)).toEqual([
+      { id: "opencode/big-pickle", label: "opencode/big-pickle", reasoningEfforts: [] },
+      { id: "openai/gpt-5.2", label: "openai/gpt-5.2", reasoningEfforts: ["none", "low", "high"] },
+    ]);
+    expect(parseOpenCodeVerboseModels("Error: no providers")).toBeUndefined();
+    expect(parseOpenCodeVerboseModels(undefined)).toBeUndefined();
   });
 
   it("parses grok models output and marks the default", () => {

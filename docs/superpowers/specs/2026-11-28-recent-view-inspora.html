@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI recent view, Inspora pass</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+ * Two recent-view concepts drawn from inspora.design product posts:
+ *  1. Signal feed: Agentic toasts (a pixel glyph per notice) + Task card (one action on each card).
+ *  2. Live island: Agent dashboard ("Claude Code is thinking" pill) + Dynamic release island + Hook sidebar.
+ * Data per chat is only what the app has: agents, buddy, title, state, time, project, branch, pull request,
+ * the agent's question when it waits, and plan progress when the turn has a plan.
+ */
+:root{
+  --ground:#ececeb;--card:#fff;--well:#f5f5f4;--hover:rgba(0,0,0,.045);--line:#e7e7e5;--line-2:#d6d6d3;
+  --ink:#161616;--ink-2:#3b3b3a;--muted:#6b6b68;--faint:#9c9c98;--off:#e1e1de;
+  --go:#c2410c;--go-soft:#fdeee4;--ok:#2f9e44;--ok-soft:#e7f5ea;--warn:#b7791f;--warn-soft:#fcf2dc;--bad:#e03131;--bad-soft:#fde8e8;--info:#3b6fd8;--info-soft:#e6eefc;
+  --btn:#161616;--btn-ink:#fff;--island:#141414;--island-ink:#f2f2f2;--island-dim:#8f8f8f;--island-line:#2a2a2a;
+  --shadow:0 0 0 1px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.04),0 8px 24px -10px rgba(0,0,0,.1);
+  --block:0 0 0 1px rgba(0,0,0,.06);--float:0 0 0 1px rgba(0,0,0,.05),0 10px 28px -10px rgba(0,0,0,.35);
+  --sans:Geist,"Segoe UI Variable Text",system-ui,sans-serif;--mono:"Geist Mono","Cascadia Mono",ui-monospace,monospace;
+}
+[data-theme="dark"]{
+  --ground:#0f0f0f;--card:#1a1a1a;--well:#141414;--hover:rgba(255,255,255,.05);--line:#262626;--line-2:#3a3a3a;
+  --ink:#ededed;--ink-2:#cfcfcf;--muted:#a0a0a0;--faint:#6e6e6e;--off:#2c2c2c;
+  --go:#ff7a33;--go-soft:#33200f;--ok:#4cc764;--ok-soft:#16281a;--warn:#f0b23c;--warn-soft:#2e2510;--bad:#ff6b6b;--bad-soft:#321a1a;--info:#7aa2f7;--info-soft:#18213a;
+  --btn:#ededed;--btn-ink:#111;--island:#232323;--island-line:#333;
+  --shadow:0 0 0 1px rgba(255,255,255,.05),0 8px 24px -10px rgba(0,0,0,.6);--block:0 0 0 1px rgba(255,255,255,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+svg{flex:none}
+.review{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 10px;font-size:13px}
+.review button{padding:5px 11px;border-radius:999px;color:#777;border:1px solid transparent}
+.review button[aria-pressed="true"]{color:#111;border-color:#d6d6d3;background:#fff}
+.review .sep{flex:1}
+.note{font-size:13px;color:#888;margin:0 0 12px;max-width:860px;line-height:1.55}
+.note b{color:#333;font-weight:500}
+
+.win{width:1000px;height:780px;display:grid;grid-template-columns:276px 1fr;background:var(--ground);color:var(--ink);border-radius:14px;overflow:hidden;font-size:13px}
+.side{display:flex;flex-direction:column;padding:12px 10px 10px;min-height:0;position:relative}
+.brand{display:flex;align-items:center;gap:9px;padding:4px 6px 0}
+.zmark{width:22px;height:22px;border-radius:7px;background:var(--ink);color:var(--ground);display:grid;place-items:center;font:600 11px var(--sans)}
+.brand b{font-weight:600}
+.actions{display:grid;grid-template-columns:1fr 34px 34px;gap:6px;margin:12px 0 8px}
+.newchat{height:34px;border-radius:10px;background:var(--btn);color:var(--btn-ink);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px;font-weight:500}
+.sq{height:34px;border-radius:10px;display:grid;place-items:center;background:var(--card);box-shadow:var(--block);color:var(--ink)}
+.nav .row{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;border-radius:8px;color:var(--ink-2);width:100%}
+.nav .row svg{color:var(--muted)}
+.nav .end{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.scope{display:flex;align-items:center;gap:6px;margin:12px 0 4px;padding:0 2px 0 8px}
+.scope .pick{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--ink-2)}
+.scope .pick svg{color:var(--faint)}
+.seg{margin-left:auto;display:inline-flex;padding:2px;border-radius:999px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{width:26px;height:22px;border-radius:999px;display:grid;place-items:center;color:var(--faint)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:var(--block)}
+.list{flex:1;overflow:auto;min-height:0;margin:0 -4px;padding:2px 4px 8px}
+.gh{display:flex;align-items:center;gap:6px;margin:12px 6px 6px;font-size:11px;color:var(--faint);letter-spacing:.01em}
+.gh .n{margin-left:auto;font-family:var(--mono)}
+.main{margin:8px 8px 8px 0;background:var(--card);border-radius:14px;box-shadow:var(--shadow)}
+
+/* shared bits */
+.m{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:var(--block);color:var(--ink);flex:none}
+.marks{display:inline-flex}
+.marks .m + .m{margin-left:-4px;box-shadow:0 0 0 2px var(--card),var(--block)}
+.m.buddy{border-radius:5px;background:#f6c56b;box-shadow:none;color:#5b3a00;font:600 9px var(--sans)}
+.m.buddy.b2{background:#9fd3c7;color:#0d4436}
+.t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{display:flex;align-items:center;gap:6px;min-width:0;font:10.5px var(--mono);color:var(--faint);white-space:nowrap;overflow:hidden}
+.pm{width:8px;height:8px;border-radius:2px;background:var(--c);flex:none}
+.pr{display:inline-flex;align-items:center;gap:3px;color:var(--info)} .pr.merged{color:#8a5cf6}
+.chip{flex:none;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:500;display:inline-flex;align-items:center;gap:5px;transition:transform .1s}
+.chip:active{transform:scale(.96)}
+.chip.ask{background:var(--warn);color:#fff}
+.chip.review{background:var(--ink);color:var(--card)}
+.chip.retry{background:var(--bad-soft);color:var(--bad)}
+.chip.stop{background:var(--card);box-shadow:var(--block);color:var(--ink-2)}
+.when{flex:none;font:10.5px var(--mono);color:var(--faint)}
+
+/* pixel glyph: a 6x3 grid whose cells say the state */
+.px{display:grid;grid-template-columns:repeat(6,4px);grid-auto-rows:4px;gap:1px;flex:none}
+.px i{background:var(--off);border-radius:.5px}
+.px.done i{background:var(--ok)}
+.px.work i{background:var(--go)}
+.px.work i:nth-child(3n+1){animation:blink 1.2s infinite}
+.px.work i:nth-child(4n+2){animation:blink 1.2s .3s infinite}
+.px.work i:nth-child(5n){animation:blink 1.2s .6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.px.ask i:nth-child(-n+9){background:var(--warn)}
+.px.ask i:nth-child(12){background:var(--warn);animation:blink 1s steps(1) infinite}
+.px.fail i{background:var(--ok)} .px.fail i:nth-child(4),.px.fail i:nth-child(10),.px.fail i:nth-child(11){background:var(--bad)}
+.px.idle i:nth-child(-n+4){background:var(--line-2)}
+@media (prefers-reduced-motion: reduce){.px i{animation:none!important}}
+
+/* ---------- 1: Signal feed ---------- */
+.toasts{display:grid;gap:6px}
+.toast{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;width:100%;padding:9px 10px;border-radius:12px;background:var(--card);box-shadow:var(--block);transition:transform .12s,box-shadow .12s}
+.toast:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.toast.on{box-shadow:0 0 0 1.5px var(--ink)}
+.toast .body{display:grid;gap:3px;min-width:0}
+.toast .l1{display:flex;align-items:center;gap:6px;min-width:0}
+.toast .l1 > .t{flex:1;font-size:12.5px}
+.toast .q{font-size:11.5px;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.toast .l3{display:flex;align-items:center;gap:6px;min-width:0}
+.toast .l3 .meta{flex:1}
+.toast .prog{display:flex;gap:2px;height:3px}
+.toast .prog i{flex:1;border-radius:1px;background:var(--off)}
+.toast .prog i.on{background:var(--go)}
+.quiet{display:flex;align-items:center;gap:9px;width:100%;height:30px;padding:0 10px;border-radius:9px;color:var(--ink-2)}
+.quiet:hover{background:var(--hover)}
+.quiet .t{flex:1}
+.quiet .px{transform:scale(.8);transform-origin:left center;margin-right:-6px}
+.unread .l1 > .t,.quiet.unread > .t,.hk.unread > .t{font-weight:600;color:var(--ink)}
+
+/* ---------- 2: Live island + hook ---------- */
+.island{margin:6px 0 4px;border-radius:18px;background:var(--island);color:var(--island-ink);box-shadow:var(--float);overflow:hidden;transition:border-radius .25s}
+.island-h{display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 8px 0 12px}
+.island-h .pulse{width:7px;height:7px;border-radius:50%;background:#ff7a33;box-shadow:0 0 0 4px rgba(255,122,51,.18);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(255,122,51,0)}}
+.island-h b{font-weight:500;font-size:12.5px}
+.island-h .dim{color:var(--island-dim);font-size:12px}
+.island-h .marks{margin-left:auto}
+.island-h .marks .m{box-shadow:0 0 0 2px var(--island);background:#2c2c2c;color:#f2f2f2}
+.island-h .chev{color:var(--island-dim);transition:transform .2s}
+.island.open .chev{transform:rotate(180deg)}
+.island-body{display:none;padding:0 6px 6px}
+.island.open .island-body{display:grid;gap:4px}
+.live{display:grid;gap:6px;width:100%;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
+.live:hover{background:rgba(255,255,255,.1)}
+.live .l1{display:flex;align-items:center;gap:7px;min-width:0}
+.live .l1 > .t{flex:1;font-size:12.5px;color:#f2f2f2}
+.live .l1 > .meta{flex:1}
+.live .meta{color:var(--island-dim)}
+.live .q{font-size:11.5px;color:#d9d9d9;line-height:1.4;padding:6px 8px;border-radius:8px;background:rgba(240,178,60,.14)}
+.live .bar{height:3px;border-radius:2px;background:#333;overflow:hidden}
+.live .bar i{display:block;height:100%;background:#ff7a33}
+.live .tag{flex:none;font-size:10.5px;font-weight:500;padding:2px 7px;border-radius:999px}
+.live .tag.work{background:rgba(255,122,51,.18);color:#ff9a63}
+.live .tag.ask{background:rgba(240,178,60,.18);color:#f0b23c}
+.live .chip.stop{background:#2c2c2c;box-shadow:none;color:#ddd}
+
+.hook{position:relative;padding-left:2px}
+.hk{position:relative;display:flex;align-items:center;gap:9px;width:100%;height:32px;padding:0 10px 0 26px;border-radius:9px;color:var(--muted)}
+.hk::before{content:"";position:absolute;left:12px;top:0;bottom:0;border-left:1.5px dotted var(--line-2)}
+.hk:first-of-type::before{top:50%}
+.hk:last-of-type::before{bottom:50%}
+.hk:hover{color:var(--ink);background:var(--hover)}
+.hk .t{flex:1}
+.hk .dot{position:absolute;left:8.5px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:var(--ground);border:1.5px solid var(--line-2);z-index:1}
+.hk .dot.done{background:var(--ok);border-color:var(--ok)} .hk .dot.fail{background:var(--bad);border-color:var(--bad)}
+.hk.on{color:var(--ink);background:var(--card);box-shadow:var(--shadow)}
+.hk.on::after{content:"";position:absolute;left:12px;top:50%;width:10px;height:0;border-top:1.5px dotted var(--go)}
+.hk.on .dot{border-color:var(--go);background:var(--go)}
+.hk .hint{display:none}
+.hk:hover .when{display:none}
+.hk:hover .hint{display:inline-flex}
+.hint{flex:none;font:10.5px var(--mono);color:var(--faint);gap:6px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<nav class="review">
+  <button data-v="feed" aria-pressed="true">1 · Signal feed</button>
+  <button data-v="island">2 · Live island + hook</button>
+  <span class="sep"></span>
+  <button data-theme-set="light" aria-pressed="true">Light</button>
+  <button data-theme-set="dark">Dark</button>
+</nav>
+<p class="note" id="note"></p>
+
+<div id="stage">
+<div class="win" id="win" data-theme="light">
+  <aside class="side">
+    <div class="brand"><span class="zmark">Z</span><b>ZLI</b></div>
+    <div class="actions">
+      <button class="newchat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>New chat</button>
+      <button class="sq" aria-label="Search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+      <button class="sq" aria-label="Add project"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6M9 13h6"/></svg></button>
+    </div>
+    <div class="nav">
+      <button class="row"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0"/></svg>Buddies</button>
+      <button class="row"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 15.8V10a3 3 0 0 0-3-3h-4"/></svg>Pull requests<span class="end">3</span></button>
+    </div>
+    <div class="scope">
+      <span class="pick">All activity<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span>
+      <div class="seg"><button aria-pressed="true" title="By activity"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></button><button aria-pressed="false" title="By project"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></button></div>
+    </div>
+    <div class="list" id="list"></div>
+  </aside>
+  <main class="main"></main>
+</div>
+</div>
+
+<script>
+const MK = {
+  claude: '<svg width="9" height="9" viewBox="0 0 24 24" fill="#d97757"><path d="M12 2l1.6 6.2L20 6.5l-4.7 4.4L22 12l-6.7 1.1 4.7 4.4-6.4-1.7L12 22l-1.6-6.2L4 17.5l4.7-4.4L2 12l6.7-1.1L4 6.5l6.4 1.7Z"/></svg>',
+  codex: '<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><path d="m6 8 4 4-4 4M12 16h6"/></svg>',
+  gemini: '<svg width="9" height="9" viewBox="0 0 24 24" fill="#4f86f7"><path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10Z"/></svg>',
+};
+const prI = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v8M18 16v-6a3 3 0 0 0-3-3h-4"/></svg>';
+const P = { repo: "#c2410c", site: "#2f9e44", relay: "#3b6fd8" };
+const LIVE = [
+  { t: "Now check the tests and fix what broke after the queue change", a: ["codex","claude"], st: "work", time: "now", p: "repo", br: "codex-91cv", steps: [1,1,1,0,0], on: true },
+  { t: "Add a usage section to the README", a: ["claude"], st: "ask", time: "4m", p: "repo", br: "claude-2kx1", q: "Should the usage section go above or below Install?" },
+  { t: "Shared room handshake", buddy: "Ada", st: "work", time: "1m", p: "relay", br: "feat/buddies-room", steps: [1,0,0,0] },
+];
+const DONE = [
+  { t: "Fix branch switch in chat", a: ["codex"], st: "done", time: "12m", p: "repo", br: "fix/chat-branch", pr: "#183", unread: true },
+  { t: "Pricing page copy", a: ["gemini"], st: "fail", time: "38m", p: "site", br: "copy/pricing" },
+];
+const OLD = [
+  { label: "Today", chats: [ { t: "Steer and queue messages", a: ["codex"], st: "idle", time: "5h", p: "repo", br: "feat/steer-and-queue", pr: "#185", merged: true } ] },
+  { label: "Yesterday", chats: [
+    { t: "Terminal resize on Windows", a: ["claude"], st: "idle", time: "1d", p: "repo", br: "fix/terminal-size" },
+    { t: "Relay reconnect backoff", buddy: "Max", st: "idle", time: "1d", p: "relay", br: "relay/backoff" },
+  ]},
+  { label: "Previous 7 days", chats: [
+    { t: "Hugeicons swap", a: ["claude"], st: "idle", time: "4d", p: "repo", br: "redesign/minimal-ui" },
+    { t: "Landing hero photos", a: ["gemini"], st: "idle", time: "6d", p: "site", br: "site/hero" },
+  ]},
+];
+const px = st => `<span class="px ${st}" aria-hidden="true">${"<i></i>".repeat(18)}</span>`;
+const marks = c => c.buddy ? `<span class="marks"><span class="m buddy ${c.buddy==='Max'?'b2':''}">${c.buddy[0]}</span></span>` : `<span class="marks">${c.a.map(k => `<span class="m">${MK[k]}</span>`).join("")}</span>`;
+const meta = c => `<span class="meta"><span class="pm" style="--c:${P[c.p]}"></span>${c.p} · <span class="t">${c.br}</span>${c.pr ? `<span class="pr ${c.merged?'merged':''}">${prI}${c.pr}</span>` : ""}</span>`;
+const action = c => ({
+  work: `<span class="chip stop">Stop</span>`,
+  ask: `<span class="chip ask">Answer</span>`,
+  done: `<span class="chip review">Review</span>`,
+  fail: `<span class="chip retry">Retry</span>`,
+})[c.st] || `<span class="when">${c.time}</span>`;
+
+function feed() {
+  const toast = c => `
+    <button class="toast ${c.on?'on':''} ${c.unread?'unread':''}">
+      ${px(c.st)}
+      <span class="body">
+        <span class="l1">${marks(c)}<span class="t">${c.t}</span><span class="when">${c.time}</span></span>
+        ${c.q ? `<span class="q">${c.q}</span>` : ""}
+        ${c.steps ? `<span class="prog">${c.steps.map(s => `<i class="${s?'on':''}"></i>`).join("")}</span>` : ""}
+        <span class="l3">${meta(c)}${action(c)}</span>
+      </span>
+    </button>`;
+  return `<div class="gh">Now<span class="n">${LIVE.length + DONE.length}</span></div><div class="toasts">${[...LIVE, ...DONE].map(toast).join("")}</div>` +
+    OLD.map(g => `<div class="gh">${g.label}<span class="n">${g.chats.length}</span></div>` + g.chats.map(c => `
+      <button class="quiet">${px(c.st)}${marks(c)}<span class="t">${c.t}</span><span class="when">${c.time}</span></button>`).join("")).join("");
+}
+function island() {
+  const live = c => `
+    <button class="live">
+      <span class="l1">${marks(c)}<span class="t">${c.t}</span><span class="tag ${c.st}">${c.st==='work'?'Working':'Needs you'}</span></span>
+      ${c.q ? `<span class="q">${c.q}</span>` : ""}
+      ${c.steps ? `<span class="bar"><i style="width:${Math.round(c.steps.filter(Boolean).length / c.steps.length * 100)}%"></i></span>` : ""}
+      <span class="l1">${meta(c)}${c.st==='ask'?'<span class="chip ask">Answer</span>':'<span class="chip stop">Stop</span>'}</span>
+    </button>`;
+  const row = (c, on) => `
+    <button class="hk ${on?'on':''} ${c.unread?'unread':''}">
+      <span class="dot ${c.st==='done'?'done':c.st==='fail'?'fail':''}"></span>
+      ${marks(c)}<span class="t">${c.t}</span>
+      <span class="when">${c.st==='done'?'<span style="color:var(--ok)">Done</span>':c.st==='fail'?'<span style="color:var(--bad)">Failed</span>':c.time}</span>
+      <span class="hint">${c.p} · ${c.br.length>14?c.br.slice(0,13)+'…':c.br}</span>
+    </button>`;
+  return `
+    <div class="island open" id="isl">
+      <button class="island-h" id="islh"><span class="pulse"></span><b>2 working</b><span class="dim">· 1 needs you</span>
+        <span class="marks">${["codex","claude"].map(k=>`<span class="m">${MK[k]}</span>`).join("")}<span class="m buddy">A</span></span>
+        <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="island-body">${LIVE.map(live).join("")}</div>
+    </div>
+    <div class="gh">Recent<span class="n">${DONE.length}</span></div><div class="hook">${DONE.map((c,i) => row(c, false)).join("")}${row({ t: "Steer and queue messages", a:["codex"], st:"idle", time:"5h", p:"repo", br:"feat/steer-and-queue" }, true)}</div>` +
+    OLD.slice(1).map(g => `<div class="gh">${g.label}<span class="n">${g.chats.length}</span></div><div class="hook">${g.chats.map(c => row(c,false)).join("")}</div>`).join("");
+}
+const NOTES = {
+  feed: "<b>1 · Signal feed.</b> From Agentic toasts and Task card. Every chat that needs a look is a small toast with a pixel glyph that reads at a glance: orange cells flicker while it works, amber fills with one blinking cell when it needs you, green when done, red cells when it failed. Each toast carries the one thing to do next (Answer, Review, Retry, Stop), so most clicks land straight where you need to be. Older chats fold to quiet one-line rows with a dim glyph.",
+  island: "<b>2 · Live island + hook.</b> From Agent dashboard, Dynamic release island and Hook sidebar. Everything running sits in one dark island at the top: \"2 working · 1 needs you\" with the agents' marks. It opens to the live chats with their question, plan progress, and Answer or Stop. Below, history hangs on a dotted line, and a dotted hook in orange points at the open chat. Hover a row for its project and branch; the time comes back when you leave.",
+};
+const list = document.getElementById('list'), win = document.getElementById('win');
+function show(v) {
+  list.innerHTML = { feed, island }[v]();
+  document.getElementById('note').innerHTML = NOTES[v];
+  document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  const h = document.getElementById('islh');
+  if (h) h.onclick = () => document.getElementById('isl').classList.toggle('open');
+}
+document.addEventListener('click', e => {
+  const v = e.target.closest('[data-v]'); if (v) return show(v.dataset.v);
+  const t = e.target.closest('[data-theme-set]');
+  if (t) { win.dataset.theme = t.dataset.themeSet; document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', b === t)); }
+});
+const stage = document.getElementById('stage');
+function fit() { win.style.zoom = Math.min(1, stage.clientWidth / 1000); }
+addEventListener('resize', fit); fit();
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) win.dataset.theme = q.get('theme');
+show(q.get('v') || 'feed');
+</script>
+</body>
+</html>

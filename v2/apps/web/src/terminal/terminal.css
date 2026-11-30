@@ -2,32 +2,43 @@
 .terminal-output, .agent-terminal-output { min-height: 0; flex: 1; overflow: hidden; background: var(--zli-terminal); }
 .terminal-output .xterm, .agent-terminal-output .xterm { height: 100%; padding: var(--zli-space-2) var(--zli-space-2-5); }
 .terminal-output .xterm-viewport, .agent-terminal-output .xterm-viewport { background: transparent !important; }
-/* The drawer is its own island below the grid; the gutter above it is the resize handle. */
-.terminal-drawer { position: relative; display: flex; min-height: 0; flex: 0 1 auto; flex-direction: column; margin-top: var(--zli-gutter); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-terminal); }
+/*
+ * The drawer is its own card below the grid; the gutter above it is the resize handle. Open, the shell fills it
+ * edge to edge with no rule between the tabs and the output.
+ */
+.terminal-drawer { position: relative; display: flex; min-height: 0; flex: 0 1 auto; flex-direction: column; margin-top: var(--zli-gutter); overflow: hidden; border-radius: var(--zli-radius-card); background: var(--zli-terminal); box-shadow: var(--zli-shadow-card); }
+/* Inside the right panel the terminal is the panel itself, so it draws no card of its own. */
+.terminal-drawer.is-side { border-radius: 0; box-shadow: none; }
 .drawer-resizer { position: absolute; z-index: 2; top: calc(-1px - var(--zli-gutter)); right: 0; left: 0; height: var(--zli-gutter); cursor: row-resize; touch-action: none; }
 .drawer-resizer::after { position: absolute; top: calc(50% - 1px); right: var(--zli-space-3); left: var(--zli-space-3); height: 2px; border-radius: 1px; background: transparent; content: ""; transition: background-color var(--zli-duration-fast) var(--zli-ease); }
 .drawer-resizer:hover::after { background: var(--zli-border-hover); }
-.drawer-resizer:focus-visible::after, .drawer-resizer.is-dragging::after { background: var(--zli-accent); }
+.drawer-resizer:focus-visible::after, .drawer-resizer.is-dragging::after { background: var(--zli-working); }
 .drawer-resizer:focus-visible { outline: none; }
-.drawer-header { display: flex; align-items: center; gap: var(--zli-space-2); height: var(--zli-toolbar); flex: 0 0 auto; padding: 0 var(--zli-space-1-5) 0 var(--zli-space-4); color: var(--zli-dim); }
-.drawer-header h2 { margin: 0; color: var(--zli-text); font-size: var(--zli-text-base); font-weight: 600; }
-.drawer-detail { min-width: 0; overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+/* The resizer sits in the gutter above the card, so the card's clipping must not hide it. */
+.terminal-drawer:has(> .drawer-resizer) { overflow: visible; }
+.drawer-header { display: flex; align-items: center; gap: 9px; height: 34px; flex: 0 0 auto; padding: 0 var(--zli-space-1-5) 0 var(--zli-space-4); color: var(--zli-muted); font-size: var(--zli-text-xs); }
+.drawer-header > svg { flex: 0 0 auto; color: var(--zli-muted); }
+.drawer-header h2 { margin: 0; color: var(--zli-muted); font-size: var(--zli-text-xs); font-weight: 400; }
+.drawer-detail { min-width: 0; overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); text-overflow: ellipsis; white-space: nowrap; }
 .drawer-spacer { flex: 1; }
-.terminal-drawer.is-compact { background: var(--zli-surface); }
+.drawer-kbd { flex: 0 0 auto; margin-right: var(--zli-space-1); color: var(--zli-dim); font-family: var(--zli-mono); font-size: 10.5px; }
+/* Collapsed: one quiet strip, the label brightening on hover like a toggle. */
+.terminal-drawer.is-compact { background: var(--zli-card); }
+.terminal-drawer.is-compact:hover .drawer-header h2 { color: var(--zli-text); }
 .terminal-drawer.is-compact .inline-error { margin: 0 var(--zli-space-4) var(--zli-space-2); }
-.drawer-note { min-width: 0; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-sm); text-overflow: ellipsis; white-space: nowrap; }
-.drawer-note .drawer-detail { color: var(--zli-muted); }
-.drawer-splits { display: flex; min-height: 0; flex: 1; overflow: hidden; border-top: 1px solid var(--zli-border); border-radius: 0 0 calc(var(--zli-radius-lg) - 1px) calc(var(--zli-radius-lg) - 1px); background: var(--zli-terminal); }
+.drawer-note { min-width: 0; overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.drawer-splits { display: flex; min-height: 0; flex: 1; overflow: hidden; border-radius: 0 0 var(--zli-radius-card) var(--zli-radius-card); background: var(--zli-terminal); }
 .drawer-splits > .drawer-pane { flex: 1; }
 .drawer-splits > .drawer-pane[hidden] { display: none; }
-/* One tab per shell, then the button that opens another. The row scrolls sideways once the tabs outgrow it. */
+/* One small pill per shell, then the button that opens another. The row scrolls sideways once the tabs outgrow it. */
 .drawer-header:has(> .drawer-tabs) { padding-left: var(--zli-space-2); }
 .drawer-tabs { display: flex; min-width: 0; flex: 0 1 auto; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
-.drawer-tab { display: inline-flex; flex: 0 0 auto; align-items: center; height: 26px; padding-right: 2px; border-radius: var(--zli-radius-sm); color: var(--zli-dim); }
+.drawer-tab { display: inline-flex; flex: 0 0 auto; align-items: center; height: 24px; padding-right: 2px; border-radius: var(--zli-radius-pill); color: var(--zli-dim); transition: background-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease); }
 .drawer-tab:hover { background: var(--zli-hover); color: var(--zli-muted); }
-.drawer-tab.is-active { background: var(--zli-active); color: var(--zli-text); }
-.drawer-tab-pick { display: inline-flex; height: 100%; align-items: center; gap: var(--zli-space-1-5); padding: 0 var(--zli-space-1) 0 var(--zli-space-2); border: 0; background: transparent; color: inherit; cursor: default; font: inherit; font-size: var(--zli-text-sm); }
-.drawer-tab-pick:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -2px; border-radius: var(--zli-radius-sm); }
+.drawer-tab.is-active { background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-text); }
+.drawer-tab > .btn-icon { border-radius: var(--zli-radius-pill); }
+.drawer-tab-pick { display: inline-flex; height: 100%; align-items: center; gap: var(--zli-space-1-5); padding: 0 var(--zli-space-1) 0 var(--zli-space-2-5); border: 0; border-radius: var(--zli-radius-pill); background: transparent; color: inherit; cursor: default; font: inherit; font-size: var(--zli-text-xs); }
+.drawer-tab-pick:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: -2px; }
 .drawer-tab-pick .status-dot { width: 6px; height: 6px; flex-basis: 6px; }
 .drawer-tab-title { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawer-tab > .btn-icon { opacity: 0; }
@@ -36,5 +47,5 @@
 .drawer-pane-bar { display: flex; align-items: center; gap: var(--zli-space-2); height: 28px; flex: 0 0 auto; padding: 0 var(--zli-space-1) 0 var(--zli-space-3); color: var(--zli-dim); font-size: var(--zli-text-xs); }
 .drawer-pane-bar .status-dot { width: 6px; height: 6px; flex-basis: 6px; }
 .drawer-pane-title { min-width: 0; flex: 1; overflow: hidden; color: var(--zli-muted); text-overflow: ellipsis; white-space: nowrap; }
-.drawer-pane-state { color: var(--zli-dim); }
+.drawer-pane-state { color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
 .drawer-pane .inline-error { margin: var(--zli-space-1) var(--zli-space-2-5); }

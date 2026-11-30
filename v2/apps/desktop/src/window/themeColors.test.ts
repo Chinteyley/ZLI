@@ -16,8 +16,8 @@ describe("themeColors", () => {
   });
 
   it("keeps tokens.css equal to the default theme", () => {
-    expect(DEFAULT_THEME).toBe("midnight");
-    for (const [property, value] of Object.entries(THEMES.midnight.tokens)) {
+    expect(DEFAULT_THEME).toBe("daylight");
+    for (const [property, value] of Object.entries(THEMES.daylight.tokens)) {
       expect(cssValue(property), property).toBe(value);
     }
   });

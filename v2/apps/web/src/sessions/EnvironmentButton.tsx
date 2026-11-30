@@ -1,5 +1,14 @@
 import type { GitBranchesResult, ProjectProjection, ReviewProjection, WorktreeProjection } from "@zli-v2/contracts";
-import { type FocusEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { OpenInButton } from "../files/OpenInButton.js";
@@ -13,13 +22,7 @@ import { pushBranch, switchBranch } from "../review/pullRequestClient.js";
 import { recordPullRequest, refreshPullRequest, usePullRequestEntry } from "../review/pullRequestStore.js";
 import { makeCommandId } from "../runtime/commandId.js";
 import { useRuntime } from "../runtime/RuntimeProvider.js";
-import {
-  OverviewCards,
-  type OverviewGit,
-  type OverviewSource,
-  RunningBody,
-  useOverviewData,
-} from "../shell/OverviewCards.js";
+import { ChangesBlock, type OverviewSource, RunningBody, useOverviewData } from "../shell/OverviewCards.js";
 import { checksView } from "../shell/overview.js";
 import { Button, IconButton } from "../ui/Button.js";
 import { Icon } from "../ui/Icon.js";
@@ -111,7 +114,7 @@ export function EnvironmentButton({
         onOpenChange(open: boolean): void;
         /** The tile is narrow; the card still floats over the chat. */
         overlay?: boolean | undefined;
-        /** What the Context and Running groups read: the chat, its project, and the account it runs under. */
+        /** What the Running and Changes blocks read: the chat, its project, and the account it runs under. */
         session?: AgentSession | undefined;
         project?: ProjectProjection | undefined;
         accountName?: string | undefined;
@@ -594,7 +597,7 @@ export function EnvironmentButton({
       <Icon name="branch" size={14} />
       <span className="env-row-label is-mono">{branchName}</span>
       {track ? (
-        <span className="env-row-end" title={trackDescription(upstream)}>
+        <span className="env-row-end env-track" title={trackDescription(upstream)}>
           {track}
         </span>
       ) : null}
@@ -626,9 +629,10 @@ export function EnvironmentButton({
   // Commit and push: the row says what is waiting, and opening it says exactly what the button will do.
   const ahead = upstream && !upstream.gone ? upstream.ahead : 0;
   const fileCount = files.length;
+  // The commit state as a dot pill: what waits to be committed or pushed, or that the branch is up to date.
   const commitSummary =
     plan.kind === "commit"
-      ? `${fileCount} ${fileCount === 1 ? "file" : "files"}`
+      ? `${fileCount} to commit`
       : plan.kind === "push"
         ? ahead > 0
           ? `${ahead} to push`
@@ -636,6 +640,7 @@ export function EnvironmentButton({
         : review
           ? "Up to date"
           : "";
+  const commitTone = plan.kind === "none" ? "is-ok" : "is-working";
   const commitTitle = plan.kind === "push" ? "Push" : plan.push ? "Commit & push" : "Commit";
   const commitExplain =
     plan.kind === "commit"
@@ -654,9 +659,7 @@ export function EnvironmentButton({
       >
         <Icon name={plan.kind === "push" ? "upload" : "commit"} size={14} />
         <span className="env-row-label">{commitTitle}</span>
-        {commitSummary ? (
-          <span className={`env-commit-count${plan.kind === "none" ? "" : " is-waiting"}`}>{commitSummary}</span>
-        ) : null}
+        {commitSummary ? <span className={`zli-pill env-commit-count ${commitTone}`}>{commitSummary}</span> : null}
         {plan.kind === "none" ? null : <Icon name={commitShown ? "chevronDown" : "chevronRight"} size={13} />}
       </button>
       {commitShown ? (
@@ -726,9 +729,9 @@ export function EnvironmentButton({
   );
 
   const cardBody = noGit ? (
-    noGitLine
+    <div className="zli-block env-block">{noGitLine}</div>
   ) : (
-    <div className="env-card-group">
+    <div className="zli-block env-block env-branch">
       {cardBranchRow}
       {confirmBranch ? (
         <div className="env-line env-branch-confirm" role="alert">
@@ -828,18 +831,21 @@ export function EnvironmentButton({
                   }}
                 />
               ) : null}
-              {/* The environment as it always looked: the folder, what runs, the branch, and Commit & push. */}
-              <section className="env-panel" aria-label="Environment">
-                <div className="env-card-group">
-                  <div className="env-row env-card-folder" title={worktree.path}>
-                    <Icon name="folder" size={15} />
-                    <span className="env-row-label">{folderLabel}</span>
-                    <span className={`env-card-kind${local ? "" : " is-worktree"}`}>
-                      <Icon name={local ? "monitor" : "folderTree"} size={11} />
-                      {local ? "Local" : "Worktree"}
-                    </span>
-                  </div>
-                  <OpenInButton worktreeId={worktreeId} onError={setError} row />
+              {/*
+                One Environment well of white blocks: where the chat runs, what runs for it, the branch with
+                Commit & push, then the changes.
+              */}
+              <section className="zli-well env-panel" aria-label="Environment">
+                <div className="zli-block env-block env-where" title={worktree.path}>
+                  <Icon name="folder" size={15} className="env-where-icon" />
+                  <span className="env-where-text">
+                    <span className="env-where-name">{folderLabel}</span>
+                    <span className="env-where-path">{shortPath(worktree.path, 30)}</span>
+                  </span>
+                  <span className={`zli-pill env-card-kind ${local ? "is-local" : "is-info"}`}>
+                    {local ? "Local" : "Worktree"}
+                  </span>
+                  <OpenInButton worktreeId={worktreeId} onError={setError} />
                 </div>
                 <EnvironmentRunning
                   source={{
@@ -852,23 +858,25 @@ export function EnvironmentButton({
                   onOpenUrl={onOpenUrl}
                 />
                 {cardBody}
+                {noGit ? null : (
+                  <EnvironmentChanges
+                    source={{
+                      worktree,
+                      review,
+                      project: card.project,
+                      session: card.session,
+                      accountName: card.accountName,
+                    }}
+                    pullRequestAction={mergeButton}
+                    reading={reading}
+                    onOpen={(pane) => {
+                      if (pane === "review") onOpenChanges();
+                      else if (onOpenPullRequest) onOpenPullRequest();
+                      else openOnGitHub();
+                    }}
+                  />
+                )}
               </section>
-              {/* Then the changes (with the pull request and Merge) and the context, as cards of their own. */}
-              <EnvironmentCards
-                source={{
-                  worktree,
-                  review,
-                  project: card.project,
-                  session: card.session,
-                  accountName: card.accountName,
-                }}
-                git={noGit ? undefined : { pullRequestAction: mergeButton, reading }}
-                onOpen={(pane) => {
-                  if (pane === "review") onOpenChanges();
-                  else if (onOpenPullRequest) onOpenPullRequest();
-                  else openOnGitHub();
-                }}
-              />
             </section>,
             card.host,
           )
@@ -966,7 +974,7 @@ function EnvironmentRunning({
     if (bridge) void openExternalLink(bridge, url);
   };
   return (
-    <div className="env-card-group env-card-extra">
+    <div className="zli-block env-block env-card-extra">
       <p className="env-card-label">Running</p>
       <RunningBody
         entries={running}
@@ -979,23 +987,19 @@ function EnvironmentRunning({
   );
 }
 
-/** The Changes and Context cards, in the overview's newer card style, under the environment. */
-function EnvironmentCards({
+/** The changes block, read here so usage and pull request updates do not re-render the whole card. */
+function EnvironmentChanges({
   source,
-  git,
+  pullRequestAction,
+  reading,
   onOpen,
 }: {
   source: OverviewSource;
-  git: OverviewGit | undefined;
+  pullRequestAction: ReactNode;
+  reading: boolean;
   onOpen(pane: "review" | "pullRequest"): void;
 }) {
-  // The environment, what runs, checks, and MCPs are left out: the environment card above covers the first two.
-  const {
-    environment: _environment,
-    checks: _checks,
-    mcps: _mcps,
-    running: _running,
-    ...rest
-  } = useOverviewData(source);
-  return <OverviewCards data={{ ...rest, mcps: [], running: [] }} git={git} onOpen={onOpen} />;
+  const { changes } = useOverviewData(source);
+  if (!changes) return null;
+  return <ChangesBlock changes={changes} reading={reading} pullRequestAction={pullRequestAction} onOpen={onOpen} />;
 }

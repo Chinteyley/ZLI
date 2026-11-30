@@ -13,6 +13,7 @@ import {
   launchDesktop,
   openCreateWorktree,
   stopDesktopDaemon,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("creates skills in Settings for every agent and for the project", async () => {
@@ -27,7 +28,7 @@ test("creates skills in Settings for every agent and for the project", async () 
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("skills");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    await expect(page.getByRole("button", { name: /skills/iu }).first()).toContainText("Ready", { timeout: 30_000 });
+    await waitForWorktreeReady(page, "skills");
     const worktreePath = join(`${repo}-worktrees`, "skills");
 
     await page.getByRole("button", { name: "Settings" }).click();

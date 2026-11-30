@@ -931,3 +931,44 @@ describe("BuddyChatReactor edge cases", () => {
     expect(state.queuedMessages?.[0]?.text).toBe(text);
   });
 });
+
+describe("BuddyChatReactor in a group", () => {
+  it("tells the lead about its group, and runs a goal from there as a team of the group in its project", async () => {
+    const { engine, projectId, settle, answer } = await setup();
+    await send(engine, {
+      type: "buddy.create",
+      buddy: {
+        buddyId: "b2",
+        name: "Tester",
+        color: "jade",
+        role: "buddy",
+        engine: { mode: "auto" },
+        permissionMode: "full-access",
+        maxActiveJobs: 2,
+        handoffs: [],
+      },
+    } as RuntimeCommand);
+    await send(engine, {
+      type: "buddies.group.create",
+      group: { groupId: "g1", name: "Checkout revamp", buddyIds: ["b1", "b2"], leadId: "b1", projectId },
+    } as RuntimeCommand);
+    await send(engine, {
+      type: "buddies.team.send",
+      messageId: "gm-1",
+      text: "Rebuild the payment step",
+      groupId: "g1",
+    } as RuntimeCommand);
+    const queued = await settle();
+    const brief = (queued.queuedMessages ?? []).map((entry) => entry.context ?? "").join("\n");
+    expect(brief).toContain('sent in the group "Checkout revamp"');
+    expect(brief).toContain("You lead it.");
+    const state = await answer("Planning it with Tester.\n[[goal]]\nRebuild the payment step, with tests.\n[[/goal]]");
+    expect(state.goals?.map((goal) => [goal.groupId, goal.projectId, goal.team?.buddyIds])).toEqual([
+      ["g1", projectId, ["b1", "b2"]],
+    ]);
+    // The lead's answer shows in the group's chat: it carries the group message it answers.
+    expect(state.buddyMessages?.filter((message) => message.role === "buddy").map((message) => message.team)).toEqual([
+      "gm-1",
+    ]);
+  });
+});

@@ -9,6 +9,7 @@ import {
   type DesktopFixture,
   launchDesktop,
   openCreateWorktree,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 /** The Mobile panel's own tests run on the fake mobile service: one online Android emulator and scripted probes. */
@@ -88,9 +89,7 @@ async function openWorktree(page: Page, branch: string): Promise<string> {
   const dialog = page.getByRole("dialog", { name: "Create worktree" });
   await dialog.getByLabel("Branch").fill(branch);
   await dialog.getByRole("button", { name: "Create worktree" }).click();
-  const worktree = page.getByRole("button", { name: new RegExp(branch, "iu") }).first();
-  await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-  await worktree.click();
+  await waitForWorktreeReady(page, branch);
   const worktreeId = await page.evaluate(
     async (name) =>
       (await window.zli?.runtime.getProjection())?.worktrees.find((entry) => entry.branch === name)?.worktreeId,
