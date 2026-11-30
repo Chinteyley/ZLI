@@ -60,6 +60,7 @@ import { AgentSettingsStore } from "./providers/AgentSettingsStore.js";
 import { ChatTitler, claudeTitleWriter } from "./providers/ChatTitler.js";
 import { ProviderReactor } from "./providers/ProviderReactor.js";
 import { ProviderService } from "./providers/ProviderService.js";
+import { ReasoningMemory } from "./providers/ReasoningMemory.js";
 import { createProviderRegistry } from "./providers/registerProviders.js";
 import { UsageLimitResumer } from "./providers/UsageLimitResumer.js";
 import { ReviewReactor } from "./review/ReviewReactor.js";
@@ -313,6 +314,9 @@ export async function startRuntime(options: {
     agentFiles.writeFile(worktreePath, relPath, contents);
   const agentSettings = new AgentSettingsStore(join(dirname(databasePath), "agent-settings.json"));
   await agentSettings.load();
+  // The reasoning levels agents reported in earlier sessions, so a new chat offers them before its first message.
+  const reasoningMemory = new ReasoningMemory(join(dirname(databasePath), "reasoning-levels.json"));
+  await reasoningMemory.load();
   // Off unless the person picked a shorter history in Settings; then old log entries go once a day.
   const historyRetention = new HistoryRetention(
     engine,
@@ -330,6 +334,8 @@ export async function startRuntime(options: {
       privateDir: dirname(databasePath),
       claudeAutoCompactTokens: () => agentSettings.read().claudeAutoCompactTokens,
     }),
+    undefined,
+    reasoningMemory,
   );
   // Started now so it overlaps server start and terminal restore; the first projection shares this run.
   void providerService.discoverProviders().catch(() => undefined);
@@ -357,6 +363,7 @@ export async function startRuntime(options: {
     ...warmLimitOption(process.env.ZLI_AGENT_WARM_LIMIT),
     // ZLI_AGENT_AUTO_RESUME=0 leaves a cut-off turn for the person, for tests of that path.
     ...(process.env.ZLI_AGENT_AUTO_RESUME === "0" ? { autoResume: false } : {}),
+    attachmentsDir: join(dirname(databasePath), "attachments"),
   });
   const agentMessageReactor = new AgentMessageReactor(engine);
   const diagnosticsReactor = new DiagnosticsReactor(engine, logger);

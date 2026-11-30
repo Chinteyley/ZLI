@@ -274,6 +274,17 @@ export class AcpClient {
     return option ? selectOptionValues(option) : [];
   }
 
+  /** The level the thought_level option is set to, when the agent has one. */
+  get reasoningEffort(): string | undefined {
+    const value = this.thoughtLevelOption()?.currentValue;
+    return typeof value === "string" && value.length > 0 ? value : undefined;
+  }
+
+  /** The model the session runs, when the agent says. */
+  get modelId(): string | undefined {
+    return this.currentModel();
+  }
+
   subscribe(listener: (event: AcpProviderEvent) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -457,6 +468,9 @@ export class AcpClient {
   private async applyThoughtLevel(level: string | undefined): Promise<void> {
     const option = this.thoughtLevelOption();
     if (!option || !level || option.currentValue === level) return;
+    // Levels depend on the model: after a switch, a level the new model does not take is left at the agent's own
+    // rather than sent and refused, which would fail the whole turn.
+    if (!selectOptionValues(option).includes(level)) return;
     try {
       const result = await this.connection.request(
         "session/set_config_option",

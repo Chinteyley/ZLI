@@ -240,6 +240,12 @@ describe("ProviderReactor", () => {
     expect(adapter.interrupted).toBe(0);
     expect(adapter.turnInputs.map((input) => input.text)).toEqual(["first"]);
     expect(await userTexts()).toEqual(["first", "and the docs"]);
+    // The chat marks the message that joined the turn.
+    expect(
+      ((await engine.projection()).messages ?? [])
+        .filter((message) => message.role === "user")
+        .map((message) => message.steered ?? false),
+    ).toEqual([false, true]);
 
     adapter.refuseSteer = true;
     await dispatch({ type: "thread.queue", queueId: "q3", threadId, text: "and the changelog", steer: true });

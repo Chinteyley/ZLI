@@ -162,6 +162,32 @@ describe("AcpProviderAdapter", () => {
     expect(adapter.hasSession({ threadId })).toBe(false);
   });
 
+  it("reports the session's model and levels as they change, without OpenCode's own default level", async () => {
+    // OpenCode lists "default" for the model's own level; ZLI offers that as sending none.
+    const client = Object.assign(new FakeClient(), {
+      modelId: "opencode/big-pickle" as string | undefined,
+      reasoningEfforts: [] as string[],
+      reasoningEffort: undefined as string | undefined,
+    });
+    const adapter = new AcpProviderAdapter(config, { createClient: async () => client });
+    const service = new ProviderService(new ProviderRegistry([adapter]));
+    const session = await service.startSession({ provider: "opencode", threadId, cwd: "/work/tree" });
+    expect(session.reasoningEfforts).toBeUndefined();
+    expect(adapter.reasoningState({ threadId })).toEqual({ model: "opencode/big-pickle", levels: [] });
+
+    client.modelId = "openai/gpt-5.2";
+    client.reasoningEfforts = ["none", "low", "medium", "high", "xhigh", "default"];
+    client.reasoningEffort = "default";
+    expect(service.liveReasoning(threadId)).toEqual({
+      provider: "opencode",
+      state: { model: "openai/gpt-5.2", levels: ["none", "low", "medium", "high", "xhigh"] },
+    });
+    // Goose offers only "off" for a model that cannot think: no choice, so no control.
+    client.reasoningEfforts = ["off"];
+    client.reasoningEffort = "off";
+    expect(adapter.reasoningState({ threadId })?.levels).toEqual([]);
+  });
+
   it("maps turn, tool, approval, and error events onto the thread", async () => {
     const client = new FakeClient();
     const adapter = new AcpProviderAdapter(config, { createClient: async () => client });

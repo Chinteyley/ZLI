@@ -62,6 +62,21 @@ describe("AgentModelPicker", () => {
     expect(agentRow("Gemini")).toBeUndefined();
   });
 
+  it("leaves out an agent it cannot confirm can run, but keeps a saved account of its own", () => {
+    open(vi.fn(), [
+      { provider: "claude-code", name: "Claude Code", models: undefined, plan: "Max" },
+      // No plan on its sign-in, but its CLI listed models for the account, so it runs.
+      { provider: "grok", name: "Grok", models: [{ id: "grok-4.7", label: "grok-4.7" }], plan: undefined },
+      // Signed in, but no plan, key, or models: its login never finished setting the account up.
+      { provider: "kimi", name: "Kimi Code", models: undefined, plan: undefined },
+      // A login ZLI cannot read at all.
+      { provider: "qwen", name: "Qwen", models: undefined, plan: undefined },
+      { provider: "gemini", name: "Gemini", models: undefined, plan: undefined, accountId: "work", account: "Work" },
+    ]);
+    const names = [...document.querySelectorAll<HTMLElement>(".agent-model-agent")].map((row) => row.dataset.label);
+    expect(names).toEqual(["Codex", "Claude Code", "Grok", "Gemini Work"]);
+  });
+
   it("still switches to an agent that can run", () => {
     const onAgentChange = open();
     act(() => agentRow("Claude Code")?.focus());
@@ -99,7 +114,7 @@ describe("AgentModelPicker", () => {
           { id: "fast", label: "Fast" },
           { id: "heavy", label: "Heavy" },
         ],
-        plan: undefined,
+        plan: "SuperGrok",
       },
     ];
     open(vi.fn(), others);

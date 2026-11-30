@@ -93,6 +93,8 @@ export async function resolveDroidCommand(probe: CliProbe = createDefaultCliProb
  *   grok, goose, opencode    /compact    no           native
  *   gemini, cursor-agent,    none        yes (ZLI's)  summary: ZLI asks for a summary, then starts a
  *   droid                                             fresh session seeded with it
+ *
+ * Gemini's /compress exists only in its own terminal UI; its ACP command list has none, so it stays on the summary.
  */
 export const ACP_PROVIDERS: ReadonlyArray<Omit<AcpProviderConfig, "resolveCommand">> = [
   {
@@ -111,7 +113,8 @@ export const ACP_PROVIDERS: ReadonlyArray<Omit<AcpProviderConfig, "resolveComman
   {
     provider: "copilot",
     displayName: "GitHub Copilot",
-    acpArgs: ["--acp", "--stdio"],
+    // stdio is the default transport; --stdio is a hidden flag now, as the ACP registry launches it.
+    acpArgs: ["--acp"],
     authHint: "Sign in to GitHub Copilot in a terminal first (run `copilot`, then `/login`).",
     compaction: { command: "/compact", instructions: true },
   },

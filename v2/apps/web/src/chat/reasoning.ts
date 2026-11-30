@@ -7,6 +7,7 @@ export const DEFAULT_REASONING = "";
 
 const LABELS: Readonly<Record<string, string>> = {
   off: "Off",
+  on: "On",
   none: "None",
   minimal: "Minimal",
   low: "Low",

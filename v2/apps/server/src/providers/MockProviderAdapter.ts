@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 
 import type { ProviderCapabilities, ThreadId } from "@zli-v2/contracts";
 
@@ -150,6 +151,11 @@ export class MockProviderAdapter implements ProviderAdapter {
         this.playShowcase(input.threadId, turnId);
         return;
       }
+      // "[show-html]" and "[show-image]" show a page or a picture in the chat, as the zli show tools do.
+      if (own.includes("[show-html]") || own.includes("[show-image]")) {
+        this.playShow(input.threadId, turnId, own.includes("[show-html]") ? "html" : "image");
+        return;
+      }
       if (own.includes("[steps]") || own.includes("[plan]")) {
         this.playSteps(input.threadId, turnId, own.includes("[slow]") ? 1_500 : 150, own.includes("[plan]"));
         return;
@@ -296,6 +302,56 @@ export class MockProviderAdapter implements ProviderAdapter {
       if (!this.sessions.has(threadId)) return;
       this.emit({ type: "turn.completed", threadId, turnId, status: "completed" });
     }, 5);
+  }
+
+  private playShow(threadId: ThreadId, turnId: string, kind: "html" | "image"): void {
+    const shownAt = new Date().toISOString();
+    const tool = kind === "html" ? "show_html" : "show_image";
+    const call = (status: "running" | "completed"): ProviderEvent => ({
+      type: "activity",
+      threadId,
+      turnId,
+      activity: { activityId: `${turnId}:${tool}`, kind: "tool", title: `zli ${tool}`, status },
+    });
+    const text = (value: string): ProviderEvent => ({ type: "assistant.delta", threadId, turnId, text: value });
+    const shown: ProviderEvent =
+      kind === "html"
+        ? {
+            type: "visual",
+            threadId,
+            visual: { kind: "html", title: "Pricing card", html: MOCK_PRICING_PAGE, height: 320, shownAt },
+          }
+        : {
+            type: "visual",
+            threadId,
+            visual: { kind: "image", caption: "Logo draft: an orange ring on a clear background.", shownAt },
+            image: { name: "logo.png", mimeType: "image/png", dataBase64: mockLogoPng().toString("base64") },
+          };
+    const script: ProviderEvent[][] = [
+      [text(kind === "html" ? "Here is a first pass at the card." : "Here is a first logo.")],
+      [call("running")],
+      [shown, call("completed")],
+      [
+        text(
+          kind === "html"
+            ? "\n\nThe toggle switches between monthly and yearly prices."
+            : "\n\nSay if you want another color.",
+        ),
+      ],
+      [{ type: "turn.completed", threadId, turnId, status: "completed" }],
+    ];
+    script.forEach((events, index) => {
+      setTimeout(() => {
+        if (!this.sessions.has(threadId)) return;
+        for (const event of events) {
+          // Stamped as it is shown, after the call that shows it started, as a real call would be.
+          if (event.type === "visual")
+            this.emit({ ...event, visual: { ...event.visual, shownAt: new Date().toISOString() } });
+          else this.emit(event);
+        }
+        if (index === script.length - 1) this.context(threadId).status = "idle";
+      }, index * 60);
+    });
   }
 
   private playSteps(threadId: ThreadId, turnId: string, pause: number, withPlan = false): void {
@@ -572,4 +628,72 @@ export class MockProviderAdapter implements ProviderAdapter {
   private emit(event: ProviderEvent): void {
     for (const listener of this.listeners) listener(event);
   }
+}
+
+/** A pricing card drawn with the theme variables show_html frames get, with a script to prove scripts run. */
+const MOCK_PRICING_PAGE = `<!doctype html>
+<html>
+<head>
+<style>
+  body { padding: 16px; }
+  .card { max-width: 320px; padding: 20px; border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.5); background: var(--card); }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  h2 { margin: 0; font-size: 15px; }
+  .price { margin: 14px 0 4px; font-size: 32px; font-weight: 650; }
+  .price span { font-size: 14px; font-weight: 400; color: var(--muted-foreground); }
+  ul { margin: 12px 0 18px; padding: 0; list-style: none; color: var(--muted-foreground); font-size: 13px; line-height: 1.9; }
+  button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--muted); color: var(--foreground); cursor: pointer; }
+  .buy { width: 100%; padding: 9px; font-size: 13px; border: 0; background: var(--primary); color: var(--primary-foreground); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="row"><h2>Team</h2><button id="period" type="button">Monthly</button></div>
+    <p class="price" id="price">$24<span> / seat / month</span></p>
+    <ul><li>Unlimited projects</li><li>Shared agents</li><li>Priority support</li></ul>
+    <button class="buy" type="button">Start trial</button>
+  </div>
+  <script>
+    const period = document.getElementById("period");
+    const price = document.getElementById("price");
+    period.addEventListener("click", () => {
+      const yearly = period.textContent === "Monthly";
+      period.textContent = yearly ? "Yearly" : "Monthly";
+      price.innerHTML = yearly ? "$240<span> / seat / year</span>" : "$24<span> / seat / month</span>";
+    });
+  </script>
+</body>
+</html>`;
+
+/** A 96 px PNG of an orange ring, built in memory so the mock needs no image file. */
+function mockLogoPng(): Buffer {
+  const size = 96;
+  const rows: Buffer[] = [];
+  for (let y = 0; y < size; y += 1) {
+    const row = Buffer.alloc(1 + size * 4);
+    for (let x = 0; x < size; x += 1) {
+      const distance = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2);
+      const inRing = distance > 26 && distance < 40;
+      row.set(inRing ? [234, 88, 12, 255] : [0, 0, 0, 0], 1 + x * 4);
+    }
+    rows.push(row);
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const head = Buffer.alloc(4);
+    head.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([head, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(Buffer.concat(rows))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }

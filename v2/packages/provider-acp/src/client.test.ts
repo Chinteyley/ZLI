@@ -329,6 +329,38 @@ describe("AcpClient handshake", () => {
     });
   });
 
+  it("follows the levels of the model a turn switches to, and leaves a level that model lacks alone", async () => {
+    // As Grok does: grok-4.7 takes xhigh, grok-4.5 tops out at high.
+    const effort = (values: string[], current: string) => ({
+      id: "reasoning_effort",
+      category: "thought_level",
+      type: "select",
+      currentValue: current,
+      options: values.map((value) => ({ value })),
+    });
+    const model = (current: string) => ({ id: "model", category: "model", type: "select", currentValue: current });
+    const agent = new FakeAgent(
+      { protocolVersion: 1 },
+      { sessionId: "s1", configOptions: [model("grok-4.7"), effort(["xhigh", "high", "medium", "low"], "high")] },
+    );
+    agent.handlers.set("session/set_config_option", (params) =>
+      params.configId === "model"
+        ? { configOptions: [model(String(params.value)), effort(["high", "medium", "low"], "high")] }
+        : { configOptions: [model("grok-4.5"), effort(["high", "medium", "low"], String(params.value))] },
+    );
+    const { client } = await harness(agent);
+    expect(client.modelId).toBe("grok-4.7");
+    expect(client.reasoningEfforts).toEqual(["xhigh", "high", "medium", "low"]);
+    expect(client.reasoningEffort).toBe("high");
+    await client.sendTurn({ text: "hi", model: "grok-4.5", reasoningEffort: "xhigh" });
+    expect(client.modelId).toBe("grok-4.5");
+    expect(client.reasoningEfforts).toEqual(["high", "medium", "low"]);
+    // Only the model was set; xhigh was not sent to a model that would refuse it and fail the turn.
+    expect(agent.requests("session/set_config_option").map((request) => request.params)).toEqual([
+      { sessionId: "s1", configId: "model", value: "grok-4.5" },
+    ]);
+  });
+
   it("uses session/set_model when only the legacy models list is advertised", async () => {
     const agent = new FakeAgent(
       { protocolVersion: 1 },

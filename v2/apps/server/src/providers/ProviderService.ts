@@ -1,16 +1,19 @@
-import type {
-  ListedProviderKind,
-  PermissionMode,
-  ProviderCapabilities,
-  ProviderDiscovery,
-  ProviderKind,
-  ThreadAttachment,
+import {
+  type ListedProviderKind,
+  type PermissionMode,
+  type ProviderCapabilities,
+  type ProviderDiscovery,
+  type ProviderKind,
+  type ThreadAttachment,
+  type ThreadAttachmentUpload,
   ThreadId,
-  TurnUsage,
+  type ThreadVisual,
+  type TurnUsage,
 } from "@zli-v2/contracts";
 
 import { RunProblems, withSignInHint } from "../accounts/runProblems.js";
 import { type CliProbe, createDefaultCliProbe, discoverCliProviders } from "./discoverCliProviders.js";
+import { ReasoningMemory, type ReasoningState } from "./ReasoningMemory.js";
 import type { ProviderActivity } from "./toolActivity.js";
 
 export type { ProviderKind };
@@ -46,6 +49,11 @@ export type ProviderEvent =
   | { type: "session.closed"; threadId: ThreadId; reason: string }
   /** The agent CLI named its conversation after the session started, for CLIs that only report it on the first turn. */
   | { type: "session.identified"; threadId: ThreadId; providerSessionId: string }
+  /**
+   * A page or image to show in the chat, as the zli show_html and show_image tools do. Only the mock agent
+   * sends it, so tests can show one without a real agent.
+   */
+  | { type: "visual"; threadId: ThreadId; visual: ThreadVisual; image?: ThreadAttachmentUpload }
   /** usageLimit is set when the plan's usage limit stopped the turn. */
   | { type: "provider.error"; threadId?: ThreadId; message: string; usageLimit?: { resetsAt?: string } };
 
@@ -117,6 +125,11 @@ export interface ProviderAdapter {
   }): Promise<{ threadId: ThreadId; turns: ReadonlyArray<unknown> }>;
   stopAll(): Promise<void>;
   subscribe(listener: (event: ProviderEvent) => void): () => void;
+  /**
+   * The model a session runs now and the reasoning levels it takes, for agents that only say so once a session
+   * runs (ACP). Both can change when a turn switches models.
+   */
+  reasoningState?(input: { threadId: ThreadId }): ReasoningState | undefined;
 }
 
 export class ProviderServiceError extends Error {
@@ -173,6 +186,8 @@ export class ProviderService {
   constructor(
     private readonly registry: ProviderRegistry,
     private readonly cliProbe: CliProbe = createDefaultCliProbe(),
+    /** Levels agents reported in earlier sessions, so a new chat can offer them before its first message. */
+    private readonly reasoningMemory: ReasoningMemory = new ReasoningMemory(),
   ) {
     for (const adapter of registry.list()) {
       this.unsubscribers.push(adapter.subscribe((event) => this.onAdapterEvent(adapter, event)));
@@ -183,7 +198,8 @@ export class ProviderService {
   async discoverProviders(refresh = false): Promise<readonly ProviderDiscovery[]> {
     if (refresh && !this.discoveryInFlight) this.discoveryCache = undefined;
     const cached = this.discoveryCache;
-    if (cached && Date.now() - cached.at < DISCOVERY_TTL_MS) return this.runProblems.apply(cached.value);
+    if (cached && Date.now() - cached.at < DISCOVERY_TTL_MS)
+      return this.reasoningMemory.apply(this.runProblems.apply(cached.value));
     this.discoveryInFlight ??= discoverCliProviders(this.cliProbe)
       .then((value) => {
         this.discoveryCache = { at: Date.now(), value };
@@ -192,12 +208,29 @@ export class ProviderService {
       .finally(() => {
         this.discoveryInFlight = undefined;
       });
-    return this.runProblems.apply(await this.discoveryInFlight);
+    return this.reasoningMemory.apply(this.runProblems.apply(await this.discoveryInFlight));
+  }
+
+  /**
+   * What the thread's session says about reasoning now, remembered for later chats on the same agent. Undefined
+   * for agents that do not report it this way.
+   */
+  liveReasoning(threadId: string): { provider: ProviderKind; state: ReasoningState } | undefined {
+    const adapter = this.sessions.get(threadId);
+    const state = adapter?.reasoningState?.({ threadId: ThreadId.parse(threadId) });
+    if (!adapter || !state) return undefined;
+    this.reasoningMemory.learn(adapter.provider, state);
+    return { provider: adapter.provider, state };
   }
 
   /** Called when an agent's recorded run problem appears or goes away, so clients can be told. */
   onProvidersChanged(listener: () => void): () => void {
-    return this.runProblems.subscribe(listener);
+    const unsubscribeProblems = this.runProblems.subscribe(listener);
+    const unsubscribeMemory = this.reasoningMemory.subscribe(listener);
+    return () => {
+      unsubscribeProblems();
+      unsubscribeMemory();
+    };
   }
 
   private recordProblem(provider: ProviderKind, threadId: string | undefined, message: string | undefined): void {
@@ -222,6 +255,7 @@ export class ProviderService {
     try {
       const session = await adapter.startSession(input);
       this.sessions.set(input.threadId, adapter);
+      this.liveReasoning(input.threadId);
       return session;
     } catch (error) {
       this.recordProblem(input.provider, input.threadId, error instanceof Error ? error.message : undefined);
