@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { useAccounts } from "../accounts/accounts.js";
 import { agentUsable, chatAgentStatus } from "../agent/agentStatus.js";
+import { pickableDiscoveries, useOffList } from "../agent/agentsOff.js";
 import { providerDisplayName } from "../agent/providers.js";
 import { useKnownPlanLimits } from "../limits/limits.js";
 import type { ChatPlace } from "../sessions/launch.js";
@@ -76,11 +77,13 @@ export function DraftChat({
     launch.accountId,
     discovery?.status === "found" ? discovery.login?.email : undefined,
   );
-  const others = accountChoices(otherAgents(projection.providers, ""), {
+  const off = useOffList();
+  const others = accountChoices(otherAgents(pickableDiscoveries(projection.providers, off, accounts), ""), {
     accounts,
     readings,
     providers: projection.providers,
     current: { provider, accountId: login?.id },
+    accountsOff: off.accounts,
   });
   const models = discovery?.status === "found" ? discovery.models : undefined;
   const reasoning = reasoningLevels(models, launch.model, NO_CAPABILITIES, discovery);

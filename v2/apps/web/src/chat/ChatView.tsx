@@ -26,6 +26,7 @@ import {
 
 import { useAccounts } from "../accounts/accounts.js";
 import { agentUsable, chatAgentStatus } from "../agent/agentStatus.js";
+import { pickableDiscoveries, useOffList } from "../agent/agentsOff.js";
 import { isSelectableProvider, listedDiscoveries, providerDisplayName } from "../agent/providers.js";
 import { type FileLinks, useFileIndexContext, useFileLinks } from "../files/FileIndex.js";
 import { useKnownPlanLimits } from "../limits/limits.js";
@@ -38,6 +39,7 @@ import type { ChatPlace } from "../sessions/launch.js";
 import { buildTimeline, conversationThreads, type TimelineItem } from "../sessions/sessions.js";
 import { useAppSettings } from "../settings/appSettings.js";
 import { useShortcut } from "../shell/keybindings.js";
+import { sessionTokens } from "../shell/overview.js";
 import { BuddyAvatar } from "../teammates/BuddyAvatar.js";
 import { type Buddy, buddyName } from "../teammates/buddies.js";
 import { useChatBuddy } from "../teammates/chatBuddies.js";
@@ -77,8 +79,9 @@ import { AssistantMessage, UserMessage, WorkingStatus } from "./ChatMessages.js"
 import { CompactionDivider, type CompactionState } from "./CompactionDivider.js";
 import { Composer, type ComposerAttachment, type ComposerBestOf } from "./Composer.js";
 import { ConnectorCard } from "./ConnectorCard.js";
+import { ContextMeter } from "./ContextMeter.js";
 import { clearCodeReferences, removeCodeReference, useCodeReferences } from "./codeReferences.js";
-import { type CompactAction, CompactActionContext, publishCompactAction } from "./compactAction.js";
+import { type CompactAction, CompactActionContext } from "./compactAction.js";
 import {
   type Compaction,
   compactFocus,
@@ -108,17 +111,19 @@ import { RoomBar, RoomLive, type RoomPerson, RoomSpeaker } from "./RoomParts.js"
 import { fastFor, reasoningLevels } from "./reasoning.js";
 import { loadReplaced, type ReplacedRange, replacedIndexes, replaceNote, saveReplaced } from "./replaced.js";
 import { mergeRoomTimeline, missedBy, roomBrief, roomGuests, roomHelpers, runningStep } from "./room.js";
+import { ShownVisual } from "./ShownVisual.js";
 import { onSideQuestionRequest, SideChat, sideQuestionContext, sideQuestionUpdate } from "./SideChat.js";
 import { type Source, turnSources } from "./Sources.js";
 import { ErrorText } from "./StackTrace.js";
 import { isSideChat } from "./sideChats.js";
 import { isSwitchNotice, switchNotice } from "./switchNotice.js";
+import { durationLabel } from "./Thought.js";
 import { TurnChanges } from "./TurnChanges.js";
 import { TurnRail } from "./TurnRail.js";
 import { groupTurns, trailSummary, workedFor } from "./turns.js";
 import { UsageLimitNote } from "./UsageLimitNote.js";
 import { useDockHeight } from "./useDockHeight.js";
-import { ChangedFiles, WorkSteps } from "./WorkLog.js";
+import { ChangedFiles, groupDuration, WorkSteps } from "./WorkLog.js";
 import { WorkspaceBar } from "./WorkspaceBar.js";
 import "./chat.css";
 
@@ -364,7 +369,9 @@ export function ChatView({
     const guestSaid = roomMessages.filter((message) => guestIds.has(message.threadId) && message.role !== "system");
     return mergeRoomTimeline(ownTimeline, guestSaid, order);
   }, [ownTimeline, guests.length, roomMessages, guestIds]);
-  const turns = useMemo(() => groupTurns(timeline), [timeline]);
+  // The turn running now stays open; it folds the moment the agent finishes, leaving its answer in view.
+  const latestDone = thread.status !== "working" && thread.status !== "waiting" && thread.status !== "starting";
+  const turns = useMemo(() => groupTurns(timeline, latestDone), [timeline, latestDone]);
   // A long chat opens with its newest rows drawn; scrolling up draws older ones. Drawing a thousand messages
   // through Markdown at once made long chats slow to open.
   const [rowWindow, setRowWindow] = useState(() => ({ threadId: thread.threadId, count: ROW_WINDOW }));
@@ -394,6 +401,8 @@ export function ChatView({
     useCallback((value: RuntimeProjection | undefined) => entriesForThreads(value?.usage, chainKey), [chainKey]),
     shallowArrayEqual,
   );
+  // What the whole conversation read and wrote, for the context ring's popup.
+  const sessionUsage = useMemo(() => sessionTokens(chainUsage), [chainUsage]);
   const threadStatus = thread.status;
   // The summary that could not move to a fresh session, so its divider stops waiting and Compact works again.
   const [handoffFailed, setHandoffFailed] = useState<string>();
@@ -483,6 +492,7 @@ export function ChatView({
     latestOpenDiff.current = onOpenDiff;
   });
   const openDiff = useCallback((...args: [path?: string]) => latestOpenDiff.current(...args), []);
+  const reviewChanges = useCallback(() => latestOpenDiff.current(), []);
   const latestLinks = useRef(fileLinks);
   latestLinks.current = fileLinks;
   const openFile = useCallback((path: string) => latestLinks.current?.open({ path }), []);
@@ -553,6 +563,7 @@ export function ChatView({
       branch={worktree?.branch ?? "this worktree"}
       restoreBlocked={restoreBlocked}
       onOpenFile={fileLinks ? openFile : undefined}
+      onReview={reviewChanges}
     />
   );
 
@@ -683,12 +694,19 @@ export function ChatView({
       ...(thread.activeTurnId ? { turnId: thread.activeTurnId } : {}),
     });
 
+  const { accounts } = useAccounts();
+  const off = useOffList();
+  // Agents switched off in Settings are not offered for anything new; this chat's own agent keeps running.
+  const pickable = useMemo(
+    () => pickableDiscoveries(projection.providers, off, accounts),
+    [projection.providers, off, accounts],
+  );
   const runAgents = useMemo(
     (): BestOfAgentOption[] =>
-      listedDiscoveries(projection.providers).flatMap((entry) =>
+      listedDiscoveries(pickable).flatMap((entry) =>
         entry.status === "found" ? [{ provider: entry.provider, name: entry.displayName, models: entry.models }] : [],
       ),
-    [projection.providers],
+    [pickable],
   );
   // Runs each get their own worktree, which a folder without Git cannot have.
   const project = projection.projects.find((candidate) => candidate.projectId === worktree?.projectId);
@@ -736,20 +754,20 @@ export function ChatView({
   const switchable = onSwitchAgent !== undefined && !working && queued.length === 0;
   const modelLocked = thread.capabilities.modelSwitch === "unsupported" && messages.length > 0;
   const readings = useKnownPlanLimits();
-  const { accounts } = useAccounts();
   // Every saved login is offered, this agent's other ones too, so an account added in Settings shows up here at
   // once. A login the plan readings say is signed out is left out.
   const others = useMemo(
     () =>
       switchable
-        ? accountChoices(otherAgents(projection.providers, ""), {
+        ? accountChoices(otherAgents(pickable, ""), {
             accounts,
             readings,
             providers: projection.providers,
             current: { provider: thread.provider, accountId: thread.accountId },
+            accountsOff: off.accounts,
           })
         : [],
-    [switchable, projection.providers, thread.provider, thread.accountId, accounts, readings],
+    [switchable, pickable, projection.providers, thread.provider, thread.accountId, accounts, readings, off],
   );
   const agentName = providerDisplayName(thread.provider, projection.providers);
   const accountStatus = chatAgentStatus(discovery, thread.accountId);
@@ -1013,7 +1031,7 @@ export function ChatView({
               });
             }
           }
-          const agents = listedDiscoveries(projection.providers).filter(
+          const agents = listedDiscoveries(pickable).filter(
             (entry) => entry.status === "found" && isSelectableProvider(entry.provider),
           );
           if (agents.length > 0) {
@@ -1392,6 +1410,14 @@ export function ChatView({
   const planKey = plan ? `${plan.activityId}:${plan.todos?.filter((todo) => todo.status === "completed").length}` : "";
   const [hiddenPlan, setHiddenPlan] = useState<string>();
   const showPlan = plan?.todos && hiddenPlan !== planKey && (working || plan.turnId === lastTurnId(messages));
+  // The run card of the plan's turn shows "Step 2 of 4" and fills its progress line from the plan.
+  const planDone = plan?.todos?.filter((todo) => todo.status === "completed").length ?? 0;
+  const planTotal = plan?.todos?.length ?? 0;
+  const planTurn = plan?.turnId;
+  const planProgress = useMemo(
+    () => (planTurn && planTotal > 0 ? { turnId: planTurn, done: planDone, total: planTotal } : undefined),
+    [planTurn, planDone, planTotal],
+  );
 
   // The last thing in the conversation, which decides what is offered after it.
   const lastIndex = timeline.length - 1;
@@ -1401,7 +1427,12 @@ export function ChatView({
       const item = timeline[index];
       if (item?.kind !== "message") continue;
       if (item.message.role === "user") return -1;
-      if (item.message.role === "assistant" && !isSwitchNotice(item.message) && !guestIds.has(item.message.threadId))
+      if (
+        item.message.role === "assistant" &&
+        !item.message.visual &&
+        !isSwitchNotice(item.message) &&
+        !guestIds.has(item.message.threadId)
+      )
         return index;
     }
     return -1;
@@ -1592,26 +1623,6 @@ export function ChatView({
         : {}),
     ...(autoCompact.enabled ? { autoAt: autoCompact.at } : {}),
   };
-  // The right panel's overview offers the same action for the chat in view. It is published by value, with a
-  // run that always reaches this render's compactNow.
-  const compactRun = useRef(compactAction.run);
-  compactRun.current = compactAction.run;
-  const offersCompact = !(ended && !resumable);
-  const { status: compactStatus, note: compactNote, autoAt: compactAutoAt } = compactAction;
-  useEffect(() => {
-    publishCompactAction(
-      threadId,
-      offersCompact
-        ? {
-            status: compactStatus,
-            run: () => compactRun.current(),
-            ...(compactNote !== undefined ? { note: compactNote } : {}),
-            ...(compactAutoAt !== undefined ? { autoAt: compactAutoAt } : {}),
-          }
-        : undefined,
-    );
-  }, [threadId, offersCompact, compactStatus, compactNote, compactAutoAt]);
-  useEffect(() => () => publishCompactAction(threadId, undefined), [threadId]);
   // Once the summary is in, the chat carries on in a fresh session of the same agent and model. The
   // summary goes to it with the person's next message.
   const handedOff = useRef<string>(undefined);
@@ -1697,6 +1708,8 @@ export function ChatView({
         {item.kind === "work" ? (
           <ChatWork
             item={item}
+            agent={personFor(item.activities[0]?.threadId ?? thread.threadId).name}
+            progress={item.turnId === planProgress?.turnId ? planProgress : undefined}
             showChangedFiles={!placedCheckpoints.turns.has(item.turnId)}
             onOpenDiff={openDiff}
             links={fileLinks}
@@ -2103,6 +2116,7 @@ export function ChatView({
                 branch={worktree?.branch ?? "this worktree"}
                 // While a card above the box holds the agent up, the plan waits in its place; a side question stays.
                 tray={pendingRequests.length > 0 || connectorActivity?.connector ? trayAside : traySections}
+                meter={context ? <ContextMeter context={context} session={sessionUsage} /> : undefined}
                 chips={
                   <>
                     <RoomBar
@@ -2196,8 +2210,12 @@ function QueuedMessages({
   return (
     <section className="chat-queue" aria-label="Queued messages">
       <p className="chat-queue-head">
-        {queued.length === 1 ? "1 queued message" : `${queued.length} queued messages`}
-        <span>{pendingNote}</span>
+        <span className="chat-queue-title">Up next</span>
+        <span className="chat-queue-count">
+          {queued.length}
+          <span className="sr-only">{queued.length === 1 ? " queued message" : " queued messages"}</span>
+        </span>
+        <span className="chat-queue-note">{pendingNote}</span>
       </p>
       <ol className="chat-queue-list">
         {queued.map((message, index) => {
@@ -2222,28 +2240,28 @@ function QueuedMessages({
                 </span>
               ) : null}
               {canSteer ? (
-                <Button
-                  variant="ghost"
-                  size="xs"
+                <IconButton
+                  className="chat-queue-action"
+                  label={`Send now: ${preview}`}
                   icon="arrowUp"
+                  size="xs"
+                  iconSize={13}
                   disabled={waiting}
                   tooltip={
                     waiting
                       ? `Answer ${displayName}'s request first`
-                      : `Stop the current turn and send this to ${displayName} now`
+                      : `Send now: stops the current turn and sends this to ${displayName}`
                   }
-                  aria-label={`Send now: ${preview}`}
                   onClick={() => onSteer(message.queueId)}
-                >
-                  Send now
-                </Button>
+                />
               ) : null}
               <IconButton
+                className="chat-queue-action"
                 label={`Remove from queue: ${preview}`}
                 tooltip="Remove from queue"
                 icon="x"
                 size="xs"
-                iconSize={11}
+                iconSize={12}
                 onClick={() => onRemove(message.queueId)}
               />
             </li>
@@ -2268,13 +2286,27 @@ export function currentStep(timeline: readonly TimelineItem[]): ThreadActivityPr
   return running;
 }
 
+/** How far the agent's plan has got, for the run card of the turn in hand. */
+type RunProgress = { done: number; total: number };
+
+/**
+ * One stretch of the agent's work as a run card: a header that names the agent and what it did, with a
+ * working pill and a thin progress line while it runs; the steps in a white block; changed files in another;
+ * and a mono footer with the step count and time taken.
+ */
 const ChatWork = memo(function ChatWork({
   item,
+  agent,
+  progress,
   showChangedFiles,
   onOpenDiff,
   links,
 }: {
   item: Extract<TimelineItem, { kind: "work" }>;
+  /** Who did the work, for the card's header. */
+  agent: string;
+  /** The plan's progress, only on the card of the turn the plan belongs to. */
+  progress?: RunProgress | undefined;
   /** Off once the turn has a checkpoint, which lists the same files with their real diff. */
   showChangedFiles: boolean;
   onOpenDiff(path?: string): void;
@@ -2282,12 +2314,46 @@ const ChatWork = memo(function ChatWork({
 }) {
   // The plan has its own card above the message box, so its updates are not steps.
   const steps = useMemo(() => item.activities.filter((activity) => !activity.todos), [item.activities]);
-  if (steps.length === 0 && !(showChangedFiles && item.changedFiles.length > 0)) return null;
+  const files = showChangedFiles ? item.changedFiles : [];
+  if (steps.length === 0 && files.length === 0) return null;
+  const running = steps.some((activity) => activity.status === "running");
+  const time = running ? undefined : durationLabel(groupDuration(steps));
+  const share = progress && progress.total > 0 ? Math.min(1, progress.done / progress.total) : undefined;
+  const stepCount = steps.filter((activity) => activity.kind !== "reasoning").length;
   return (
-    <div className="chat-work">
-      {steps.length > 0 ? <WorkSteps activities={steps} onOpenFile={onOpenDiff} links={links} /> : null}
-      {showChangedFiles && item.changedFiles.length > 0 ? (
-        <ChangedFiles files={item.changedFiles} onOpenDiff={onOpenDiff} />
+    <div className={`chat-work zli-well run-card${running ? " is-running" : ""}`}>
+      <header className="run-card-head">
+        <span className="run-card-dot" aria-hidden="true" />
+        <span className="run-card-agent">{agent}</span>
+        {steps.length > 0 ? <span className="run-card-task">{trailSummary(steps)}</span> : null}
+        {running ? (
+          <span className="zli-pill is-working run-card-pill">
+            {progress && progress.total > 0
+              ? `Step ${Math.min(progress.total, progress.done + 1)} of ${progress.total}`
+              : "Working"}
+          </span>
+        ) : null}
+        {running ? (
+          <span className={`run-card-line${share === undefined ? " is-unknown" : ""}`} aria-hidden="true">
+            <i style={share === undefined ? undefined : { width: `${Math.round(share * 100)}%` }} />
+          </span>
+        ) : null}
+      </header>
+      {steps.length > 0 ? (
+        <div className="zli-block run-card-block">
+          <WorkSteps activities={steps} onOpenFile={onOpenDiff} links={links} />
+        </div>
+      ) : null}
+      {files.length > 0 ? (
+        <div className="zli-block run-card-block">
+          <ChangedFiles files={files} onOpenDiff={onOpenDiff} />
+        </div>
+      ) : null}
+      {stepCount > 0 && !running ? (
+        <footer className="run-card-foot">
+          <span>{stepCount === 1 ? "1 step" : `${stepCount} steps`}</span>
+          {time ? <span>{time}</span> : null}
+        </footer>
       ) : null}
     </div>
   );
@@ -2356,9 +2422,9 @@ function TurnFold({
   return (
     <section className={`turn-fold${open ? " is-open" : ""}`} aria-label="Steps of an earlier turn">
       <button type="button" className="turn-fold-row" aria-expanded={open} onClick={onToggle}>
-        <Icon name="chevronRight" size={11} className="turn-fold-chevron" />
+        <span className="turn-fold-time">{time ?? "Worked"}</span>
         <span className="turn-fold-summary">{summary}</span>
-        {time ? <span className="turn-fold-time">{time}</span> : null}
+        <Icon name="chevronRight" size={12} className="turn-fold-chevron" />
       </button>
       <Collapse open={open}>
         <div className="turn-fold-body">{children}</div>
@@ -2412,6 +2478,7 @@ const ChatMessage = memo(function ChatMessage({
     );
   }
   if (message.role === "system") return <p className="chat-system">{message.text}</p>;
+  if (message.visual) return <ShownVisual message={message} visual={message.visual} />;
   return (
     <AssistantMessage
       message={message}

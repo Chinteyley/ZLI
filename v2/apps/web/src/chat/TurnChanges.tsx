@@ -37,6 +37,7 @@ export const TurnChanges = memo(function TurnChanges({
   branch,
   restoreBlocked,
   onOpenFile,
+  onReview,
 }: {
   checkpoint: ThreadCheckpoint;
   worktreeId?: string | undefined;
@@ -45,6 +46,8 @@ export const TurnChanges = memo(function TurnChanges({
   /** Why restoring is not possible right now, for example while an agent is working. */
   restoreBlocked: string | undefined;
   onOpenFile?: ((path: string) => void) | undefined;
+  /** Opens the whole change set in the Changes panel. */
+  onReview?: (() => void) | undefined;
 }) {
   const { dispatch } = useRuntime();
   const [openPath, setOpenPath] = useState<string>();
@@ -99,6 +102,11 @@ export const TurnChanges = memo(function TurnChanges({
           {checkpoint.fileCount} {checkpoint.fileCount === 1 ? "file" : "files"} changed
         </span>
         <LineCounts additions={checkpoint.additions} deletions={checkpoint.deletions} />
+        {onReview ? (
+          <Button variant="ghost" size="xs" icon="diff" className="turn-changes-review" onClick={onReview}>
+            Review changes
+          </Button>
+        ) : null}
         <Button
           variant="ghost"
           size="xs"
@@ -111,81 +119,87 @@ export const TurnChanges = memo(function TurnChanges({
           Restore
         </Button>
       </header>
-      <ul className="turn-changes-list" id={`turn-files-${checkpoint.checkpointId}`}>
-        {files.map((file) => {
-          const open = openPath === file.path;
-          const normalized = file.path.replaceAll("\\", "/");
-          const slash = normalized.lastIndexOf("/");
-          const label = kindLabel[file.kind];
-          const opens =
-            file.kind === "deleted"
-              ? undefined
-              : isImagePath(file.path)
-                ? "image"
-                : onOpenFile && isMarkdownPath(file.path)
-                  ? "file"
-                  : undefined;
-          return (
-            <li key={file.path} className={open ? "is-open" : undefined}>
-              <button
-                type="button"
-                className="turn-file"
-                {...(opens ? {} : { "aria-expanded": open })}
-                title={
-                  opens === "image"
-                    ? `View ${file.path}`
-                    : opens === "file"
-                      ? `Read ${file.path} in the Files panel`
-                      : file.oldPath
-                        ? `${file.oldPath} to ${file.path}`
-                        : file.path
-                }
-                onClick={() => {
-                  if (opens === "image") setViewing(file.path);
-                  else if (opens === "file") onOpenFile?.(file.path);
-                  else toggle(file.path);
-                }}
-              >
-                <Icon
-                  name={opens === "image" ? "image" : opens === "file" ? "fileText" : "chevronRight"}
-                  size={11}
-                  className={opens ? "turn-file-icon" : "turn-file-chevron"}
-                />
-                <span className="turn-file-path">
-                  <span className={`turn-file-name${file.kind === "deleted" ? " is-deleted" : ""}`}>
-                    {normalized.slice(slash + 1)}
+      <div className="turn-changes-block">
+        <ul className="turn-changes-list" id={`turn-files-${checkpoint.checkpointId}`}>
+          {files.map((file) => {
+            const open = openPath === file.path;
+            const normalized = file.path.replaceAll("\\", "/");
+            const slash = normalized.lastIndexOf("/");
+            const label = kindLabel[file.kind];
+            const opens =
+              file.kind === "deleted"
+                ? undefined
+                : isImagePath(file.path)
+                  ? "image"
+                  : onOpenFile && isMarkdownPath(file.path)
+                    ? "file"
+                    : undefined;
+            return (
+              <li key={file.path} className={open ? "is-open" : undefined}>
+                <button
+                  type="button"
+                  className="turn-file"
+                  {...(opens ? {} : { "aria-expanded": open })}
+                  title={
+                    opens === "image"
+                      ? `View ${file.path}`
+                      : opens === "file"
+                        ? `Read ${file.path} in the Files panel`
+                        : file.oldPath
+                          ? `${file.oldPath} to ${file.path}`
+                          : file.path
+                  }
+                  onClick={() => {
+                    if (opens === "image") setViewing(file.path);
+                    else if (opens === "file") onOpenFile?.(file.path);
+                    else toggle(file.path);
+                  }}
+                >
+                  <Icon
+                    name={opens === "image" ? "image" : opens === "file" ? "fileText" : "chevronRight"}
+                    size={11}
+                    className={opens ? "turn-file-icon" : "turn-file-chevron"}
+                  />
+                  <span className="turn-file-path">
+                    {slash > 0 ? <span className="turn-file-dir">{normalized.slice(0, slash + 1)}</span> : null}
+                    <span className={`turn-file-name${file.kind === "deleted" ? " is-deleted" : ""}`}>
+                      {normalized.slice(slash + 1)}
+                    </span>
                   </span>
-                  {slash > 0 ? <span className="turn-file-dir">{normalized.slice(0, slash)}</span> : null}
-                </span>
-                {label ? <span className={`turn-file-kind is-${file.kind}`}>{label}</span> : null}
-                {file.binary ? (
-                  <span className="turn-file-kind">binary</span>
-                ) : (
-                  <LineCounts additions={file.additions} deletions={file.deletions} />
+                  {label ? <span className={`turn-file-kind is-${file.kind}`}>{label}</span> : null}
+                  {file.binary ? (
+                    <span className="turn-file-kind">binary</span>
+                  ) : (
+                    <LineCounts additions={file.additions} deletions={file.deletions} />
+                  )}
+                </button>
+                {opens ? null : (
+                  <Collapse open={open}>
+                    <TurnDiff
+                      path={file.path}
+                      worktreeId={worktreeId}
+                      state={diffs[file.path] ?? { kind: "loading" }}
+                    />
+                  </Collapse>
                 )}
-              </button>
-              {opens ? null : (
-                <Collapse open={open}>
-                  <TurnDiff path={file.path} worktreeId={worktreeId} state={diffs[file.path] ?? { kind: "loading" }} />
-                </Collapse>
-              )}
-            </li>
-          );
-        })}
-        {hidden > 0 && !folded ? <li className="turn-changes-more">and {hidden} more</li> : null}
-      </ul>
-      {checkpoint.files.length > FOLDED_FILES ? (
-        <button
-          type="button"
-          className="turn-changes-toggle"
-          aria-expanded={!folded}
-          aria-controls={`turn-files-${checkpoint.checkpointId}`}
-          onClick={() => setShowAll(folded)}
-        >
-          <Icon name="chevronRight" size={11} className="turn-file-chevron" />
-          {folded ? `Show all ${checkpoint.fileCount} files` : "Show fewer"}
-        </button>
-      ) : null}
+              </li>
+            );
+          })}
+          {hidden > 0 && !folded ? <li className="turn-changes-more">and {hidden} more</li> : null}
+        </ul>
+        {checkpoint.files.length > FOLDED_FILES ? (
+          <button
+            type="button"
+            className="turn-changes-toggle"
+            aria-expanded={!folded}
+            aria-controls={`turn-files-${checkpoint.checkpointId}`}
+            onClick={() => setShowAll(folded)}
+          >
+            <Icon name="chevronRight" size={11} className="turn-file-chevron" />
+            {folded ? `Show all ${checkpoint.fileCount} files` : "Show fewer"}
+          </button>
+        ) : null}
+      </div>
       {error ? (
         <p className="inline-error turn-changes-error" role="alert">
           {error}

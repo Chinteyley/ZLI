@@ -256,6 +256,22 @@ function rowStatus(entries: readonly Activity[]): Activity["status"] {
   return "completed";
 }
 
+/**
+ * The round mark at the start of a step: a green check once done, a turning orange ring while it runs,
+ * a red cross when it failed, and a hollow ring when it was refused.
+ */
+function StepMark({ status }: { status: Activity["status"] | "denied" }) {
+  return (
+    <span className={`step-mark is-${status}`} aria-hidden="true">
+      {status === "completed" ? (
+        <Icon name="check" size={9} />
+      ) : status === "failed" ? (
+        <Icon name="x" size={9} />
+      ) : null}
+    </span>
+  );
+}
+
 function StepStatus({ status }: { status: Activity["status"] | "denied" }) {
   // A running step shows it through the shimmer on its text; this keeps the state readable aloud.
   if (status === "running") return <span className="sr-only" role="img" aria-label="Running" />;
@@ -321,7 +337,7 @@ export function WorkSteps({
                   onClick={() => toggle(row.key)}
                   title={row.entries.map((entry) => entry.title).join("\n")}
                 >
-                  <Icon name="search" size={13} className="step-icon" />
+                  <StepMark status={status} />
                   <span className={`step-verb${status === "running" ? " shimmer-text" : ""}`}>
                     {status === "running" ? "Exploring" : "Explored"}
                   </span>{" "}
@@ -366,7 +382,7 @@ export function WorkSteps({
                 onClick={() => toggle(row.key)}
                 title={entry.command ?? entry.title}
               >
-                <Icon name={kindIcon[entry.kind]} size={13} className="step-icon" />
+                <StepMark status={stepState(entry)} />
                 <span className={`step-title${mono ? " is-mono" : ""}${running ? " shimmer-text" : ""}`}>
                   {entry.title}
                 </span>
@@ -446,7 +462,7 @@ function EditStep({ entry, onOpenFile }: { entry: Activity; onOpenFile?: ((path:
   const [first] = files;
   const content = (
     <>
-      <Icon name="pencil" size={13} className="step-icon" />
+      <StepMark status={stepState(entry)} />
       <span className={`step-verb${running ? " shimmer-text" : ""}`}>
         {running ? "Editing" : "Edit"}
         {total ? ` ${plural(total, "line", "lines")}` : ""}

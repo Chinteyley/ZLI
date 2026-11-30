@@ -155,18 +155,18 @@ describe("ChatView", () => {
       {},
       onSwitchAgent,
     );
-    await act(async () => button(container, "Model: Default model")?.click());
+    await act(async () => button(container, "Model: Auto")?.click());
     const agents = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Agent"] [role="option"]')];
-    // Gemini's login cannot be read, so it is given the chance; Codex is signed out, so it is left out.
-    expect(agents.map((agent) => agent.dataset.label)).toEqual(["Droid", "Claude Code", "Gemini"]);
+    // Only agents that can run are offered: Gemini's login cannot be read and Codex is signed out, so both are left out.
+    expect(agents.map((agent) => agent.dataset.label)).toEqual(["Droid", "Claude Code"]);
     expect(agents[1]?.textContent).toContain("Max");
     const models = () =>
       [...document.querySelectorAll<HTMLButtonElement>('[aria-label$=" models"] [role="option"]')].map(
         (option) => option.dataset.label,
       );
-    expect(models()).toEqual(["Default model"]);
+    expect(models()).toEqual(["Auto"]);
     await act(async () => agents[1]?.focus());
-    expect(models()).toEqual(["Default model", "Opus"]);
+    expect(models()).toEqual(["Auto", "Opus"]);
     await act(async () =>
       [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')]
         .find((option) => option.dataset.label === "Opus")
@@ -184,7 +184,7 @@ describe("ChatView", () => {
         status: "found",
         path: "claude",
         models: [{ id: "opus", label: "Opus" }],
-        login: { status: "signed-in", method: "subscription" },
+        login: { status: "signed-in", method: "subscription", plan: "pro" },
       },
     ] as RuntimeProjection["providers"];
     const messages = [
@@ -720,7 +720,7 @@ describe("ChatView", () => {
     const { container } = await render(
       projectionWith({ threads: [{ ...thread, status: "idle", permissionMode: "full-access" }] }),
     );
-    const model = button(container, "Model: Default model");
+    const model = button(container, "Model: Auto");
     expect(model?.classList.contains("is-default")).toBe(true);
     expect(model?.querySelector(`.provider-mark-${thread.provider}`)).not.toBeNull();
     const badge = container.querySelector(".composer-badge");
@@ -885,10 +885,10 @@ describe("ChatView", () => {
     expect(message?.querySelector(".chat-context-text")?.textContent).toBe("```\nFAIL b\n```");
   });
 
-  it("folds the steps of earlier turns into one line that opens, and keeps the latest turn's steps in view", async () => {
+  it("folds the steps of earlier turns into one line that opens, and keeps a running turn's steps in view", async () => {
     const { container } = await render(
       projectionWith({
-        threads: [{ ...thread, status: "idle" }],
+        threads: [{ ...thread, status: "working" }],
         messages: [
           { messageId: "m1", threadId, role: "user", text: "Rename the helper" },
           { messageId: "m2", threadId, turnId: "t1", role: "assistant", text: "Renamed it." },
@@ -910,7 +910,7 @@ describe("ChatView", () => {
       }),
     );
     const fold = container.querySelector<HTMLButtonElement>(".turn-fold-row");
-    expect(fold?.textContent).toBe("Edited helper.ts");
+    expect(fold?.textContent).toBe("WorkedEdited helper.ts");
     expect(fold?.getAttribute("aria-expanded")).toBe("false");
     expect(container.querySelectorAll('[aria-label="Steps"]')).toHaveLength(1);
     expect(container.querySelector('[aria-label="Steps"]')?.textContent).toContain("npm test");
@@ -979,10 +979,13 @@ describe("ChatView", () => {
         ] as RuntimeProjection["turns"],
       }),
     );
-    expect(container.querySelector(".turn-fold-time")?.textContent).toBe("Worked for 1m 05s");
-    expect([...container.querySelectorAll(".chat-reply-time")].map((node) => node.textContent)).toEqual([
+    // Once the agent is done, the latest turn folds too, and each fold says how long its turn worked.
+    expect([...container.querySelectorAll(".turn-fold-time")].map((node) => node.textContent)).toEqual([
+      "Worked for 1m 05s",
       "Worked for 14s",
     ]);
+    expect(container.querySelectorAll(".chat-reply-time")).toHaveLength(0);
+    expect(container.querySelector(".chat-message-assistant:last-of-type")?.textContent).toContain("not tagged");
     expect(container.querySelector(".sources-toggle")?.textContent).toBe("Sources (1)");
     expect(container.querySelector(".chat-message-assistant .md-cite")?.textContent).toBe("1");
   });
@@ -1073,6 +1076,27 @@ describe("ChatView", () => {
     const sent = dispatched.at(-1)?.command;
     expect(sent).toMatchObject({ type: "thread.queue", text: "And the changelog" });
     expect(sent).not.toHaveProperty("steer");
+  });
+
+  it("switches what Enter does for the running turn with the Steer / Queue switch", async () => {
+    const { container, dispatched } = await render(projectionWith({ threads: [{ ...thread, status: "working" }] }));
+    const modes = container.querySelector('[role="radiogroup"][aria-label="What Enter does while the turn runs"]');
+    const radios = [...(modes?.querySelectorAll<HTMLInputElement>('input[type="radio"]') ?? [])];
+    expect(radios.map((radio) => radio.checked)).toEqual([true, false]);
+    await act(async () => radios[1]?.click());
+    await typeDraft(container, "And the changelog");
+    expect(button(container, "Steer")).toBeUndefined();
+    await act(async () => button(container, "Queue message")?.click());
+    const queued = dispatched.at(-1)?.command;
+    expect(queued).toMatchObject({ type: "thread.queue", text: "And the changelog" });
+    expect(queued).not.toHaveProperty("steer");
+    // Ctrl+Enter still goes the other way: in Queue mode it steers.
+    await typeDraft(container, "Use the new name");
+    const textarea = container.querySelector<HTMLTextAreaElement>("textarea");
+    await act(async () => {
+      textarea?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+    });
+    expect(dispatched.at(-1)?.command).toMatchObject({ type: "thread.queue", text: "Use the new name", steer: true });
   });
 
   it("queues instead of steering when Settings say so", async () => {
@@ -1176,7 +1200,7 @@ describe("ChatView", () => {
         ],
       }),
     );
-    const trigger = button(container, "Model: Default model");
+    const trigger = button(container, "Model: Auto");
     await act(async () => trigger?.click());
     const options = [...document.querySelectorAll<HTMLButtonElement>('[role="listbox"] [role="option"]')];
     expect(options.map((option) => option.querySelector(".provider-mark")?.getAttribute("class") ?? "generic")).toEqual(
@@ -1204,7 +1228,10 @@ describe("ChatView", () => {
         .find((option) => option.textContent === "GPT-5.1 Codex")
         ?.click(),
     );
-    expect(button(container, "Model: GPT-5.1 Codex")?.querySelector(".provider-mark-openai")).not.toBeNull();
+    // The picker shows the agent's logo and the model's name; the maker's logo stays in the menu.
+    const picked = button(container, "Model: GPT-5.1 Codex");
+    expect(picked?.querySelector(".provider-mark-droid")).not.toBeNull();
+    expect(picked?.textContent?.trim()).toBe("GPT-5.1 Codex");
     const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message Droid"]');
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
@@ -1257,7 +1284,7 @@ describe("ChatView", () => {
       }),
     );
     const card = container.querySelector('[aria-label="Approval request"]');
-    expect(card?.querySelector(".chat-request-heading")?.textContent).toBe("Run a command");
+    expect(card?.querySelector(".chat-request-title")?.textContent).toContain("wants to run a command");
     expect(card?.textContent).toContain("pnpm test");
     expect(card?.querySelector(".chat-request-count")?.textContent).toBe("1 of 2");
     // The card pages through every open request, and comes back to the first. The others stay mounted but
@@ -1265,11 +1292,13 @@ describe("ChatView", () => {
     const shown = () => [...container.querySelectorAll("section.chat-request")].find((el) => !el.closest("[hidden]"));
     await act(async () => button(container, "Next request")?.click());
     expect(shown()?.querySelector(".chat-request-count")?.textContent).toBe("2 of 2");
-    expect(shown()?.querySelector(".chat-request-heading")?.textContent).not.toBe("Run a command");
+    expect(shown()?.querySelector(".chat-request-title")?.textContent).toContain("wants to use Write");
     expect(container.querySelectorAll("section.chat-request")).toHaveLength(2);
     await act(async () => button(container, "Previous request")?.click());
-    expect(shown()?.querySelector(".chat-request-heading")?.textContent).toBe("Run a command");
-    await act(async () => button(container, "Allow Bash for this chat")?.click());
+    expect(shown()?.querySelector(".chat-request-title")?.textContent).toContain("wants to run a command");
+    // "For this chat" sits in the menu beside Approve.
+    await act(async () => button(container, "More ways to approve")?.click());
+    await act(async () => button(document.body, "Allow Bash for this chat")?.click());
     expect(dispatched.at(-1)?.command).toEqual({
       type: "thread.respond",
       threadId,
@@ -1303,7 +1332,7 @@ describe("ChatView", () => {
       }),
     );
     // One question at a time: picking a choice moves on to the next by itself.
-    expect(container.textContent).toContain("Question 1 of 2");
+    expect(container.textContent).toContain("Database · 1 of 2");
     expect(container.querySelector('input[aria-label="Project name?"]')).toBeNull();
     expect(button(container, "Next")?.disabled).toBe(true);
     await act(async () => {
@@ -1311,7 +1340,7 @@ describe("ChatView", () => {
       radio?.click();
     });
     await act(async () => new Promise((resolve) => setTimeout(resolve, 200)));
-    expect(container.textContent).toContain("Question 2 of 2");
+    expect(container.textContent).toContain("Name · 2 of 2");
     const send = () => button(container, "Send answers");
     expect(send()?.disabled).toBe(true);
     const input = container.querySelector<HTMLInputElement>('input[aria-label="Project name?"]');
@@ -1355,7 +1384,7 @@ describe("ChatView focus", () => {
 });
 
 describe("ChatView context meter", () => {
-  it("leaves the context ring out of the message box: the computer card shows context", async () => {
+  it("shows how full the context is in the row under the message box", async () => {
     const { container } = await render(
       projectionWith({
         threads: [{ ...thread, status: "idle" }],
@@ -1370,7 +1399,10 @@ describe("ChatView context meter", () => {
         ],
       }),
     );
-    expect(container.querySelector(".composer-context")).toBeNull();
+    const meter = container.querySelector(".composer-below .composer-context");
+    expect(meter?.getAttribute("aria-label")).toBe("Context: 85% used");
+    expect(meter?.textContent).toBe("85%");
+    expect(meter?.classList.contains("is-warn")).toBe(true);
   });
 
   it("pins the agent's plan over the message box and keeps it out of the steps", async () => {
@@ -1833,5 +1865,52 @@ describe("ChatView compacting", () => {
     expect(
       [...container.querySelectorAll("button")].some((entry) => entry.textContent === "Show earlier messages"),
     ).toBe(false);
+  });
+});
+
+describe("ChatView with agents switched off in Settings", () => {
+  afterEach(() => {
+    updateAppSettings((current) => ({ ...current, agentsOff: [], accountsOff: [] }));
+  });
+
+  it("drops an off agent from the other agents, keeps the chat's own one, and brings it back once on", async () => {
+    const idle = { ...thread, status: "idle", activeTurnId: undefined } as ThreadProjection;
+    const providers = [
+      { provider: "droid", displayName: "Droid", status: "found", path: "droid" },
+      {
+        provider: "claude-code",
+        displayName: "Claude Code",
+        status: "found",
+        path: "claude",
+        models: [{ id: "opus", label: "Opus" }],
+        login: { status: "signed-in", method: "subscription", plan: "max" },
+      },
+    ] as RuntimeProjection["providers"];
+    // This chat runs on Droid, and Droid is switched off: the chat keeps it, it is just not a new choice.
+    updateAppSettings((current) => ({ ...current, agentsOff: ["claude-code", "droid"] }));
+    const { container } = await render(
+      projectionWith({ threads: [idle], providers }),
+      vi.fn(),
+      () => undefined,
+      false,
+      {},
+      vi.fn(async () => undefined),
+    );
+    const agentNames = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Agent"] [role="option"]')].map(
+        (agent) => agent.dataset.label,
+      );
+    await act(async () => button(container, "Model: Auto")?.click());
+    // No other agent to offer, so the menu is just this chat's own Droid models.
+    expect(agentNames()).toEqual([]);
+    expect(document.querySelector('[aria-label="Droid models"]')).not.toBeNull();
+    expect(container.querySelector("textarea")?.disabled).not.toBe(true);
+    await act(async () => button(container, "Model: Auto")?.click());
+
+    await act(async () => {
+      updateAppSettings((current) => ({ ...current, agentsOff: [] }));
+    });
+    await act(async () => button(container, "Model: Auto")?.click());
+    expect(agentNames()).toEqual(["Droid", "Claude Code"]);
   });
 });
