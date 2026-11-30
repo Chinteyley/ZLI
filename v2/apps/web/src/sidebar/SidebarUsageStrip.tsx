@@ -1,6 +1,6 @@
 import type { Account, PlanLimitReading, PlanLimitWindow, ProviderDiscovery } from "@zli-v2/contracts";
 import { FIVE_HOUR_WINDOW, USUAL_LOGIN_ACCOUNT_ID, WEEKLY_WINDOW } from "@zli-v2/contracts";
-import { type ReactNode, useId, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { accountLabel, USUAL_LOGIN_LABEL } from "../accounts/accounts.js";
 import { providerDisplayName } from "../agent/providers.js";
@@ -20,8 +20,6 @@ import { useAppSettings } from "../settings/appSettings.js";
 import { Icon } from "../ui/Icon.js";
 import { ProviderMark } from "../ui/ProviderMark.js";
 
-const OPEN_KEY = "zli.sidebar.limitsOpen";
-
 const stateText: Record<Exclude<PlanLimitReading["state"], "ok">, string> = {
   "signed-out": "Signed out",
   expired: "Sign in again",
@@ -38,8 +36,10 @@ type Props = {
   now: number;
   /** The limit key of the selected agent's login, to mark its row and sum it up while folded. */
   currentKey?: string | undefined;
-  /** Agents switched off in Settings. */
+  /** Agents switched off in Settings: hidden from the card, or switched off for ZLI in Providers. */
   hidden?: readonly string[] | undefined;
+  /** Logins switched off in Providers, by limit key ("codex:usual", "codex:<account id>"). */
+  offLogins?: readonly string[] | undefined;
   /** The agent the folded line always shows, chosen in Settings. */
   pinned?: string | undefined;
   /** For tests; the person's own time zone otherwise. */
@@ -77,10 +77,12 @@ type Row = {
  * The card, when it is turned on in Settings. Limits are read only while it is on, so ZLI never asks
  * a provider about a plan the person did not ask to see.
  */
-export function SidebarPlanLimits(props: Omit<Props, "readings" | "hidden" | "pinned">) {
-  const { sidebarLimits } = useAppSettings();
+export function SidebarPlanLimits(props: Omit<Props, "readings" | "hidden" | "offLogins" | "pinned">) {
+  const { sidebarLimits, agentsOff, accountsOff } = useAppSettings();
+  // An agent switched off in Providers leaves the rings the same way as one hidden from the card.
+  const hidden = useMemo(() => [...sidebarLimits.hidden, ...agentsOff], [sidebarLimits.hidden, agentsOff]);
   if (!sidebarLimits.enabled) return (props.children ?? stacked)({});
-  return <LiveUsageStrip {...props} hidden={sidebarLimits.hidden} pinned={sidebarLimits.pinned} />;
+  return <LiveUsageStrip {...props} hidden={hidden} offLogins={accountsOff} pinned={sidebarLimits.pinned} />;
 }
 
 function LiveUsageStrip(props: Omit<Props, "readings">) {
@@ -89,10 +91,9 @@ function LiveUsageStrip(props: Omit<Props, "readings">) {
 }
 
 /**
- * How much of each login's plan limits is used. The line is the pinned agent's login at its 5-hour
- * limit; without a pin, the selected agent's, or the fullest limit of any login when no agent with
- * limits is selected, so it never crowds the project list. Clicking it unfolds every login with a
- * circle per limit and its reset.
+ * How much of each agent's plan limits is used, as a row of rings in the sidebar's foot: the agent's mark
+ * inside a ring that fills with its fullest limit (green, amber from 80%, red when spent). The pinned agent
+ * comes first, then the selected one. A ring opens that agent's card: every login, every limit and its reset.
  */
 export function SidebarUsageStrip({
   readings,
@@ -101,6 +102,7 @@ export function SidebarUsageStrip({
   now,
   currentKey,
   hidden,
+  offLogins,
   pinned,
   timeZone,
   onOpenSettings,
@@ -108,9 +110,15 @@ export function SidebarUsageStrip({
   children = stacked,
 }: Props) {
   const descriptionId = useId();
-  const listId = useId();
-  const [open, setOpen] = useState(readOpen);
-  const shown = readings?.filter((reading) => showsReading(reading) && !hidden?.includes(reading.provider)) ?? [];
+  const cardId = useId();
+  const [openProvider, setOpenProvider] = useState<string | undefined>();
+  const shown =
+    readings?.filter(
+      (reading) =>
+        showsReading(reading) &&
+        !hidden?.includes(reading.provider) &&
+        !offLogins?.includes(limitKey(reading.provider, reading.accountId)),
+    ) ?? [];
   if (shown.length === 0) return children({});
 
   const withAccounts = new Set(
@@ -136,166 +144,272 @@ export function SidebarUsageStrip({
   const description = rows
     .map((row) => `${[row.name, row.account].filter(Boolean).join(", ")}: ${rowDescription(row, now, timeZone)}`)
     .join(" ");
-  const summary = summaryOf(rows, now, pinned);
-  const toggle = () =>
-    setOpen((current) => {
-      writeOpen(!current);
-      return !current;
-    });
+  const agents = agentsOf(rows, now, pinned);
+  const open = agents.find((agent) => agent.provider === openProvider);
+  const close = () => setOpenProvider(undefined);
 
   return children({
     line: (
-      <button
-        type="button"
-        className="usage-strip-toggle"
-        aria-label="Plan limits"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        aria-describedby={descriptionId}
-        data-tooltip={open ? undefined : summaryTooltip(summary, now)}
-        onClick={toggle}
-      >
+      <fieldset className="usage-rings" aria-label="Plan limits" aria-describedby={descriptionId}>
         <span id={descriptionId} className="sr-only">
           {description}
         </span>
-        <Summary summary={summary} now={now} />
-        <Icon name="chevronUp" size={12} className="usage-strip-chevron" aria-hidden="true" />
-      </button>
+        {agents.map((agent) => (
+          <UsageRing
+            key={agent.provider}
+            agent={agent}
+            now={now}
+            open={agent.provider === openProvider}
+            cardId={cardId}
+            onToggle={() => setOpenProvider((current) => (current === agent.provider ? undefined : agent.provider))}
+          />
+        ))}
+      </fieldset>
     ),
     panel: open ? (
-      <div id={listId} className="sidebar-usage-strip">
-        <span className="usage-strip-head" aria-hidden="true">
-          Plan limits
-        </span>
-        <div className="usage-strip-list">
-          {rows.map((row) => (
-            <LoginRow key={row.key} row={row} now={now} timeZone={timeZone} />
-          ))}
-        </div>
-        <div className="usage-strip-links">
-          {onOpenUsage ? (
-            <button type="button" className="usage-strip-settings" onClick={onOpenUsage}>
-              Usage and cost
-            </button>
-          ) : null}
-          <button type="button" className="usage-strip-settings" onClick={onOpenSettings}>
-            Choose agents
-          </button>
-        </div>
-      </div>
+      <UsageCard
+        id={cardId}
+        agent={open}
+        now={now}
+        timeZone={timeZone}
+        onClose={close}
+        onOpenSettings={() => {
+          close();
+          onOpenSettings();
+        }}
+        onOpenUsage={
+          onOpenUsage
+            ? () => {
+                close();
+                onOpenUsage();
+              }
+            : undefined
+        }
+      />
     ) : undefined,
   });
 }
 
-type SummaryPick = {
-  row: Row;
+/** One agent on the foot: its logins, and the limit that will stop it first. */
+type Agent = {
+  provider: string;
+  name: string;
+  rows: Row[];
+  /** The fullest limit across its logins whose reset has not passed. */
   window: PlanLimitWindow | undefined;
-  /** The weekly window beside the 5-hour one, for a pinned or selected agent that has both. */
-  weekly?: PlanLimitWindow | undefined;
+  /**
+   * The rings around its mark: the weekly limit outside and the 5-hour one inside when the plan has them,
+   * one ring when it has only one, and the fullest limit alone when it has neither (a daily or monthly plan).
+   */
+  circles: PlanLimitWindow[];
+  current: boolean;
+  stale: boolean;
 };
 
-/**
- * The folded line: the agent's mark, one limit's circle and share, and the time until it resets. No
- * words, so it fits the narrowest sidebar; the tooltip and the description name the limit.
- */
-function Summary({ summary: { row, window, weekly }, now }: { summary: SummaryPick; now: number }) {
-  const used = window ? Math.min(100, Math.max(0, window.usedPercent)) : 0;
+/** The pinned agent first, then the selected one, then the rest in the order the runtime lists them. */
+function agentsOf(rows: readonly Row[], now: number, pinned: string | undefined): Agent[] {
+  const byProvider = new Map<string, Row[]>();
+  for (const row of rows) byProvider.set(row.reading.provider, [...(byProvider.get(row.reading.provider) ?? []), row]);
+  const agents = [...byProvider].map(([provider, own]): Agent => {
+    let window: PlanLimitWindow | undefined;
+    for (const row of own) {
+      for (const entry of row.windows) {
+        if (resetText(entry, now).passed) continue;
+        if (!window || entry.usedPercent > window.usedPercent) window = entry;
+      }
+    }
+    const fullestOf = (minutes: number) => {
+      let best: PlanLimitWindow | undefined;
+      for (const row of own) {
+        for (const entry of row.windows) {
+          if (entry.kind === "spend" || entry.scope || entry.durationMinutes !== minutes) continue;
+          if (resetText(entry, now).passed) continue;
+          if (!best || entry.usedPercent > best.usedPercent) best = entry;
+        }
+      }
+      return best;
+    };
+    // Outer ring first: the weekly limit around the 5-hour one.
+    const plan = [fullestOf(WEEKLY_WINDOW), fullestOf(FIVE_HOUR_WINDOW)].filter(
+      (entry): entry is PlanLimitWindow => entry !== undefined,
+    );
+    return {
+      provider,
+      name: (own[0] as Row).name,
+      rows: own,
+      window,
+      circles: plan.length > 0 ? plan : window ? [window] : [],
+      current: own.some((row) => row.current),
+      stale: own.every((row) => row.reading.state !== "ok"),
+    };
+  });
+  const rank = (agent: Agent) => (agent.provider === pinned ? 0 : agent.current ? 1 : 2);
+  return agents.sort((left, right) => rank(left) - rank(right));
+}
+
+/** One ring alone, or the outer and inner of two. */
+const RING_RADII: Record<number, number[]> = { 1: [13], 2: [14.5, 10.75] };
+
+/** The agent's mark inside its rings: the weekly limit outside, the 5-hour one inside, each filled by its share. */
+function UsageRing({
+  agent,
+  now,
+  open,
+  cardId,
+  onToggle,
+}: {
+  agent: Agent;
+  now: number;
+  open: boolean;
+  cardId: string;
+  onToggle(): void;
+}) {
+  const used = agent.window ? Math.min(100, Math.max(0, agent.window.usedPercent)) : 0;
+  const radii = RING_RADII[Math.max(1, agent.circles.length)] ?? [13];
+  const circles = agent.circles.length > 0 ? agent.circles : [undefined];
+  return (
+    <button
+      type="button"
+      className={`usage-ring${agent.stale ? " is-stale" : tone(used)}${agent.current ? " is-current" : ""}${circles.length > 1 ? " is-double" : ""}`}
+      aria-label={`${agent.name} plan limits`}
+      aria-expanded={open}
+      aria-controls={open ? cardId : undefined}
+      data-tooltip={open ? undefined : ringTooltip(agent, now)}
+      onClick={onToggle}
+    >
+      <svg className="usage-ring-track" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        {circles.map((window, index) => {
+          const radius = radii[index] ?? 13;
+          const length = 2 * Math.PI * radius;
+          const share = window ? Math.min(100, Math.max(0, window.usedPercent)) : 0;
+          return (
+            <g key={window ? windowKey(window) : "none"} className={`usage-ring-circle${tone(share)}`}>
+              <circle className="usage-ring-off" cx="16" cy="16" r={radius} />
+              <circle
+                className="usage-ring-fill"
+                cx="16"
+                cy="16"
+                r={radius}
+                strokeDasharray={`${(share / 100) * length} ${length}`}
+                transform="rotate(-90 16 16)"
+              />
+            </g>
+          );
+        })}
+      </svg>
+      <span className="usage-ring-mark" aria-hidden="true">
+        <ProviderMark provider={agent.provider} size={circles.length > 1 ? 10 : 12} />
+      </span>
+      {used >= 100 || agent.stale ? <span className="usage-ring-alert" aria-hidden="true" /> : null}
+    </button>
+  );
+}
+
+/** The rings in words: "Codex: 5-hour limit 34% used, resets in 47m; weekly limit 12% used, resets in 2d 21h". */
+function ringTooltip(agent: Agent, now: number): string {
+  if (agent.circles.length === 0) {
+    const state = agent.rows[0]?.reading.state;
+    return state && state !== "ok" ? `${agent.name}: ${stateText[state]}` : agent.name;
+  }
+  const say = (window: PlanLimitWindow) => {
+    const limit = [windowName(window), "limit"].filter(Boolean).join(" ");
+    const resetIn = formatResetIn(window.resetsAt, now);
+    return `${limit} ${formatPercent(window.usedPercent)} used${resetIn ? `, resets in ${resetIn}` : ""}`;
+  };
+  return `${agent.name}: ${[...agent.circles]
+    .sort((left, right) => (left.durationMinutes ?? 0) - (right.durationMinutes ?? 0))
+    .map(say)
+    .join("; ")}`;
+}
+
+/** A ring's card: the fullest limit large, then each login with every limit and its reset. */
+function UsageCard({
+  id,
+  agent,
+  now,
+  timeZone,
+  onClose,
+  onOpenSettings,
+  onOpenUsage,
+}: {
+  id: string;
+  agent: Agent;
+  now: number;
+  timeZone: string | undefined;
+  onClose(): void;
+  onOpenSettings(): void;
+  onOpenUsage: (() => void) | undefined;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeRef.current();
+    };
+    const onDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || ref.current?.contains(target)) return;
+      // The rings open and close the card themselves.
+      if (target instanceof Element && target.closest(".usage-ring")) return;
+      closeRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+    };
+  }, []);
+  const used = agent.window ? Math.min(100, Math.max(0, agent.window.usedPercent)) : 0;
+  const name = agent.window ? windowName(agent.window) : undefined;
+  return (
+    <div id={id} ref={ref} className="sidebar-usage-strip usage-card" role="dialog" aria-label={`${agent.name} usage`}>
+      <div className="usage-card-hd">
+        <span className="usage-card-mark" aria-hidden="true">
+          <ProviderMark provider={agent.provider} size={14} />
+        </span>
+        <span className="usage-strip-head">{agent.name}</span>
+        <button type="button" className="usage-card-close" aria-label="Close" onClick={onClose}>
+          <Icon name="x" size={13} />
+        </button>
+      </div>
+      {agent.window ? (
+        <div className="usage-card-lead">
+          <span className={`usage-strip-big${agent.stale ? "" : tone(used)}`} aria-hidden="true">
+            {formatPercent(used)}
+            <small>{name ? `of the ${name} limit` : "of the limit"}</small>
+          </span>
+          <TickBar percent={used} stale={agent.stale} />
+        </div>
+      ) : null}
+      <div className="usage-strip-list">
+        {agent.rows.map((row) => (
+          <LoginRow key={row.key} row={row} now={now} timeZone={timeZone} />
+        ))}
+      </div>
+      <div className="usage-strip-links">
+        {onOpenUsage ? (
+          <button type="button" className="usage-strip-settings is-primary" onClick={onOpenUsage}>
+            Usage and cost
+          </button>
+        ) : null}
+        <button type="button" className="usage-strip-settings" onClick={onOpenSettings}>
+          Choose agents
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** How full the limit is, as a segmented tick bar: green, amber from the warning share, red when spent. */
+export function TickBar({ percent, stale = false }: { percent: number; stale?: boolean }) {
   return (
     <span
-      className={`usage-strip-summary${row.reading.state === "ok" ? "" : " is-stale"}${window && !weekly ? tone(used) : ""}${weekly ? " is-dual" : ""}`}
-      aria-hidden="true"
-    >
-      <ProviderMark provider={row.reading.provider} size={13} />
-      {window ? (
-        <>
-          <SummaryWindow window={window} now={now} label={weekly ? "5h" : undefined} />
-          {weekly ? <SummaryWindow window={weekly} now={now} label="wk" /> : null}
-          {/* Only the Project rail style shows this. Elsewhere the line is too tight for it. */}
-          <span className="usage-strip-bar">
-            <span style={{ width: `${used}%` }} />
-          </span>
-        </>
-      ) : row.reading.state === "ok" ? null : (
-        <Icon name="alert" size={12} className="usage-strip-state" />
-      )}
-    </span>
+      className={`usage-strip-bar zli-ticks zli-ticks-sm${stale ? " is-stale" : tone(percent)}`}
+      style={{ "--p": `${percent}%` } as CSSProperties}
+    />
   );
-}
-
-/** One limit on the folded line: "5h ◔ 40% · 3h". The label shows only when two limits share the line. */
-function SummaryWindow({ window, now, label }: { window: PlanLimitWindow; now: number; label: string | undefined }) {
-  const used = Math.min(100, Math.max(0, window.usedPercent));
-  const resetIn = formatResetIn(window.resetsAt, now);
-  const short = resetIn?.split(" ")[0] ?? resetIn;
-  return (
-    <span className={`usage-strip-summary-window${tone(used)}`}>
-      {label ? <span className="usage-strip-summary-label">{label}</span> : null}
-      <LimitRing percent={used} />
-      <span className="usage-strip-window-percent">{formatPercent(used)}</span>
-      {resetIn && short ? (
-        <span className="usage-strip-summary-reset">
-          {/* A narrow sidebar gets the largest unit, "2h"; a wide one says it in full. Two limits keep it short. */}
-          <ResetTime long={label ? short : `Resets in ${resetIn}`} short={short} />
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * The pinned agent's logins when it has any on the card, otherwise every login. Among them, the
- * selected agent's login when it has numbers, otherwise the one closest to its limit.
- *
- * Within a login, the fullest window whose reset has not passed, since that is the one that stops the
- * agent. A pinned or selected agent shows its 5-hour window instead when it has one: that is the
- * number people watch while they work, and the weekly one moves too slowly to tell them much.
- */
-function summaryOf(rows: readonly Row[], now: number, pinned: string | undefined): SummaryPick {
-  const own = pinned ? rows.filter((row) => row.reading.provider === pinned) : [];
-  const pool = own.length > 0 ? own : rows;
-  const live = (row: Row) => row.windows.filter((window) => !resetText(window, now).passed);
-  const fullest = (row: Row) =>
-    live(row).reduce<PlanLimitWindow | undefined>(
-      (best, window) => (!best || window.usedPercent > best.usedPercent ? window : best),
-      undefined,
-    );
-  const fiveHourOrFullest = (row: Row) => {
-    const fiveHour = live(row).filter(
-      (window) => window.kind !== "spend" && window.durationMinutes === FIVE_HOUR_WINDOW,
-    );
-    return fiveHour.find((window) => !window.scope) ?? fiveHour[0] ?? fullest(row);
-  };
-  // Beside a 5-hour window, the plan's own weekly one, so a pinned agent shows both at a glance.
-  const withWeekly = (row: Row): SummaryPick => {
-    const window = fiveHourOrFullest(row);
-    const weekly =
-      window?.durationMinutes === FIVE_HOUR_WINDOW
-        ? live(row).find((entry) => entry.kind !== "spend" && !entry.scope && entry.durationMinutes === WEEKLY_WINDOW)
-        : undefined;
-    return { row, window, ...(weekly ? { weekly } : {}) };
-  };
-  const current = pool.find((row) => row.current && fullest(row));
-  if (current) return withWeekly(current);
-  const pick = own.length > 0 ? fiveHourOrFullest : fullest;
-  let best: SummaryPick | undefined;
-  for (const row of pool) {
-    const window = pick(row);
-    if (window && (!best?.window || window.usedPercent > best.window.usedPercent)) best = { row, window };
-  }
-  if (best && own.length > 0) return withWeekly(best.row);
-  return best ?? { row: pool[0] as Row, window: undefined };
-}
-
-/** The folded line in words, since it shows none: "Codex, 5-hour limit: 34% used, resets in 47m". */
-function summaryTooltip({ row, window, weekly }: SummaryPick, now: number): string {
-  const who = [row.name, row.account].filter(Boolean).join(", ");
-  if (!window) return row.reading.state === "ok" ? who : `${who}: ${stateText[row.reading.state]}`;
-  const say = (entry: PlanLimitWindow) => {
-    const limit = [windowName(entry), "limit"].filter(Boolean).join(" ");
-    const resetIn = formatResetIn(entry.resetsAt, now);
-    return `${limit}: ${formatPercent(entry.usedPercent)} used${resetIn ? `, resets in ${resetIn}` : ""}`;
-  };
-  return `${who}, ${[window, ...(weekly ? [weekly] : [])].map(say).join("; ")}`;
 }
 
 function LoginRow({ row, now, timeZone }: { row: Row; now: number; timeZone: string | undefined }) {
@@ -411,21 +525,4 @@ function rowDescription(row: Row, now: number, timeZone: string | undefined): st
   });
   const state = row.reading.state === "ok" ? "" : (row.reading.message ?? stateText[row.reading.state]);
   return `${[parts.join("; "), state].filter(Boolean).join(". ")}${row.current ? ", selected agent" : ""}.`;
-}
-
-function readOpen(): boolean {
-  try {
-    return window.localStorage.getItem(OPEN_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writeOpen(open: boolean): void {
-  try {
-    if (open) window.localStorage.setItem(OPEN_KEY, "1");
-    else window.localStorage.removeItem(OPEN_KEY);
-  } catch {
-    // Storage can be full or blocked; the card still folds for this window.
-  }
 }

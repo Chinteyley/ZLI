@@ -1,14 +1,14 @@
-import { expect, test } from "@playwright/test";
 import { rm } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
 
 import {
   captureProcessTree,
   closeApp,
   closeDesktop,
   createGitFixture,
+  type DesktopFixture,
   launchDesktop,
   stopDesktopDaemon,
-  type DesktopFixture,
 } from "./desktop-fixtures.js";
 
 // Two cold Electron launches plus a daemon stop take about a minute on Windows CI runners.

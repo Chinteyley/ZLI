@@ -7,6 +7,7 @@ import {
   launchDesktop,
   openCreateWorktree,
   startTerminal,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 const pids: number[] = [];
@@ -83,9 +84,7 @@ async function startDrawerShell(page: Page, branch: string) {
   const dialog = page.getByRole("dialog", { name: "Create worktree" });
   await dialog.getByLabel("Branch").fill(branch);
   await dialog.getByRole("button", { name: "Create worktree" }).click();
-  const worktree = page.getByRole("button", { name: new RegExp(branch, "iu") }).first();
-  await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-  await worktree.click();
+  await waitForWorktreeReady(page, branch);
 
   const terminalToggle = page.getByRole("button", { name: "Terminal", exact: true });
   if ((await terminalToggle.getAttribute("aria-pressed")) !== "true") await terminalToggle.click();

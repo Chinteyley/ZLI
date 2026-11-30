@@ -11,6 +11,7 @@ import {
   openNewAgentOptions,
   startTerminal,
   togglePanel,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("shrinks the side panel and terminal drawer to fit a smaller window", async () => {
@@ -29,9 +30,7 @@ test("shrinks the side panel and terminal drawer to fit a smaller window", async
     const dialog = page.getByRole("dialog", { name: "Create worktree" });
     await dialog.getByLabel("Branch").fill("fit");
     await dialog.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /fit/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "fit");
     await openNewAgentOptions(page);
     const newAgent = page.getByRole("dialog", { name: "New agent" });
     await newAgent.getByText("Codex", { exact: true }).click();

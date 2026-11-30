@@ -9,6 +9,7 @@ import {
   type DesktopFixture,
   launchDesktop,
   openCreateWorktree,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("keeps the runtime token out of the processes the runtime starts", async () => {
@@ -27,7 +28,7 @@ test("keeps the runtime token out of the processes the runtime starts", async ()
     const dialog = page.getByRole("dialog", { name: "Create worktree" });
     await dialog.getByLabel("Branch").fill("hook-env");
     await dialog.getByRole("button", { name: "Create worktree" }).click();
-    await expect(page.getByRole("button", { name: /hook-env/iu })).toContainText("Ready", { timeout: 30_000 });
+    await waitForWorktreeReady(page, "hook-env");
 
     const names = (await readFile(envDump, "utf8")).split(/\r?\n/u).map((line) => line.split("=", 1)[0]);
     // Shows the hook saw the runtime's own environment, so a missing token is not a missing dump.

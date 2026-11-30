@@ -27,35 +27,38 @@ test("shows a chat's context use, plan limits in the sidebar, and the Usage page
     await expect(page.locator(".chat-log").getByText("Mock response: [usage] summarize the repo")).toBeVisible({
       timeout: 30_000,
     });
-    // The chat's context use is in the computer column's Context card.
-    await expect(page.locator(".ov-context-big").first()).toHaveText(/^7% used/u);
+    // The chat's context use is the composer's ring; clicking it pins its popup with the share in big type.
+    const contextRing = page.getByRole("button", { name: "Context: 7% used", exact: true }).first();
+    await contextRing.click();
+    await expect(page.locator(".context-popup-percent")).toHaveText(/^7% used/u);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".context-popup")).toHaveCount(0);
 
-    // Plan limits show from the start: folded, one line in the footer for the selected agent's login, the Codex
-    // chat at its fullest limit. Settings moves to an icon beside it.
-    const limits = page.getByRole("button", { name: "Plan limits", exact: true });
-    const card = page.locator(".sidebar-usage-strip");
-    await expect(limits).toHaveAttribute("aria-expanded", "false");
-    const line = page.locator(".sidebar-footer .usage-strip-summary");
-    // Each window of the limit, the 5-hour one and the weekly one, with how long until it resets.
-    await expect(line).toContainText("5h34%");
-    await expect(line).toContainText("wk12%");
-    await expect(line.locator(".provider-mark-codex")).toBeVisible();
+    // Plan limits show from the start as a ring per agent in the footer, the selected Codex chat's agent first,
+    // with Settings as an icon beside them.
+    const limits = page.locator(".sidebar-footer").getByRole("group", { name: "Plan limits", exact: true });
+    const firstRing = limits.locator(".usage-ring").first();
+    await expect(firstRing.locator(".provider-mark-codex")).toBeVisible();
+    const codex = limits.getByRole("button", { name: "Codex plan limits", exact: true });
+    await expect(codex).toHaveAttribute("aria-expanded", "false");
+    await expect(codex).toHaveAttribute("data-tooltip", /^Codex: 5-hour limit 34% used/u);
     await expect(page.locator(".sidebar-footer").getByRole("button", { name: "Settings", exact: true })).toHaveText("");
+    const card = page.locator(".usage-card");
     await expect(card).toHaveCount(0);
-    // Unfolded, every agent that reports limits gets a row.
-    await limits.click();
-    await expect(limits).toHaveAttribute("aria-expanded", "true");
-    await expect(card.locator(".usage-strip-row")).toHaveCount(7);
-    await expect(card.locator(".usage-strip-name").first()).toHaveText("Claude Code");
+    // A ring opens that agent's card: each limit with its share and when it resets.
+    await limits.getByRole("button", { name: "Claude Code plan limits", exact: true }).click();
+    await expect(card).toHaveAttribute("aria-label", "Claude Code usage");
+    await expect(card.locator(".usage-strip-name").first()).toContainText("Claude Code");
     await expect(card.locator(".usage-strip-window-label").first()).toHaveText("5h");
     await expect(card.locator(".usage-strip-window-percent").first()).toHaveText("86%");
     // Every circle says when it resets, the same way; a narrow card keeps just the countdown.
     await expect(card.locator(".usage-strip-window-reset").first()).toHaveText(/^Resets in \d+m/u);
     // Choose agents opens Settings on Providers, where the sidebar's usage is set up.
     await card.getByRole("button", { name: "Choose agents" }).click();
+    await expect(card).toHaveCount(0);
     const settings = page.getByRole("dialog", { name: "Settings" });
     await expect(settings.getByRole("tab", { name: "Providers" })).toHaveAttribute("aria-selected", "true");
-    // Pinned there, the line shows that agent's limit instead of the selected chat's.
+    // Pinned there, that agent's ring leads instead of the selected chat's.
     // Settings scrolls to the section as it opens, and a scroll closes an open picker, so open it once it holds.
     const footerAgent = settings.getByRole("button", { name: /^Agent in the footer/u });
     await expect(async () => {
@@ -64,7 +67,7 @@ test("shows a chat's context use, plan limits in the sidebar, and the Usage page
     }).toPass({ timeout: 15_000 });
     await page.keyboard.press("Escape");
     await expect(settings).toHaveCount(0);
-    await expect(line.locator(".provider-mark-cursor-agent")).toBeVisible();
+    await expect(firstRing.locator(".provider-mark-cursor-agent")).toBeVisible();
 
     // Token use and cost have their own page in Settings.
     await page.getByRole("button", { name: "Settings", exact: true }).click();

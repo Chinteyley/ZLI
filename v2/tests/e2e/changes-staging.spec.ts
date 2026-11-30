@@ -11,6 +11,7 @@ import {
   launchDesktop,
   openCreateWorktree,
   togglePanel,
+  waitForWorktreeReady,
 } from "./desktop-fixtures.js";
 
 test("stages a hunk, commits only it, and stashes the rest", async () => {
@@ -24,9 +25,7 @@ test("stages a hunk, commits only it, and stashes the rest", async () => {
     const createWorktree = page.getByRole("dialog", { name: "Create worktree" });
     await createWorktree.getByLabel("Branch").fill("staging");
     await createWorktree.getByRole("button", { name: "Create worktree" }).click();
-    const worktree = page.getByRole("button", { name: /staging/iu }).first();
-    await expect(worktree).toContainText("Ready", { timeout: 30_000 });
-    await worktree.click();
+    await waitForWorktreeReady(page, "staging");
 
     const worktreePath = join(`${repo}-worktrees`, "staging");
     await writeFile(join(worktreePath, "README.md"), "# ZLI integration fixture\n\nStaged on its own.\n", "utf8");
