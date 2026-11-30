@@ -120,8 +120,10 @@ export function TerminalDrawer({
     [dispatch],
   );
 
-  const createTerminal = async () => {
+  /** Starts a shell. With `focus` off it starts beside what is shown, such as a command's output, and leaves that in front. */
+  const createTerminal = async ({ focus = true }: { focus?: boolean } = {}) => {
     if (!worktree || panes.length >= MAX_TERMINALS) return;
+    if (!focus && active) setActiveId(active.terminalId);
     setBusy(true);
     setError(undefined);
     const terminalId = makeCommandId();
@@ -144,7 +146,7 @@ export function TerminalDrawer({
       rows: 24,
       ...(sessionId ? { sessionId } : {}),
     });
-    if (response?.accepted !== false) setActiveId(terminalId);
+    if (focus && response?.accepted !== false) setActiveId(terminalId);
     setBusy(false);
   };
 
@@ -164,7 +166,8 @@ export function TerminalDrawer({
     }
     if (!autoStart) return;
     autoStarted.current = placeKey;
-    void createTerminal();
+    // Beside a command's output, the shell waits in the strip; the output the person opened stays in front.
+    void createTerminal({ focus: panes.length === 0 });
   }, [placeKey, hasPanes, autoStart]);
 
   const seenRequest = useRef(newRequest);
