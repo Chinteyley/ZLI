@@ -8,7 +8,18 @@ import {
   type RuntimeProjection,
   type WorktreeProjection,
 } from "@zli-v2/contracts";
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import type { CodeReference } from "../chat/codeReferences.js";
@@ -755,6 +766,12 @@ function FilesWorkspace({
             Changed{changedCount > 0 ? ` ${changedCount}` : ""}
           </button>
         ) : null}
+        {compact ? (
+          <span className="files-modes-actions">
+            <OpenInButton worktreeId={worktreeId} onError={setOpenInError} />
+            <MenuButton label="More file actions" items={moreItems} />
+          </span>
+        ) : null}
       </div>
       {mode === "search" ? (
         <FileSearchView
@@ -1018,45 +1035,79 @@ function FilesWorkspace({
   // In the right panel the open files are tabs in its strip, so one quiet bar is enough: where the file is, and the
   // few things done most. The rest waits in the ... menu.
   const barPath = browsing ? undefined : activePath;
-  const moreItems = (): MenuItem[] => [
-    { label: "Go to file", icon: "search", shortcut: quickOpenShortcut, run: onQuickOpen },
-    ...(barPath
-      ? [
-          {
-            label: askAgent ? `Ask ${askAgent.name} about this` : "Ask an agent about this",
-            icon: "message" as const,
-            disabled: !askAgent,
-            run: () => askAbout(barPath, true),
-          },
-          ...(activeIsText && !showDiff && viewMode !== "preview"
-            ? [{ label: "Add review note", icon: "squarePen" as const, run: () => startNote(barPath) }]
-            : []),
-        ]
-      : []),
-    {
-      label: "Reload file list",
-      icon: "reload",
-      run: () => {
-        void context.refresh(worktreeId, 0).catch(() => undefined);
-        void checkActiveFile();
+  // A declaration, so the file list's mode row above can hand it to its menu before this line runs.
+  function moreItems(): MenuItem[] {
+    return [
+      { label: "Go to file", icon: "search", shortcut: quickOpenShortcut, run: onQuickOpen },
+      ...(barPath
+        ? [
+            {
+              label: askAgent ? `Ask ${askAgent.name} about this` : "Ask an agent about this",
+              icon: "message" as const,
+              disabled: !askAgent,
+              run: () => askAbout(barPath, true),
+            },
+            ...(activeIsText && !showDiff && viewMode !== "preview"
+              ? [{ label: "Add review note", icon: "squarePen" as const, run: () => startNote(barPath) }]
+              : []),
+          ]
+        : []),
+      {
+        label: "Reload file list",
+        icon: "reload",
+        run: () => {
+          void context?.refresh(worktreeId, 0).catch(() => undefined);
+          void checkActiveFile();
+        },
       },
-    },
-  ];
-  // While the file list shows, its tab says enough: the bar and the foot are for an open file.
+    ];
+  }
+  // One bar at the top: where the open file is, from the worktree's folder down, then what to do with it, opening it
+  // in another app included. It stays while no file is open, so the folder still opens in an editor.
+  const rootName = worktree.path.split(/[\\/]/u).filter(Boolean).pop() ?? worktree.branch;
+  const fileMeta =
+    barPath && active?.status === "ready" && active.file.content !== undefined
+      ? `${languageLabel(barPath)} · ${active.file.lineEnding === "crlf" ? "CRLF" : "LF"}`
+      : undefined;
+  // Each folder on the way to the open file goes back to the list: the worktree's folder at its top, a deeper one
+  // opened to that folder.
+  const browseTo = (folder: string | undefined) => {
+    setMode("tree");
+    if (folder) {
+      setExpanded((current) => {
+        const wanted = [...ancestorDirectories(`${folder}/x`)].filter((entry) => !current.has(entry));
+        return wanted.length === 0 ? current : new Set([...current, ...wanted]);
+      });
+    }
+    showFileList();
+  };
+  const folders = barPath ? (dirName(barPath)?.split("/").filter(Boolean) ?? []) : [];
   const bar = barPath ? (
     <div className="files-bar">
-      <span className="files-crumbs" title={barPath}>
-        {dirName(barPath) ? (
-          <>
-            <span className="files-crumb is-dir">{dirName(barPath)}</span>
+      <nav className="files-crumbs" aria-label="Path" title={[barPath, fileMeta].filter(Boolean).join("\n")}>
+        <button type="button" className="files-crumb is-root" onClick={() => browseTo(undefined)}>
+          {rootName}
+        </button>
+        {folders.map((name, index) => (
+          <Fragment key={folders.slice(0, index + 1).join("/")}>
             <Icon name="chevronRight" size={11} />
-          </>
-        ) : null}
-        <span className="files-crumb is-current">{baseName(barPath)}</span>
-      </span>
+            <button
+              type="button"
+              className="files-crumb is-dir"
+              onClick={() => browseTo(folders.slice(0, index + 1).join("/"))}
+            >
+              {name}
+            </button>
+          </Fragment>
+        ))}
+        <Icon name="chevronRight" size={11} />
+        <span className="files-crumb is-current" aria-current="page">
+          {baseName(barPath)}
+        </span>
+      </nav>
       <LineCounts additions={activeChange?.additions} deletions={activeChange?.deletions} />
       <span className="file-path-spacer" />
-      {active?.status === "ready" && activeIsText && (dirty.has(barPath) || active.saving) ? (
+      {barPath && active?.status === "ready" && activeIsText && (dirty.has(barPath) || active.saving) ? (
         <Button
           variant="primary"
           size="xs"
@@ -1080,22 +1131,10 @@ function FilesWorkspace({
       {viewMode && !showDiff ? (
         <ViewModeTabs mode={viewMode} idBase={viewTabsId} panelId={filePanelId} onChange={changeViewMode} />
       ) : null}
-    </div>
-  ) : null;
-  // The foot: what the file is, then opening it in an editor and the rest of the actions.
-  // Always there in the right panel, so the folder opens in another app even before a file is open.
-  const foot = (
-    <div className="files-foot">
-      {barPath && active?.status === "ready" && active.file.content !== undefined ? (
-        <span className="files-foot-meta">
-          {languageLabel(barPath)} · {active.file.lineEnding === "crlf" ? "CRLF" : "LF"}
-        </span>
-      ) : null}
-      <span className="file-path-spacer" />
       <OpenInButton worktreeId={worktreeId} onError={setOpenInError} />
       <MenuButton label="More file actions" items={moreItems} />
     </div>
-  );
+  ) : null;
 
   return (
     <div className={`tool-pane files-pane${compact ? " is-compact" : ""}`} ref={rootRef}>
@@ -1145,7 +1184,6 @@ function FilesWorkspace({
           </>
         )}
       </div>
-      {compact ? foot : null}
     </div>
   );
 }

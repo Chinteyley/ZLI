@@ -1,40 +1,40 @@
 /* Plugin gallery */
 .plugin-gallery { display: flex; flex-direction: column; gap: var(--zli-space-3); }
 .plugin-gallery-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--zli-space-2); }
-.plugin-gallery-head h3 { margin: 0; color: var(--zli-text); font-size: var(--zli-text-base); font-weight: 600; }
-.plugin-card-publisher { overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.plugin-gallery-head h3 { margin: 0; color: var(--zli-text); font-size: 13px; font-weight: 500; }
+.plugin-card-publisher { overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .plugin-card-unsupported { margin: 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
 .plugin-directory { display: flex; flex-direction: column; gap: var(--zli-space-2-5); }
-.plugin-directory-note { margin: 0; color: var(--zli-amber); font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); }
+.plugin-directory-note { margin: 0; color: var(--zli-amber); font-size: 12px; line-height: var(--zli-leading-normal); }
 .plugin-row .skill-row-title { flex-wrap: wrap; }
 .plugin-row-actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-1); }
-.plugin-warning { margin: 0; font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); }
+.plugin-warning { margin: 0; font-size: 12px; line-height: var(--zli-leading-normal); }
 .plugin-legend { display: flex; align-items: center; gap: var(--zli-space-1-5); }
 
 /* Install, opened inside the card: what the plugin adds, where it comes from, then Install. */
 .plugin-install { display: flex; flex-direction: column; gap: var(--zli-space-3); padding-top: var(--zli-space-3); border-top: 1px solid var(--zli-border); animation: connector-panel-in var(--zli-duration-enter) var(--zli-ease); }
 .plugin-install .mcp-editor-actions { padding-top: var(--zli-space-1); }
-.plugin-install-loading { margin: 0; color: var(--zli-muted); font-size: var(--zli-text-sm); }
+.plugin-install-loading { margin: 0; color: var(--zli-muted); font-size: 12px; }
 .plugin-candidates { gap: var(--zli-space-2); }
 .plugin-candidates > legend { display: flex; width: 100%; margin-bottom: var(--zli-space-2); }
 .plugin-legend-text { min-width: 0; overflow: hidden; color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-xs); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.skill-candidate.plugin-candidate { padding: var(--zli-space-3); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); background: var(--zli-surface); transition: border-color var(--zli-duration-fast) var(--zli-ease); }
-.skill-candidate.plugin-candidate + .plugin-candidate { border-top: 1px solid var(--zli-border); }
-label.plugin-candidate:hover { border-color: var(--zli-border-strong); }
-label.plugin-candidate.is-checked { border-color: var(--zli-accent-edge); }
+.skill-candidate.plugin-candidate { padding: 12px; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); transition: box-shadow var(--zli-duration-fast) var(--zli-ease); }
+.skill-candidate.plugin-candidate + .plugin-candidate { border-top: 0; }
+label.plugin-candidate:hover { box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-border-strong); }
+label.plugin-candidate.is-checked { box-shadow: var(--zli-shadow-block), 0 0 0 1.5px var(--zli-text); }
 .plugin-candidate.is-single { cursor: default; }
 .plugin-candidate .mcp-row-copy { gap: var(--zli-space-1-5); }
-.plugin-parts { display: flex; flex-direction: column; margin: var(--zli-space-1) 0 0; padding: var(--zli-space-1) var(--zli-space-3); border-radius: var(--zli-radius-sm); background: var(--zli-well); list-style: none; }
-.plugin-parts-summary { margin: var(--zli-space-1-5) 0 0; color: var(--zli-muted); font-size: var(--zli-text-xs); }
-.plugin-part { display: grid; grid-template-columns: 20px 104px minmax(0, 1fr); align-items: baseline; gap: var(--zli-space-2); padding: var(--zli-space-1-5) 0; font-size: var(--zli-text-sm); }
+.plugin-parts { display: flex; flex-direction: column; margin: var(--zli-space-1) 0 0; padding: var(--zli-space-1) var(--zli-space-3); border-radius: 8px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); list-style: none; }
+.plugin-parts-summary { margin: var(--zli-space-1-5) 0 0; color: var(--zli-muted); font-family: var(--zli-mono); font-size: 11px; }
+.plugin-part { display: grid; grid-template-columns: 20px 104px minmax(0, 1fr); align-items: baseline; gap: var(--zli-space-2); padding: var(--zli-space-1-5) 0; font-size: 12px; }
 .plugin-part + .plugin-part { border-top: 1px solid var(--zli-border); }
 .plugin-part-icon { display: inline-flex; align-self: center; color: var(--zli-dim); }
 .plugin-part-label { color: var(--zli-text); font-weight: 500; white-space: nowrap; }
 .plugin-part-names { display: flex; min-width: 0; flex-direction: column; gap: 2px; color: var(--zli-muted); overflow-wrap: anywhere; }
 .plugin-candidate-meta { color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
-.plugin-trust { display: flex; align-items: flex-start; gap: var(--zli-space-1-5); margin: 0; color: var(--zli-dim); font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); }
+.plugin-trust { display: flex; align-items: flex-start; gap: var(--zli-space-1-5); margin: 0; color: var(--zli-dim); font-size: 12px; line-height: var(--zli-leading-normal); }
 .plugin-trust svg, .plugin-warning svg { flex: 0 0 auto; margin-top: 3px; }
-.plugin-warning { display: flex; align-items: flex-start; gap: var(--zli-space-1-5); padding: var(--zli-space-2) var(--zli-space-3); border-radius: var(--zli-radius-sm); background: var(--zli-amber-soft); box-shadow: inset 0 0 0 1px var(--zli-amber-line); color: var(--zli-amber-ink); }
+.plugin-warning { display: flex; align-items: flex-start; gap: var(--zli-space-1-5); padding: 8px 12px; border-radius: 10px; background: var(--zli-amber-soft); box-shadow: inset 0 0 0 1px var(--zli-amber-line); color: var(--zli-amber-ink); }
 @media (prefers-reduced-motion: reduce) { .plugin-install { animation: none; } }
 /* Share my setup */
 .plugin-export-list { display: flex; min-width: 0; flex-direction: column; margin: 0; padding: 0; border: 0; }
@@ -43,14 +43,14 @@ label.plugin-candidate.is-checked { border-color: var(--zli-accent-edge); }
 .plugin-folder-field { display: flex; align-items: flex-end; gap: var(--zli-space-1-5); }
 .plugin-folder-field > .field { min-width: 0; flex: 1; }
 .plugin-folder-hint { margin-top: calc(-1 * var(--zli-space-2)); }
-.plugin-export-saved { display: flex; align-items: center; gap: var(--zli-space-2); margin: 0; color: var(--zli-green); font-size: var(--zli-text-sm); overflow-wrap: anywhere; }
+.plugin-export-saved { display: flex; align-items: center; gap: var(--zli-space-2); margin: 0; color: var(--zli-green); font-size: 12px; overflow-wrap: anywhere; }
 
 /* Action confirm */
 .plugin-action-confirm { gap: var(--zli-space-2-5); }
-.plugin-action-source { display: flex; align-items: center; gap: var(--zli-space-1-5); color: var(--zli-muted); font-size: var(--zli-text-sm); }
+.plugin-action-source { display: flex; align-items: center; gap: var(--zli-space-1-5); color: var(--zli-muted); font-size: 12px; }
 .plugin-action-command {
-  max-height: 200px; margin: 0; padding: var(--zli-space-2) var(--zli-space-3); overflow: auto;
-  border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); background: var(--zli-well);
+  max-height: 200px; margin: 0; padding: 10px 12px; overflow: auto;
+  border: 0; border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border);
 }
-.plugin-action-command code { color: var(--zli-text); font-family: var(--zli-mono); font-size: var(--zli-text-sm); overflow-wrap: anywhere; white-space: pre-wrap; }
+.plugin-action-command code { color: var(--zli-text); font-family: var(--zli-mono); font-size: 11.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .check-field.plugin-remember input { accent-color: var(--zli-accent); }

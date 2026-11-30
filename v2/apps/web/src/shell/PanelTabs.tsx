@@ -293,7 +293,10 @@ export function PanelStart({ items }: { items: readonly LauncherItem[] }) {
         item.run();
       }}
     >
-      <h3 className="panel-start-title">Open a panel</h3>
+      <header className="panel-start-top">
+        <h3 className="panel-start-title">Open a panel</h3>
+        <p className="panel-start-hint">Pick one, or press its key.</p>
+      </header>
       <ul className="panel-start-grid">
         {items.map((item) => {
           const key = panelHotkey(item.id);
@@ -308,12 +311,15 @@ export function PanelStart({ items }: { items: readonly LauncherItem[] }) {
               >
                 <span className="panel-start-head">
                   <span className="panel-start-icon" aria-hidden="true">
-                    <Icon name={item.icon} size={15} />
+                    <Icon name={item.icon} size={16} />
                   </span>
-                  <span className="panel-start-name">{item.label}</span>
                   {key ? <kbd className="panel-start-key">{key}</kbd> : null}
                 </span>
-                <span className="panel-start-detail">{live ? live.text : item.detail}</span>
+                <span className="panel-start-name">{item.label}</span>
+                <span className="panel-start-detail">
+                  {live ? <span className="panel-start-dot" aria-hidden="true" /> : null}
+                  {live ? live.text : item.detail}
+                </span>
               </button>
             </li>
           );

@@ -5,9 +5,10 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  border: 1px solid var(--zli-border-strong);
-  border-radius: var(--zli-radius-md);
+  border: 0;
+  border-radius: 8px;
   background: var(--zli-raised);
+  box-shadow: inset 0 0 0 1px var(--zli-border);
   color: var(--zli-text);
   line-height: 1;
 }
@@ -19,7 +20,7 @@
 }
 
 .connector-logo-letter {
-  border-color: transparent;
+  box-shadow: none;
   color: #ffffff;
   font-weight: 500;
   user-select: none;
@@ -30,50 +31,50 @@
 .connector-toolbar .input { flex: 1; min-width: 0; }
 .connector-filters { display: flex; flex-wrap: wrap; gap: var(--zli-space-1-5); }
 .connector-chip {
-  padding: 3px var(--zli-space-2-5);
-  border: 1px solid var(--zli-border);
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: var(--zli-raised);
+  box-shadow: inset 0 0 0 1px var(--zli-border);
   color: var(--zli-muted);
   font: inherit;
-  font-size: var(--zli-text-xs);
+  font-size: 12px;
   cursor: default;
 }
-.connector-chip:hover { border-color: var(--zli-border-strong); color: var(--zli-text); }
-.connector-chip[aria-pressed="true"] { border-color: var(--zli-border-strong); background: var(--zli-active); color: var(--zli-text); }
+.connector-chip:hover { color: var(--zli-text); }
+.connector-chip[aria-pressed="true"] { background: var(--zli-primary); box-shadow: none; color: var(--zli-primary-ink); }
 .connector-group { display: flex; flex-direction: column; gap: var(--zli-space-2); }
 .connector-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--zli-space-2-5);
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 /*
- * Cards sit one step above the island, like the setting lists, and catch the raised top highlight.
- * A card opens across the whole row when it holds a form or a sign-in, so the work stays where it started.
+ * Cards are white blocks in the group's well. A card opens across the whole row when it holds a form or a
+ * sign-in, so the work stays where it started.
  */
 .connector-card {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: var(--zli-space-2-5);
-  padding: var(--zli-space-3) var(--zli-space-3) var(--zli-space-2-5);
-  border: 1px solid var(--zli-border);
-  border-radius: var(--zli-radius-lg);
-  background: color-mix(in srgb, var(--zli-raised) 55%, var(--zli-surface));
-  box-shadow: var(--zli-highlight);
-  transition: border-color var(--zli-duration-fast) var(--zli-ease), background-color var(--zli-duration-fast) var(--zli-ease);
+  padding: 12px 12px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--zli-card);
+  box-shadow: var(--zli-shadow-block);
+  transition: box-shadow var(--zli-duration-fast) var(--zli-ease);
 }
-.connector-card:hover { border-color: var(--zli-border-strong); background: color-mix(in srgb, var(--zli-raised) 85%, var(--zli-surface)); }
-.connector-card.is-open { grid-column: 1 / -1; border-color: var(--zli-border-hover); background: var(--zli-raised); }
-.connector-card[data-state="connected"] { border-color: color-mix(in oklab, var(--zli-green) 26%, var(--zli-border)); }
-.connector-card[data-state="pending"] { border-color: var(--zli-accent-edge); }
+.connector-card:hover { box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-border-strong); }
+.connector-card.is-open { grid-column: 1 / -1; box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-border-strong); }
 .connector-card-head { display: flex; align-items: center; gap: var(--zli-space-2-5); }
 .connector-card-titles { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
-.connector-card-titles strong { overflow: hidden; color: var(--zli-text); font-size: var(--zli-text-base); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
-.connector-card-cost { overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
+.connector-card-titles strong { overflow: hidden; color: var(--zli-text); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.connector-card-cost { overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .connector-home {
   display: inline-flex;
   align-self: flex-start;
@@ -95,29 +96,32 @@
   margin: 0;
   overflow: hidden;
   color: var(--zli-muted);
-  font-size: var(--zli-text-sm);
+  font-size: 12px;
   line-height: var(--zli-leading-normal);
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 .connector-card.is-open .connector-card-desc { display: block; flex: 0 0 auto; }
-.connector-card-needs { margin: 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
-.connector-card-foot { display: flex; min-height: 28px; align-items: center; gap: var(--zli-space-1-5); padding-top: var(--zli-space-2-5); border-top: 1px solid var(--zli-border); }
+.connector-card-needs { margin: 0; color: var(--zli-dim); font-size: 11.5px; line-height: var(--zli-leading-normal); }
+.connector-card-foot { display: flex; min-height: 28px; align-items: center; gap: var(--zli-space-1-5); padding-top: 10px; border-top: 1px solid var(--zli-border); }
 .connector-spacer { flex: 1; }
-.connector-status { display: inline-flex; min-width: 0; align-items: center; gap: var(--zli-space-1-5); overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.connector-status.is-done { height: var(--zli-control-xs); padding: 0 var(--zli-space-2); border-radius: var(--zli-radius-xs); background: var(--zli-green-soft); color: var(--zli-green-ink); font-weight: 500; }
-.connector-status.is-done svg { color: var(--zli-green); }
-.connector-status.is-pending { color: var(--zli-text); }
+/* State reads as a dot pill: connected green, needs attention or pending amber; plain states stay dim words. */
+.connector-status { display: inline-flex; min-width: 0; align-items: center; gap: 6px; overflow: hidden; color: var(--zli-dim); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.connector-status.is-done, .connector-status.is-warning, .connector-status.is-pending { height: 22px; padding: 0 9px; border-radius: var(--zli-radius-pill); font-weight: 500; }
+.connector-status.is-done::before, .connector-status.is-warning::before, .connector-status.is-pending::before { content: ""; width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: currentColor; }
+.connector-status.is-done svg, .connector-status.is-warning svg { display: none; }
+.connector-status.is-done { background: var(--zli-green-soft); color: var(--zli-green); }
+.connector-status.is-warning, .connector-status.is-pending { background: var(--zli-amber-soft); color: var(--zli-amber); }
 
 /* Sign-in in progress: what to do in the browser, the code when there is one, and a way back out. */
-.connector-signin { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--zli-space-3); padding: var(--zli-space-3); border-radius: var(--zli-radius-md); background: var(--zli-accent-soft); box-shadow: inset 0 0 0 1px var(--zli-accent-edge); animation: connector-panel-in var(--zli-duration-enter) var(--zli-ease); }
-.connector-signin-mark { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: var(--zli-radius-md); background: var(--zli-surface); box-shadow: inset 0 0 0 1px var(--zli-border-strong); }
+.connector-signin { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--zli-space-3); padding: 12px; border-radius: 10px; background: var(--zli-working-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--zli-working) 22%, transparent); animation: connector-panel-in var(--zli-duration-enter) var(--zli-ease); }
+.connector-signin-mark { display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 8px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
 .connector-signin-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
-.connector-signin-title { margin: 0; color: var(--zli-text); font-size: var(--zli-text-base); font-weight: 500; }
-.connector-signin-detail { margin: 0; color: var(--zli-muted); font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); }
+.connector-signin-title { margin: 0; color: var(--zli-text); font-size: 13px; font-weight: 500; }
+.connector-signin-detail { margin: 0; color: var(--zli-muted); font-size: 12px; line-height: var(--zli-leading-normal); }
 .connector-signin-actions { display: flex; align-items: center; gap: var(--zli-space-1-5); }
 .connector-code { margin: var(--zli-space-1-5) 0 0; }
-.connector-code strong { display: inline-flex; height: var(--zli-control-lg); align-items: center; padding: 0 var(--zli-space-3); border-radius: var(--zli-radius-sm); background: var(--zli-well); box-shadow: inset 0 0 0 1px var(--zli-border-strong); color: var(--zli-text); font-family: var(--zli-mono); font-size: var(--zli-text-lg); font-weight: 500; letter-spacing: .12em; user-select: all; }
+.connector-code strong { display: inline-flex; height: var(--zli-control-lg); align-items: center; padding: 0 var(--zli-space-3); border-radius: 8px; background: var(--zli-card); box-shadow: inset 0 0 0 1px var(--zli-border-strong); color: var(--zli-text); font-family: var(--zli-mono); font-size: var(--zli-text-lg); font-weight: 500; letter-spacing: .12em; user-select: all; }
 @keyframes connector-panel-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .connector-signin { animation: none; } }
 @media (max-width: 640px) {
@@ -139,15 +143,15 @@
 .connector-form { display: flex; flex-direction: column; gap: var(--zli-space-3); padding-top: var(--zli-space-3); border-top: 1px solid var(--zli-border); animation: connector-panel-in var(--zli-duration-enter) var(--zli-ease); }
 @media (prefers-reduced-motion: reduce) { .connector-form { animation: none; } }
 .connector-form-actions { display: flex; align-items: center; gap: var(--zli-space-1-5); }
-.connector-card .inline-error { font-size: var(--zli-text-sm); }
+.connector-card .inline-error { font-size: 12px; }
 .mcp-row-actions { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-1); }
 /* Two settings for one server stack in the row's control column, so the row keeps its width. */
 .mcp-row-actions.is-stacked { flex-direction: column; align-items: stretch; }
-.mcp-row-signin { color: var(--zli-dim); font-size: var(--zli-text-xs); white-space: nowrap; }
+.mcp-row-signin { color: var(--zli-dim); font-size: 11.5px; white-space: nowrap; }
 .mcp-row-signin.is-signed-in { color: var(--zli-green); }
 .mcp-row-signin.is-expired, .connector-status.is-warning { color: var(--zli-amber); }
 .connector-card-meta { display: flex; min-height: 20px; align-items: center; gap: var(--zli-space-1-5); }
-.connector-health { color: var(--zli-dim); font-size: var(--zli-text-xs); white-space: nowrap; }
+.connector-health { color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; white-space: nowrap; }
 .connector-card-meta .connector-link:disabled { color: var(--zli-dim); cursor: default; text-decoration: none; }
 .connector-card-meta .spinner { width: 10px; height: 10px; flex-basis: 10px; }
 .mcp-projects-picker { position: relative; display: inline-flex; }
@@ -155,10 +159,10 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 20px;
-  padding: 0 var(--zli-space-1-5);
+  height: 22px;
+  padding: 0 8px;
   border: 1px solid var(--zli-border);
-  border-radius: var(--zli-radius-sm);
+  border-radius: var(--zli-radius-pill);
   background: transparent;
   color: var(--zli-muted);
   font: inherit;
@@ -177,21 +181,23 @@
   flex-direction: column;
   gap: var(--zli-space-1);
   padding: var(--zli-space-2) var(--zli-space-2-5);
-  border-radius: var(--zli-radius-md);
-  background: var(--zli-overlay);
-  box-shadow: var(--zli-shadow-pop);
+  border-radius: 12px;
+  background: var(--zli-glass, var(--zli-overlay));
+  box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge, transparent);
+  -webkit-backdrop-filter: blur(var(--zli-blur, 18px)) saturate(1.4);
+  backdrop-filter: blur(var(--zli-blur, 18px)) saturate(1.4);
 }
 .mcp-projects-popover .mcp-project-list { padding-left: 0; }
 .mcp-projects-note { margin: var(--zli-space-1) 0 0; color: var(--zli-dim); font-size: var(--zli-text-2xs); line-height: var(--zli-leading-normal); }
 
 /* What Integrations keeps safe, at the top of Installed: one quiet line each, colour only in the marks. */
-.mcp-safety { display: flex; flex-direction: column; gap: var(--zli-space-2); margin: 0; padding: var(--zli-space-3) var(--zli-space-3-5, 14px); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-raised); list-style: none; }
-.mcp-safety > li { display: flex; align-items: flex-start; gap: var(--zli-space-2); color: var(--zli-muted); font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); }
+.mcp-safety { display: flex; flex-direction: column; gap: var(--zli-space-2); margin: 0; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); list-style: none; }
+.mcp-safety > li { display: flex; align-items: flex-start; gap: var(--zli-space-2); color: var(--zli-muted); font-size: 12px; line-height: var(--zli-leading-normal); }
 .mcp-safety > li > svg { flex: 0 0 auto; margin-top: 3px; color: var(--zli-dim); }
 .mcp-safety > li.is-ok > svg { color: var(--zli-green); }
 .mcp-safety > li.is-warning > svg { color: var(--zli-amber); }
 /* Before a command server is added: it runs with your access. */
-.mcp-trust { display: flex; align-items: flex-start; gap: var(--zli-space-2); margin: 0; color: var(--zli-muted); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
+.mcp-trust { display: flex; align-items: flex-start; gap: var(--zli-space-2); margin: 0; color: var(--zli-muted); font-size: 11.5px; line-height: var(--zli-leading-normal); }
 .mcp-trust > svg { flex: 0 0 auto; margin-top: 2px; color: var(--zli-amber); }
 /* Keys and header values show as dots until asked. */
 .textarea.is-masked { -webkit-text-security: disc; }

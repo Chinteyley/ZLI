@@ -4,7 +4,7 @@ import { checksSummary } from "../chat/ChatExtras.js";
 import { sumUsage } from "../usage/usage.js";
 
 /** The cards of the chat's computer column, in the order they stack. */
-export type OverviewCardId = "environment" | "running" | "changes" | "checks" | "context" | "mcps";
+export type OverviewCardId = "environment" | "running" | "changes" | "checks" | "mcps";
 
 const COLLAPSED_KEY = "zli.overview.collapsed";
 
