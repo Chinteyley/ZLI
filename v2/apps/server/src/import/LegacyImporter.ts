@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import { CommandId, ProjectId, WorktreeId, type LegacyImportPreview, type RuntimeCommand } from "@zli-v2/contracts";
+import { CommandId, type LegacyImportPreview, ProjectId, type RuntimeCommand, WorktreeId } from "@zli-v2/contracts";
 
 import type { Engine } from "../orchestration/Engine.js";
 

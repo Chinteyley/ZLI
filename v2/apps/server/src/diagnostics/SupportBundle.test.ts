@@ -1,10 +1,8 @@
 import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
-
-import { describe, expect, it } from "vitest";
-
 import type { RuntimeEventEnvelope, RuntimeProjection } from "@zli-v2/contracts";
+import { describe, expect, it } from "vitest";
 
 import { buildSupportEntries, createSupportBundle } from "./SupportBundle.js";
 

@@ -4,9 +4,9 @@ import { dirname, join } from "node:path";
 
 import { McpServerList } from "@zli-v2/contracts";
 import { afterEach, describe, expect, it } from "vitest";
-
-import type { McpProbe } from "./McpProbe.js";
+import { SecretBox } from "../secrets/SecretBox.js";
 import type { ConnectedApps } from "./ConnectedApps.js";
+import type { McpProbe } from "./McpProbe.js";
 import {
   CONNECT_HEADERS_ENV,
   liftSecretEnv,
@@ -16,9 +16,8 @@ import {
   projectPathKey,
   serverInProject,
 } from "./McpServerStore.js";
-import { SignInBroker, signInEnvName } from "./signIn/SignInBroker.js";
 import { McpSignIns } from "./signIn/McpSignIns.js";
-import { SecretBox } from "../secrets/SecretBox.js";
+import { SignInBroker, signInEnvName } from "./signIn/SignInBroker.js";
 
 const temps: string[] = [];
 afterEach(async () => {

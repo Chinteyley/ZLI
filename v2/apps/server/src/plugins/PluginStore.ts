@@ -26,6 +26,8 @@ import {
   sourceKey,
 } from "../skills/githubSource.js";
 import { isNotFound, replaceFolder, SkillError, writeSkillFiles } from "../skills/skillFolders.js";
+import { exportPlugin, type PluginExportRequest, type PluginExportSources } from "./exportPlugin.js";
+import { PluginDirectory } from "./pluginDirectory.js";
 import {
   componentsOf,
   MAX_PLUGIN_BYTES,
@@ -38,8 +40,6 @@ import {
   scanPlugins,
 } from "./pluginPackage.js";
 import { environmentReads, type PluginContext, pluginServerConfig, substitute } from "./pluginRuntime.js";
-import { exportPlugin, type PluginExportRequest, type PluginExportSources } from "./exportPlugin.js";
-import { PluginDirectory } from "./pluginDirectory.js";
 
 type StoredPlugin = {
   enabled: boolean;

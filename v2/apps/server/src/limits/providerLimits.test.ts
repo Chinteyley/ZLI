@@ -1,9 +1,8 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, normalize } from "node:path";
-
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-
 import { readCursorLimits } from "./cursorLimits.js";
 import {
   findGeminiOAuthClient,
@@ -14,9 +13,8 @@ import {
   readGeminiLimits,
 } from "./geminiLimits.js";
 import { kimiEndpoint, readKimiLimits } from "./kimiLimits.js";
-import { DatabaseSync } from "node:sqlite";
 
-import { openCodeCredentials, type OpenCodeLimitDeps, readOpenCodeLimits } from "./openCodeLimits.js";
+import { type OpenCodeLimitDeps, openCodeCredentials, readOpenCodeLimits } from "./openCodeLimits.js";
 
 const NOW = Date.parse("2026-01-10T12:00:00.000Z");
 
