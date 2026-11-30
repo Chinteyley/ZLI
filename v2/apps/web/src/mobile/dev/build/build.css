@@ -2,7 +2,7 @@
 .mobile-build-log { min-height: 96px; font-family: var(--zli-mono); font-size: var(--zli-text-xs); }
 .mobile-build-actions { display: flex; flex-wrap: wrap; gap: var(--zli-space-1-5); }
 .mobile-build .inline-error { margin: 0; }
-.mobile-build-result { display: flex; flex-direction: column; gap: var(--zli-space-2); padding: var(--zli-space-3); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); background: var(--zli-raised); }
+.mobile-build-result { display: flex; flex-direction: column; gap: var(--zli-space-2); padding: 12px 14px; border: 0; border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-border); }
 .mobile-build-result > .btn-ghost { align-self: flex-start; }
 .mobile-build-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--zli-space-2); }
 .mobile-build-dim { margin: 0; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
