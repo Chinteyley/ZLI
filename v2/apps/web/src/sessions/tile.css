@@ -1,31 +1,35 @@
 /* ---------- Agent grid ---------- */
 .agent-grid-region { display: flex; min-height: min(160px, 50%); flex: 1; flex-direction: column; }
 /* An empty board is still a work surface, so it keeps the island shape the tiles would have. */
-.agent-grid-region:has(> :is(.empty-state, .start-chat)) { border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-surface); }
+.agent-grid-region:has(> :is(.empty-state, .start-chat)) { border-radius: var(--zli-radius-card); background: var(--zli-card); box-shadow: var(--zli-shadow-card); }
 .agent-grid { display: grid; height: 100%; min-height: 0; gap: var(--zli-gutter); overflow-y: auto; }
 /* Drawn like the notices above the workspace; the grid below takes the space that is left. */
-.board-project-notice { margin-bottom: var(--zli-gutter); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); }
+.board-project-notice { margin-bottom: var(--zli-gutter); border: 0; border-radius: var(--zli-radius-card); box-shadow: var(--zli-shadow-card); }
 .board-project-notice + .agent-grid { height: auto; flex: 1; }
+/* Each tile is a white work card on the gray canvas: no border, a soft shadow, the card radius. */
 .agent-tile {
   display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden;
-  border: 1px solid var(--zli-border); border-radius: var(--zli-radius-lg); background: var(--zli-surface);
+  border-radius: var(--zli-radius-card); background: var(--zli-card); box-shadow: var(--zli-shadow-card);
   container-type: inline-size; container-name: tile;
-  transition: border-color var(--zli-duration-base) var(--zli-ease);
+  transition: box-shadow var(--zli-duration-base) var(--zli-ease);
 }
+.app-shell.is-columns .agent-tile, .app-shell.is-columns .agent-grid-region:has(> :is(.empty-state, .start-chat)) { box-shadow: none; }
 .agent-tile.is-tall { grid-row: span 2; }
 /* The selected agent is the one place a tile carries the accent: it is where typing goes. */
 /* A quiet hairline edge; the accent marks the active chat only when several share the screen. */
-.agent-grid:has(> .agent-tile + .agent-tile) .agent-tile.is-active { border-color: var(--zli-accent-edge); }
+.agent-grid:has(> .agent-tile + .agent-tile) .agent-tile.is-active { box-shadow: 0 0 0 1px var(--zli-border-hover), var(--zli-shadow-card); }
 .tile-header {
-  display: flex; align-items: center; gap: var(--zli-space-2); height: 40px; flex: 0 0 auto; padding: 0 var(--zli-space-1-5) 0 var(--zli-space-3);
+  display: flex; align-items: center; gap: 10px; height: 46px; flex: 0 0 auto; padding: 0 var(--zli-space-2-5) 0 18px;
 }
 .tile-mark { display: inline-grid; place-items: center; width: 16px; height: 16px; flex: 0 0 16px; color: var(--zli-dim); }
 .agent-tile.is-active .tile-mark { color: var(--zli-text); }
-.tile-title { min-width: 40px; flex: 0 1 auto; overflow: hidden; color: var(--zli-muted); font-size: var(--zli-text-base); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.tile-title { min-width: 40px; flex: 0 1 auto; overflow: hidden; color: var(--zli-muted); font-size: var(--zli-text-sm); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .agent-tile.is-active .tile-title { color: var(--zli-text); }
 /* The branch and the run number are quiet text after the title: no chips, no icons, first to give way. */
-.tile-branch { min-width: 0; flex: 0 100 auto; overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.tile-run { flex: 0 0 auto; color: var(--zli-dim); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile-branch { min-width: 0; flex: 0 100 auto; overflow: hidden; color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); text-overflow: ellipsis; white-space: nowrap; }
+.tile-run { flex: 0 0 auto; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Working or waiting on the person: a dot pill after the title. */
+.tile-status { flex: 0 0 auto; }
 /* The one state the header shows: a failed agent, marked by a small red glyph beside its title. */
 .tile-failed { display: inline-grid; flex: 0 0 auto; place-items: center; color: var(--zli-red); }
 .tile-spacer { min-width: var(--zli-space-2); flex: 1; }
@@ -37,12 +41,12 @@
 .tile-terminal { position: relative; display: flex; min-height: 0; flex: 1; flex-direction: column; background: var(--zli-terminal); }
 .tile-ended {
   display: flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2); margin: 0 var(--zli-space-2) var(--zli-space-2); padding: var(--zli-space-1-5) var(--zli-space-1-5) var(--zli-space-1-5) var(--zli-space-3);
-  border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md); background: var(--zli-raised); color: var(--zli-muted); font-size: var(--zli-text-sm);
+  border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); color: var(--zli-muted); font-size: var(--zli-text-xs);
 }
 .tile-ended > svg { color: var(--zli-dim); }
 .tile-ended.is-failed > svg { color: var(--zli-red); }
 .tile-ended-message { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.tile-error { position: absolute; right: var(--zli-space-3); bottom: var(--zli-space-3); left: var(--zli-space-3); display: flex; align-items: flex-start; gap: var(--zli-space-2); margin: 0; padding: var(--zli-space-2) var(--zli-space-3); border: 1px solid var(--zli-red-line); border-radius: var(--zli-radius-md); background: var(--zli-raised); box-shadow: var(--zli-shadow-pop); }
+.tile-error { position: absolute; right: var(--zli-space-3); bottom: var(--zli-space-3); left: var(--zli-space-3); display: flex; align-items: flex-start; gap: var(--zli-space-2); margin: 0; padding: var(--zli-space-2) var(--zli-space-3); border: 0; border-radius: 12px; background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-red-line), var(--zli-shadow-float); font-size: var(--zli-text-xs); }
 .tile-error > svg { margin-top: 2px; }
 
 @container tile (max-width: 560px) {
@@ -53,15 +57,15 @@
 }
 
 /* Environment popover in the tile header. */
-.env-row { display: flex; width: 100%; min-height: var(--zli-control-md); flex: 0 0 auto; align-items: center; gap: var(--zli-space-2-5); padding: var(--zli-space-1) var(--zli-space-2); border: 0; border-radius: var(--zli-radius-sm); background: transparent; color: var(--zli-text); font-size: var(--zli-text-sm); text-align: left; }
+.env-row { display: flex; width: 100%; min-height: var(--zli-control-md); flex: 0 0 auto; align-items: center; gap: var(--zli-space-2-5); padding: var(--zli-space-1) var(--zli-space-2); border: 0; border-radius: 7px; background: transparent; color: var(--zli-text); font-size: var(--zli-text-xs); text-align: left; }
 .env-row > svg { flex: 0 0 auto; color: var(--zli-muted); }
 .env-row.is-action { cursor: default; }
 .env-row.is-action:hover { background: var(--zli-hover); }
 .env-row.is-action:focus-visible { outline: none; background: var(--zli-hover); box-shadow: inset 0 0 0 1px var(--zli-accent-line); }
 .env-row-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
 .env-row-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.env-row-detail { overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-xs); text-overflow: ellipsis; white-space: nowrap; }
-.env-row-end { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-1-5); color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; }
+.env-row-detail { overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); text-overflow: ellipsis; white-space: nowrap; }
+.env-row-end { display: inline-flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-1-5); color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; }
 .env-add { color: var(--zli-green); }
 .env-del { color: var(--zli-red); }
 .env-commit { display: flex; align-items: center; gap: var(--zli-space-1-5); margin-top: var(--zli-space-1); padding: var(--zli-space-2) var(--zli-space-1) 0; border-top: 1px solid var(--zli-border); }
@@ -77,7 +81,7 @@
 /* ---------- Environment card (chat mode) ---------- */
 /* Pinned to the chat's top-right corner as one list of rows: where the agent works, then its Git state.
    The host lets clicks through, so only the card itself takes them. The header's screen button hides it. */
-/* The chat's computer column: the environment card, then the Changes and Context cards, at the tile's right edge
+/* The chat's computer column: one Environment well (where it runs, the branch, the changes), at the tile's right edge
    over the chat, shown whether the right panel is open or not. A tile narrower than 680px opens it as a drawer with
    a close button instead (the tile knows its width and sets .is-overlay). */
 .tile-body { --env-column-width: clamp(264px, 32cqw, 320px); }
@@ -86,26 +90,40 @@
 .env-card-host:not(.is-overlay) .env-card { flex: 0 1 auto; max-height: 100%; pointer-events: auto; }
 .env-card { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: var(--zli-space-2); overflow-y: auto; scrollbar-width: thin; }
 .env-card-host.is-overlay { position: absolute; top: var(--zli-space-2); right: var(--zli-space-2); bottom: var(--zli-space-2); z-index: 4; width: auto; padding: 0; pointer-events: none; }
-.env-card-host.is-overlay .env-card { width: min(320px, calc(100cqw - 2 * var(--zli-space-2))); max-height: 100%; flex: 0 1 auto; padding: var(--zli-space-2); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-xl); background: var(--zli-surface); box-shadow: var(--zli-shadow-pop); pointer-events: auto; animation: env-card-in var(--zli-duration-base) var(--zli-ease) both; }
+.env-card-host.is-overlay .env-card { width: min(320px, calc(100cqw - 2 * var(--zli-space-2))); max-height: 100%; flex: 0 1 auto; padding: var(--zli-space-2); border: 0; border-radius: 16px; background: var(--zli-glass-strong); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge); -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4); pointer-events: auto; animation: env-card-in var(--zli-duration-base) var(--zli-ease) both; }
 .env-card-close { flex: 0 0 auto; align-self: flex-end; margin-bottom: calc(-1 * var(--zli-space-1)); }
 @media (prefers-reduced-motion: reduce) { .env-card-host.is-overlay .env-card { animation: none; } }
-/* The environment itself keeps its own card look, as before the column. */
-.env-panel { display: flex; flex: 0 0 auto; flex-direction: column; border: 1px solid var(--zli-border-strong); border-radius: var(--zli-radius-xl); background: var(--zli-raised); box-shadow: var(--zli-highlight), var(--zli-shadow-lift); animation: env-card-in var(--zli-duration-base) var(--zli-ease) both; }
+/* The environment: one light well of white blocks (where it runs, what runs, the branch, the changes). Small
+   type, mono for the folder, path, branch, and counts; dot pills for state. */
+.env-panel { display: block; flex: 0 0 auto; animation: env-card-in var(--zli-duration-base) var(--zli-ease) both; }
 @keyframes env-card-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-.env-card-group { display: flex; flex-direction: column; gap: 1px; padding: var(--zli-space-1-5); }
-.env-card-group + .env-card-group { border-top: 1px solid var(--zli-border); }
-.env-panel .env-row { min-height: 34px; padding: 0 var(--zli-space-2-5); }
+.env-block { display: flex; min-width: 0; flex-direction: column; gap: 1px; padding: 4px; }
+.env-panel .env-row { min-height: 30px; padding: 0 var(--zli-space-2); }
 .env-panel .env-row > svg:last-child { flex: 0 0 auto; color: var(--zli-dim); }
-.env-card-folder .env-row-label { font-weight: 500; }
-.env-card-kind { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; padding: 0 7px; border-radius: var(--zli-radius-pill); background: var(--zli-hover); color: var(--zli-muted); font-size: var(--zli-text-xs); line-height: 20px; }
-.env-card-kind.is-worktree { background: var(--zli-accent-soft); color: var(--zli-accent-hover); }
-.env-card-kind > svg { color: currentColor; }
-/* Context and Running, added under the card's own rows: a small label, then the overview's rows. */
-.env-card-label { margin: 0; padding: 2px var(--zli-space-2-5) 4px; color: var(--zli-dim); font-size: var(--zli-text-xs); font-weight: 500; }
-.env-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--zli-space-2); padding-right: var(--zli-space-1); }
-.env-card-head .env-card-label { padding-bottom: 2px; }
+/* Where it runs: the folder in mono, its path under it, Local or Worktree, then Open in as a small split pill. */
+.env-where { flex-direction: row; align-items: center; gap: var(--zli-space-2); padding: 8px 6px 8px 10px; }
+.env-where-icon { flex: 0 0 auto; color: var(--zli-muted); }
+.env-where-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
+.env-where-name { overflow: hidden; color: var(--zli-text); font-family: var(--zli-mono); font-size: var(--zli-text-xs); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.env-where-path { overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); text-overflow: ellipsis; white-space: nowrap; }
+.env-card-kind { height: 20px; flex: 0 0 auto; padding: 0 8px; font-size: var(--zli-text-2xs); }
+.env-where .open-in { height: 24px; flex: 0 0 auto; border-radius: var(--zli-radius-pill); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.env-where .open-in > .btn { height: 24px; min-width: 0; color: var(--zli-muted); }
+.env-where .open-in > .open-in-main { padding: 0 4px 0 8px; border-radius: var(--zli-radius-pill) 0 0 var(--zli-radius-pill); }
+.env-where .open-in > .open-in-more { width: 22px; border-radius: 0 var(--zli-radius-pill) var(--zli-radius-pill) 0; }
+.env-where .open-in .app-mark { width: 14px; height: 14px; }
+/* The branch: name in mono, ahead and behind beside it, then the commit state as a dot pill. */
+.env-track { color: var(--zli-muted); letter-spacing: .02em; }
+/* A block's head: its name, a state pill, and one quiet action at the end. */
+.env-block-head { display: flex; min-width: 0; min-height: 26px; align-items: center; gap: var(--zli-space-2); padding: 0 2px 0 var(--zli-space-2); }
+.env-block-title { margin: 0; color: var(--zli-muted); font-size: var(--zli-text-xs); font-weight: 500; }
+.env-block-action { margin-left: auto; color: var(--zli-muted); }
+.env-changes .ov-rows { margin: 0; }
+.env-changes .ov-row { min-height: 30px; padding-inline: var(--zli-space-2); font-size: var(--zli-text-xs); }
+.env-changes .ov-card-foot { display: none; }
+/* Running, added under where it runs: a small label, then the overview's rows. */
+.env-card-label { margin: 0; padding: 4px var(--zli-space-2) 2px; color: var(--zli-dim); font-size: var(--zli-text-2xs); font-weight: 400; }
 .env-card-extra .ov-rows { margin: 0; }
-.env-card-extra > :not(.env-card-label):not(.env-card-head):not(.ov-rows) { padding-inline: var(--zli-space-2-5); }
 /* "Open in <app>": the row opens the last-used app, the chevron at its end picks another. */
 .open-in-row { gap: 0; padding: 0 !important; }
 .open-in-row-main { display: flex; min-width: 0; height: 34px; flex: 1; align-items: center; gap: var(--zli-space-2-5); padding: 0 var(--zli-space-2-5); border: 0; border-radius: var(--zli-radius-sm) 0 0 var(--zli-radius-sm); background: transparent; color: var(--zli-text); cursor: default; font: inherit; font-size: var(--zli-text-sm); text-align: left; }
@@ -113,10 +131,11 @@
 .open-in-row-main:hover, .open-in-row-more:hover, .open-in-row-more[aria-expanded="true"] { background: var(--zli-hover); color: var(--zli-text); }
 .open-in-row-main:focus-visible, .open-in-row-more:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--zli-accent-line); }
 .open-in-row .app-mark { width: 15px; height: 15px; flex: 0 0 auto; }
-.env-pr-state { padding: 0 6px; border-radius: var(--zli-radius-xs); font-size: var(--zli-text-xs); font-weight: 500; }
+.env-pr-state { display: inline-flex; height: 20px; align-items: center; gap: 5px; padding: 0 8px; border-radius: var(--zli-radius-pill); font-size: var(--zli-text-2xs); font-weight: 500; }
+.env-pr-state::before { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: currentColor; content: ""; }
 .env-pr-state.is-open { background: var(--zli-green-soft); color: var(--zli-green); }
 .env-pr-state.is-draft, .env-pr-state.is-closed { background: var(--zli-hover); color: var(--zli-muted); }
-.env-pr-state.is-merged { background: var(--zli-accent-soft); color: var(--zli-accent-hover); }
+.env-pr-state.is-merged { background: var(--zli-blue-soft); color: var(--zli-blue); }
 .env-checks { display: inline-flex; align-items: center; gap: 4px; }
 .env-checks.is-passed { color: var(--zli-green); }
 .env-checks.is-failed { color: var(--zli-red); }
@@ -125,27 +144,27 @@
 .tile-actions .btn-icon.is-on { background: var(--zli-active); color: var(--zli-text); }
 
 /* A chat title renames in place. */
-.tile-title.is-editable { margin: -1px -4px; padding: 1px 4px; border: 0; border-radius: var(--zli-radius-sm); background: transparent; font: inherit; font-size: var(--zli-text-base); font-weight: 600; cursor: text; text-align: left; }
+.tile-title.is-editable { margin: -1px -4px; padding: 1px 4px; border: 0; border-radius: var(--zli-radius-sm); background: transparent; font: inherit; font-size: var(--zli-text-sm); font-weight: 500; cursor: text; text-align: left; }
 .tile-title.is-editable:hover { background: var(--zli-hover); color: var(--zli-text); }
-.tile-title-input { min-width: 120px; max-width: 360px; height: 24px; flex: 0 1 280px; padding: 0 6px; border: 1px solid var(--zli-focus); border-radius: var(--zli-radius-sm); background: var(--zli-well); color: var(--zli-text); font: inherit; font-size: var(--zli-text-base); font-weight: 600; outline: none; }
+.tile-title-input { min-width: 120px; max-width: 360px; height: 24px; flex: 0 1 280px; padding: 0 6px; border: 0; border-radius: var(--zli-radius-sm); background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-text); color: var(--zli-text); font: inherit; font-size: var(--zli-text-sm); font-weight: 500; outline: none; }
 /* The pull request: its title on up to two lines, then its number, checks, and one Merge button. */
 .env-pr-card { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: var(--zli-space-2-5); row-gap: 4px; align-items: start; padding: var(--zli-space-2) var(--zli-space-2-5); border-radius: var(--zli-radius-sm); }
 .env-pr-card > svg { margin-top: 2px; color: var(--zli-green); }
-.env-pr-card.is-merged > svg { color: var(--zli-accent-hover); }
+.env-pr-card.is-merged > svg { color: var(--zli-blue); }
 .env-pr-card.is-draft > svg, .env-pr-card.is-closed > svg { color: var(--zli-muted); }
 .env-pr-title { display: -webkit-box; overflow: hidden; padding: 0; border: 0; background: transparent; color: var(--zli-text); cursor: default; font: inherit; font-size: var(--zli-text-sm); font-weight: 500; line-height: 18px; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .env-pr-title:hover { text-decoration: underline; text-decoration-color: var(--zli-border-hover); text-underline-offset: 3px; }
 .env-pr-title:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 2px; border-radius: 2px; }
-.env-pr-meta { display: flex; min-width: 0; grid-column: 2; align-items: center; gap: var(--zli-space-2); color: var(--zli-muted); font-size: var(--zli-text-xs); }
+.env-pr-meta { display: flex; min-width: 0; grid-column: 2; align-items: center; gap: var(--zli-space-2); color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
+.env-pr-meta .btn { font-family: var(--zli-font, inherit); }
 .env-pr-meta .env-checks { display: inline-flex; align-items: center; gap: 3px; }
 .env-pr-merge { margin-left: auto; }
 /* Commit & push: the row says what is waiting; the panel says what the button will do before it does it. */
-.env-commit-count { flex: 0 0 auto; padding: 0 7px; border-radius: var(--zli-radius-pill); background: var(--zli-hover); color: var(--zli-dim); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; line-height: 18px; }
-.env-commit-count.is-waiting { background: var(--zli-accent-soft); color: var(--zli-accent-hover); }
+.env-commit-count { height: 20px; flex: 0 0 auto; padding: 0 8px; font-family: var(--zli-mono); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; }
 .env-commit-row.is-idle { cursor: default; }
 .env-commit-row.is-idle:hover { background: transparent; }
 .env-commit-row.is-idle .env-row-label { color: var(--zli-muted); }
-.env-commit-panel { display: flex; flex-direction: column; gap: var(--zli-space-2); margin: 2px var(--zli-space-1) var(--zli-space-1); padding: var(--zli-space-2-5); border-radius: var(--zli-radius-md); background: var(--zli-well); animation: zli-fade-in var(--zli-duration-base) var(--zli-ease) both; }
+.env-commit-panel { display: flex; flex-direction: column; gap: var(--zli-space-2); margin: 2px var(--zli-space-1) var(--zli-space-1); padding: var(--zli-space-2-5); border-radius: 10px; background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); animation: zli-fade-in var(--zli-duration-base) var(--zli-ease) both; }
 .env-commit-panel .env-line { margin: 0; }
 .env-commit-message { width: 100%; }
 .env-commit-actions { display: flex; align-items: center; gap: var(--zli-space-1-5); }
@@ -158,8 +177,8 @@
 .env-branch-confirm > svg { color: var(--zli-amber); }
 .env-branch-confirm > span:not(.env-branch-confirm-actions) { min-width: 0; flex: 1; }
 .env-branch-confirm-actions { display: flex; width: 100%; justify-content: flex-end; gap: var(--zli-space-1); }
-/* As a drawer the column is one floating card: the environment inside it sits flat, so no card floats in a card. */
-.env-card-host.is-overlay .env-panel { border-color: var(--zli-border); box-shadow: none; animation: none; }
+/* As a drawer the column is one floating card: the well inside it does not animate in a second time. */
+.env-card-host.is-overlay .env-panel { animation: none; }
 /* The computer column sits beside the chat, never over it: while it shows, the chat's log and message box keep
    clear of its width, so nothing in the chat hides under it. As a drawer on a narrow tile it floats over instead. */
 .tile-body:has(> .env-card-host:not(.is-overlay):not(:empty)) :is(.chat-log, .chat-dock) { padding-right: var(--env-column-width); }

@@ -482,6 +482,19 @@ export function buildTimeline(
       items.push(previousMessages.get(message) ?? { kind: "message", message });
       return;
     }
+    if (message.visual) {
+      // A shown page has no text to place it by, so it goes after the steps that started before it,
+      // the show_html or show_image call among them.
+      const base = consumed.get(turnId) ?? 0;
+      const shownAt = Date.parse(message.visual.shownAt);
+      const group: ThreadActivityProjection[] = [];
+      while (queue.length > 0 && placeOf(queue[0]) <= base && startedBy(queue[0], shownAt))
+        group.push(queue.shift() as ThreadActivityProjection);
+      pushWork(turnId, group);
+      items.push(previousMessages.get(message) ?? { kind: "message", message });
+      if (lastReply.get(turnId) === index) pushWork(turnId, queue.splice(0));
+      return;
+    }
     const base = consumed.get(turnId) ?? 0;
     const end = base + message.text.length;
     let cursor = base;
@@ -513,6 +526,12 @@ export function buildTimeline(
 
 function placeOf(activity: ThreadActivityProjection | undefined): number {
   return activity?.textOffset ?? 0;
+}
+
+/** Steps from before start times were kept count as earlier. */
+function startedBy(activity: ThreadActivityProjection | undefined, at: number): boolean {
+  const started = activity?.startedAt ? Date.parse(activity.startedAt) : Number.NaN;
+  return !Number.isFinite(started) || !Number.isFinite(at) || started <= at;
 }
 export function changedFiles(activities: readonly ThreadActivityProjection[]): string[] {
   const files: string[] = [];
