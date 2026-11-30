@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI sidebar</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+ * Sidebar proposal. Top: one row of three actions (search, new chat, add project). Then Buddies and
+ * Pull requests. Bottom: the runtime line is gone; usage takes its place. Each agent is its mark inside a
+ * ring that fills with its tightest limit. The selected agent shows one box per window it reports
+ * (Claude Code and Codex: 5h and week; Gemini: a daily box per model; Cursor: the monthly cap).
+ * A box opens the detail card.
+ */
+:root {
+  --ground:#ececeb; --card:#fff; --well:#f5f5f4; --hover:rgba(0,0,0,.045); --line:#e7e7e5; --line-2:#dadad7;
+  --ink:#161616; --ink-2:#3b3b3a; --muted:#6b6b68; --faint:#9c9c98; --tick-off:#e1e1de;
+  --go:#c2410c; --go-soft:#fdeee4; --ok:#2f9e44; --ok-soft:#e7f5ea; --warn:#b7791f; --warn-soft:#fcf2dc; --bad:#e03131; --bad-soft:#fde8e8;
+  --btn:#161616; --btn-ink:#fff;
+  --shadow:0 0 0 1px rgba(0,0,0,.04),0 1px 2px rgba(0,0,0,.04),0 8px 24px -10px rgba(0,0,0,.1);
+  --block:0 0 0 1px rgba(0,0,0,.06);
+  --float:0 0 0 1px rgba(0,0,0,.05),0 2px 4px rgba(0,0,0,.04),0 18px 40px -12px rgba(0,0,0,.18);
+  --glass:rgba(255,255,255,.78);
+  --sans:Geist,"Segoe UI Variable Text",system-ui,sans-serif; --mono:"Geist Mono","Cascadia Mono",ui-monospace,monospace;
+}
+[data-theme="dark"] {
+  --ground:#0f0f0f; --card:#1a1a1a; --well:#141414; --hover:rgba(255,255,255,.05); --line:#262626; --line-2:#333;
+  --ink:#ededed; --ink-2:#cfcfcf; --muted:#a0a0a0; --faint:#6e6e6e; --tick-off:#2c2c2c;
+  --go:#ff7a33; --go-soft:#33200f; --ok:#4cc764; --ok-soft:#16281a; --warn:#f0b23c; --warn-soft:#2e2510; --bad:#ff6b6b; --bad-soft:#321a1a;
+  --btn:#ededed; --btn-ink:#111;
+  --shadow:0 0 0 1px rgba(255,255,255,.05),0 8px 24px -10px rgba(0,0,0,.6); --block:0 0 0 1px rgba(255,255,255,.06);
+  --float:0 0 0 1px rgba(255,255,255,.07),0 18px 40px -12px rgba(0,0,0,.7); --glass:rgba(28,28,28,.8);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--go);outline-offset:2px;border-radius:6px}
+svg{flex:none}
+.mono{font-family:var(--mono)}
+
+.review{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 12px;font-size:13px}
+.review button{padding:5px 11px;border-radius:999px;color:#777;border:1px solid transparent}
+.review button[aria-pressed="true"]{color:#111;border-color:#d6d6d3;background:#fff}
+.review .sep{flex:1}
+.review .lbl{color:#999;margin:0 4px 0 8px}
+
+.win{width:1100px;height:780px;display:grid;grid-template-columns:252px 1fr;background:var(--ground);color:var(--ink);border-radius:14px;overflow:hidden;position:relative;font-size:13px}
+
+/* ---------- sidebar ---------- */
+.side{display:flex;flex-direction:column;padding:12px 10px 10px;min-height:0;position:relative}
+.brand{display:flex;align-items:center;gap:9px;padding:4px 6px 0}
+.mark{width:22px;height:22px;border-radius:7px;background:var(--ink);color:var(--ground);display:grid;place-items:center;font:600 11px var(--sans)}
+.brand b{font-weight:600;font-size:13px}
+.brand .ib{margin-left:auto}
+.ib{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:var(--muted);transition:background .12s,color .12s}
+.ib:hover{background:var(--hover);color:var(--ink)}
+
+/* top actions, variant A: three equal tiles in a well */
+.actions{margin-top:12px}
+.trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.tile{height:46px;border-radius:9px;display:grid;justify-items:center;align-content:center;gap:4px;font-size:11px;color:var(--muted);transition:background .12s,color .12s,transform .1s}
+.tile:hover{background:var(--card);color:var(--ink);box-shadow:var(--block)}
+.tile:active{transform:scale(.97)}
+.tile.primary{background:var(--btn);color:var(--btn-ink);box-shadow:none}
+.tile.primary:hover{background:var(--btn);opacity:.92}
+/* variant B: new chat wide, search and add project as squares */
+.duo{display:grid;grid-template-columns:1fr 34px 34px;gap:6px}
+.wide{height:34px;border-radius:10px;background:var(--btn);color:var(--btn-ink);display:flex;align-items:center;gap:8px;padding:0 10px;font-size:12.5px;font-weight:500}
+.wide kbd{margin-left:auto;font:10.5px var(--mono);opacity:.6}
+.sq{height:34px;border-radius:10px;display:grid;place-items:center;color:var(--ink-2);background:var(--card);box-shadow:var(--block)}
+.sq:hover{color:var(--ink)}
+/* variant C: one pill bar, search field look with two icons at the end */
+.bar{display:flex;align-items:center;gap:2px;height:36px;padding:3px 3px 3px 10px;border-radius:999px;background:var(--card);box-shadow:var(--block);color:var(--faint);font-size:12.5px}
+.bar .q{flex:1;display:flex;align-items:center;gap:8px;text-align:left;color:var(--faint);height:100%}
+.bar .q kbd{margin-left:auto;margin-right:6px;font:10.5px var(--mono)}
+.bar .rb{width:30px;height:30px;border-radius:999px;display:grid;place-items:center;color:var(--ink-2)}
+.bar .rb:hover{background:var(--hover)}
+.bar .rb.primary{background:var(--btn);color:var(--btn-ink)}
+.hide{display:none!important}
+
+.nav{margin-top:10px;display:grid;gap:1px}
+.row{display:flex;align-items:center;gap:9px;width:100%;height:30px;padding:0 8px;border-radius:8px;color:var(--ink-2);text-align:left}
+.row:hover{background:var(--hover)}
+.row svg{color:var(--muted)}
+.row .end{margin-left:auto}
+.count{font:11px var(--mono);color:var(--faint)}
+.new{font-size:10px;font-weight:600;color:var(--ok);background:var(--ok-soft);padding:1px 6px;border-radius:999px}
+.dotc{display:inline-flex;align-items:center;gap:5px;font:11px var(--mono);color:var(--go)}
+.dotc::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--go)}
+
+.label{display:flex;align-items:center;gap:7px;margin:16px 8px 4px;font-size:11.5px;color:var(--faint)}
+.label .end{margin-left:auto;font-family:var(--mono)}
+.threads{display:grid;gap:1px}
+.th{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px 0 24px;border-radius:8px;color:var(--muted);text-align:left}
+.th::before{content:"";position:absolute;left:12px;top:0;bottom:0;border-left:1px dashed var(--line-2)}
+.th:hover{color:var(--ink);background:var(--hover)}
+.th .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th time{font:11px var(--mono);color:var(--faint)}
+.th.on{color:var(--ink);background:var(--card);box-shadow:var(--shadow)}
+.th.on::before{border-left-color:var(--go);bottom:50%}
+.th.on::after{content:"";position:absolute;left:12px;top:50%;width:8px;border-top:1px dashed var(--go)}
+.sd{position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--ground);border:1.5px solid var(--line-2);z-index:1}
+.sd.run{border-color:var(--go);background:var(--go)} .sd.ask{border-color:var(--warn)} .sd.done{border-color:var(--ok);background:var(--ok)}
+
+/* ---------- usage dock ---------- */
+.usage{margin-top:auto;padding:4px;border-radius:14px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.uh{display:flex;align-items:center;gap:6px;padding:4px 6px 6px}
+.rings{display:flex;gap:4px}
+.ring{--p:0;--c:var(--ok);position:relative;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;transition:transform .12s}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--tick-off) 0);-webkit-mask:radial-gradient(circle,transparent 11.5px,#000 12px);mask:radial-gradient(circle,transparent 11.5px,#000 12px)}
+.ring .logo{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:var(--block)}
+.ring:hover{transform:translateY(-1px)}
+.ring[aria-pressed="true"] .logo{box-shadow:0 0 0 1.5px var(--ink)}
+.ring .badge{position:absolute;right:-2px;bottom:-2px;width:9px;height:9px;border-radius:50%;background:var(--bad);border:2px solid var(--well)}
+.uh .settings{margin-left:auto}
+.agent{background:var(--card);border-radius:10px;box-shadow:var(--block);padding:9px 10px 10px}
+.agent-h{display:flex;align-items:baseline;gap:6px;margin-bottom:8px;white-space:nowrap;min-width:0}
+.agent-h span{overflow:hidden;text-overflow:ellipsis}
+.agent-h b{font-weight:500;font-size:12.5px}
+.agent-h span{font:10.5px var(--mono);color:var(--faint)}
+.agent-h .end{margin-left:auto}
+.boxes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.box{text-align:left;padding:8px 8px 7px;border-radius:9px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:5px;transition:background .12s,box-shadow .12s}
+.box:hover{background:var(--card);box-shadow:var(--block)}
+.box .k{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted)}
+.box .v{font:500 16px var(--mono);letter-spacing:-.02em}
+.box .v small{font-size:10.5px;color:var(--faint);font-weight:400;margin-left:2px}
+.box .r{font:10px var(--mono);color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ticks{--c:var(--ok);--p:50%;position:relative;display:block;height:7px;background:repeating-linear-gradient(90deg,var(--tick-off) 0 2px,transparent 2px 4px)}
+.ticks::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:repeating-linear-gradient(90deg,var(--c) 0 2px,transparent 2px 4px)}
+.box.warn .v{color:var(--warn)} .box.bad .v{color:var(--bad)}
+.box.full{grid-column:1/-1}
+
+/* ---------- detail card ---------- */
+.detail{position:absolute;left:262px;bottom:10px;width:330px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--float);padding:4px;display:none;z-index:5}
+.detail.open{display:block}
+.dh{display:flex;align-items:center;gap:10px;padding:10px 10px 12px}
+.dh .ring{width:38px;height:38px}
+.dh .ring::before{-webkit-mask:radial-gradient(circle,transparent 15px,#000 15.5px);mask:radial-gradient(circle,transparent 15px,#000 15.5px)}
+.dh .ring .logo{width:26px;height:26px}
+.dh b{font-weight:500;font-size:13.5px;display:block}
+.dh small{font:11px var(--mono);color:var(--faint)}
+.dh .ib{margin-left:auto}
+.dblk{background:var(--card);border-radius:12px;box-shadow:var(--block);padding:10px 12px}
+.dblk + .dblk{margin-top:4px}
+.wrow{display:grid;grid-template-columns:84px 1fr 42px;gap:10px;align-items:center;padding:6px 0}
+.wrow + .wrow{border-top:1px solid var(--line)}
+.wrow .n{font-size:12px;color:var(--ink-2)}
+.wrow .n small{display:block;white-space:nowrap;font:10px var(--mono);color:var(--faint);margin-top:1px}
+.wrow .pc{font:500 12px var(--mono);text-align:right}
+.wrow .ticks{height:9px}
+.dt{font-size:11px;color:var(--faint);margin-bottom:8px;display:flex;justify-content:space-between}
+.stack{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden}
+.leg{margin-top:9px;display:grid;gap:6px}
+.leg div{display:grid;grid-template-columns:8px 1fr auto 44px;gap:8px;align-items:center;font-size:12px;color:var(--ink-2)}
+.leg i{width:7px;height:7px;border-radius:50%}
+.leg .mono{text-align:right;font-size:11px}
+.leg .mono + .mono{color:var(--faint)}
+.days{margin-top:4px;display:flex;align-items:flex-end;gap:3px;height:36px}
+.days i{flex:1;background:var(--tick-off);border-radius:1px}
+.days i.hi{background:var(--ink)}
+.dfoot{display:flex;align-items:center;gap:8px;padding:9px 8px 5px;font-size:11.5px;color:var(--muted)}
+.dfoot .pillbtn{margin-left:auto;height:26px;padding:0 11px;border-radius:999px;background:var(--btn);color:var(--btn-ink);font-size:12px;font-weight:500}
+
+/* main area placeholder */
+.main{margin:8px 8px 8px 0;background:var(--card);border-radius:14px;box-shadow:var(--shadow);display:grid;place-items:center;color:var(--faint);font-size:12.5px}
+.ghost{width:520px;display:grid;gap:10px;opacity:.55}
+.ghost i{display:block;height:10px;border-radius:5px;background:var(--well)}
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Prototype">
+  <span class="lbl">Top row</span>
+  <button data-top="a" aria-pressed="true">A · Three tiles</button>
+  <button data-top="b">B · New chat + 2</button>
+  <button data-top="c">C · Search bar</button>
+  <span class="lbl">Usage</span>
+  <button data-detail="open">Open detail</button>
+  <span class="sep"></span>
+  <button data-theme-set="light" aria-pressed="true">Light</button>
+  <button data-theme-set="dark">Dark</button>
+</nav>
+
+<div id="stage">
+<div class="win" id="win" data-theme="light">
+  <aside class="side">
+    <div class="brand"><span class="mark">Z</span><b>ZLI</b>
+      <button class="ib" aria-label="Hide sidebar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button>
+    </div>
+
+    <div class="actions">
+      <div class="trio" data-variant="a">
+        <button class="tile" title="Search chats (Ctrl K)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search</button>
+        <button class="tile primary" title="New chat (Ctrl N)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>New chat</button>
+        <button class="tile" title="Add project"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6M9 13h6"/></svg>Project</button>
+      </div>
+      <div class="duo hide" data-variant="b">
+        <button class="wide"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>New chat<kbd>Ctrl N</kbd></button>
+        <button class="sq" title="Search chats (Ctrl K)" aria-label="Search chats"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+        <button class="sq" title="Add project" aria-label="Add project"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6M9 13h6"/></svg></button>
+      </div>
+      <div class="bar hide" data-variant="c">
+        <button class="q"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search chats<kbd>Ctrl K</kbd></button>
+        <button class="rb" title="Add project" aria-label="Add project"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M12 10v6M9 13h6"/></svg></button>
+        <button class="rb primary" title="New chat (Ctrl N)" aria-label="New chat"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+
+    <div class="nav">
+      <button class="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="8" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2A5 5 0 0 1 21 19"/></svg>Buddies<span class="end dotc">2 working</span></button>
+      <button class="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 15.8V10a3 3 0 0 0-3-3h-4m2-2-2 2 2 2"/></svg>Pull requests<span class="end count">3</span></button>
+    </div>
+
+    <div class="label">repo<span class="end">4</span></div>
+    <div class="threads">
+      <button class="th on"><span class="sd run"></span><span class="t">Now check the tests</span><time>now</time></button>
+      <button class="th"><span class="sd ask"></span><span class="t">Add a usage section to the README</span><time>4m</time></button>
+      <button class="th"><span class="sd done"></span><span class="t">Fix branch switch in chat</span><time>52m</time></button>
+      <button class="th"><span class="sd"></span><span class="t">Terminal resize on Windows</span><time>2d</time></button>
+    </div>
+    <div class="label">zli-site<span class="end">2</span></div>
+    <div class="threads">
+      <button class="th"><span class="sd"></span><span class="t">Pricing page copy</span><time>3d</time></button>
+    </div>
+
+    <!-- usage dock -->
+    <section class="usage" aria-label="Usage">
+      <div class="uh">
+        <div class="rings" role="group" aria-label="Agents">
+          <button class="ring" data-agent="claude" aria-pressed="true" title="Claude Code, 86% of 5h" style="--p:86;--c:var(--warn)"><span class="logo"><svg width="12" height="12" viewBox="0 0 24 24" fill="#d97757"><path d="M12 2l1.6 6.2L20 6.5l-4.7 4.4L22 12l-6.7 1.1 4.7 4.4-6.4-1.7L12 22l-1.6-6.2L4 17.5l4.7-4.4L2 12l6.7-1.1L4 6.5l6.4 1.7Z"/></svg></span></button>
+          <button class="ring" data-agent="codex" aria-pressed="false" title="Codex, 34% of 5h" style="--p:34;--c:var(--ok)"><span class="logo"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 8 4 4-4 4M12 16h6"/></svg></span></button>
+          <button class="ring" data-agent="gemini" aria-pressed="false" title="Gemini, 58% of Pro today" style="--p:58;--c:var(--ok)"><span class="logo"><svg width="12" height="12" viewBox="0 0 24 24" fill="#4f86f7"><path d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10Z"/></svg></span></button>
+          <button class="ring" data-agent="cursor" aria-pressed="false" title="Cursor, 100% of monthly" style="--p:100;--c:var(--bad)"><span class="logo"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 21 7v10l-9 5-9-5V7Z" opacity=".25"/><path d="M12 2v10l9-5Z"/></svg></span><span class="badge"></span></button>
+        </div>
+        <button class="ib settings" aria-label="Settings"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+      </div>
+      <div class="agent" id="agent"></div>
+    </section>
+  </aside>
+
+  <main class="main"><div class="ghost"><i style="width:60%"></i><i></i><i style="width:85%"></i><i style="width:40%"></i></div></main>
+
+  <!-- detail card -->
+  <div class="detail" id="detail" role="dialog" aria-label="Usage detail"></div>
+</div>
+</div>
+
+<script>
+const AG = {
+  claude: { name: "Claude Code", plan: "Max 5x", color: "#d97757",
+    boxes: [ { k: "5 hours", v: 86, r: "in 48m" }, { k: "Week", v: 41, r: "Fri 7:36 PM" } ],
+    detail: { rows: [ ["5 hours","8:23 PM",86], ["Week","Fri 7:36 PM",41], ["Fable 5.2","Fri 7:36 PM",92] ],
+      models: [ ["Opus 5.5","#c2410c",48,"3.1M"], ["Fable 5.2","#e3a008",22,"1.4M"], ["Sonnet 5.5","#3b6fd8",16,"1.0M"] ] } },
+  codex: { name: "Codex", plan: "Pro", color: "currentColor",
+    boxes: [ { k: "5 hours", v: 34, r: "in 2h 11m" }, { k: "Week", v: 12, r: "Sat 7:36 PM" } ],
+    detail: { rows: [ ["5 hours","9:46 PM",34], ["Week","Sat 7:36 PM",12] ],
+      models: [ ["GPT-5 Codex","#161616",71,"2.2M"], ["GPT-5","#9c9c98",29,"0.9M"] ] } },
+  gemini: { name: "Gemini", plan: "Daily, per model", color: "#4f86f7",
+    boxes: [ { k: "2.5 Pro, today", v: 58, r: "4:36 AM" }, { k: "2.5 Flash, today", v: 12, r: "4:36 AM" } ],
+    detail: { rows: [ ["2.5 Pro","4:36 AM",58], ["2.5 Flash","4:36 AM",12] ],
+      models: [ ["2.5 Pro","#4f86f7",82,"640k"], ["2.5 Flash","#9cc0ff",18,"140k"] ] } },
+  cursor: { name: "Cursor", plan: "Monthly", color: "currentColor",
+    boxes: [ { k: "This month", v: 100, r: "$20.00 of $20.00 · resets Dec 1", full: true } ],
+    detail: { rows: [ ["Month","Dec 1",100] ], models: [ ["Auto","#161616",64,"$12.80"], ["Claude","#c2410c",36,"$7.20"] ] } },
+};
+const win = document.getElementById('win'), agentEl = document.getElementById('agent'), detail = document.getElementById('detail');
+let current = 'claude';
+const tone = v => v >= 100 ? 'bad' : v >= 80 ? 'warn' : '';
+const col = v => v >= 100 ? 'var(--bad)' : v >= 80 ? 'var(--warn)' : 'var(--ok)';
+
+function renderAgent() {
+  const a = AG[current];
+  agentEl.innerHTML = `<div class="agent-h"><b>${a.name}</b><span>${a.plan}</span><span class="end">${a.boxes.some(b=>b.v>=100)?'<span class="zl" style="color:var(--bad)">Limit reached</span>':''}</span></div>
+    <div class="boxes">${a.boxes.map(b => `<button class="box ${tone(b.v)} ${b.full?'full':''}" data-detail="open">
+      <span class="k"><span>${b.k}</span></span><span class="v">${b.v}<small>%</small></span>
+      <span class="ticks" style="--p:${Math.min(b.v,100)}%;--c:${col(b.v)}"></span><span class="r">${b.r}</span></button>`).join('')}</div>`;
+  document.querySelectorAll('.ring[data-agent]').forEach(r => r.setAttribute('aria-pressed', r.dataset.agent === current));
+  if (detail.classList.contains('open')) renderDetail();
+}
+function renderDetail() {
+  const a = AG[current], ring = document.querySelector(`.ring[data-agent="${current}"]`);
+  const p = getComputedStyle(ring).getPropertyValue('--p'), c = ring.style.getPropertyValue('--c');
+  detail.innerHTML = `<div class="dh"><span class="ring" style="--p:${p};--c:${c}">${ring.querySelector('.logo').outerHTML}</span>
+      <span><b>${a.name}</b><small>${a.plan} · checked 2m ago</small></span>
+      <button class="ib" data-detail="close" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dblk"><div class="dt"><span>Limits</span><span class="mono">resets</span></div>
+      ${a.detail.rows.map(([n, r, v]) => `<div class="wrow"><span class="n">${n}<small>${r}</small></span><span class="ticks" style="--p:${Math.min(v,100)}%;--c:${col(v)}"></span><span class="pc" style="color:${v>=80?col(v):'inherit'}">${v}%</span></div>`).join('')}</div>
+    <div class="dblk"><div class="dt"><span>By model, this window</span></div>
+      <div class="stack">${a.detail.models.map(([, c, s]) => `<i style="width:${s}%;background:${c}"></i>`).join('')}</div>
+      <div class="leg">${a.detail.models.map(([n, c, s, amt]) => `<div><i style="background:${c}"></i>${n}<span class="mono">${s}%</span><span class="mono">${amt}</span></div>`).join('')}</div></div>
+    <div class="dblk"><div class="dt"><span>Last 14 days</span><span class="mono">avg 61%</span></div>
+      <div class="days">${[30,45,38,62,55,20,14,48,70,66,58,80,74,92].map((h,i)=>`<i class="${i===13?'hi':''}" style="height:${h}%"></i>`).join('')}</div></div>
+    <div class="dfoot">Refreshes every 5 minutes<button class="pillbtn">Open usage</button></div>`;
+}
+document.addEventListener('click', e => {
+  const r = e.target.closest('.ring[data-agent]');
+  if (r) { current = r.dataset.agent; renderAgent(); return; }
+  const d = e.target.closest('[data-detail]');
+  if (d) { const open = d.dataset.detail === 'open'; detail.classList.toggle('open', open); if (open) renderDetail(); return; }
+  const t = e.target.closest('[data-top]');
+  if (t) { document.querySelectorAll('[data-variant]').forEach(v => v.classList.toggle('hide', v.dataset.variant !== t.dataset.top));
+    document.querySelectorAll('[data-top]').forEach(b => b.setAttribute('aria-pressed', b === t)); return; }
+  const th = e.target.closest('[data-theme-set]');
+  if (th) { win.dataset.theme = th.dataset.themeSet; document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', b === th)); return; }
+  if (detail.classList.contains('open') && !e.target.closest('#detail')) detail.classList.remove('open');
+});
+addEventListener('keydown', e => { if (e.key === 'Escape') detail.classList.remove('open'); });
+const stage = document.getElementById('stage');
+function fit() { win.style.zoom = Math.min(1, stage.clientWidth / 1100); }
+addEventListener('resize', fit); fit();
+const q = new URLSearchParams(location.search);
+if (q.get('theme')) { win.dataset.theme = q.get('theme'); }
+if (q.get('agent')) current = q.get('agent');
+renderAgent();
+if (q.get('top')) document.querySelector(`[data-top="${q.get('top')}"]`).click();
+if (q.get('detail')) { detail.classList.add('open'); renderDetail(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI reasoning picker</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+ * Three ways to pick reasoning in the composer, in the current style: white input block in a gray well,
+ * ghost chips, glass popovers, tick bars, orange for "working". Levels come from the agent: Claude Code
+ * low..max with Fast, Codex minimal..xhigh, Grok 4.5 low..high, Kimi off/on. "Auto" sends no level.
+ */
+:root{
+  --ground:#ececeb;--card:#fff;--well:#f5f5f4;--hover:rgba(0,0,0,.045);--line:#e7e7e5;--line-2:#d6d6d3;
+  --ink:#161616;--ink-2:#3b3b3a;--muted:#6b6b68;--faint:#9c9c98;--off:#e3e3e0;
+  --go:#c2410c;--go-soft:#fdeee4;--btn:#161616;--btn-ink:#fff;--green:#2f9e44;
+  --block:0 0 0 1px rgba(0,0,0,.06);--float:0 0 0 1px rgba(0,0,0,.05),0 2px 4px rgba(0,0,0,.04),0 18px 40px -12px rgba(0,0,0,.2);
+  --glass:rgba(255,255,255,.86);
+  --sans:Geist,"Segoe UI Variable Text",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
+}
+[data-theme="dark"]{
+  --ground:#0f0f0f;--card:#1a1a1a;--well:#141414;--hover:rgba(255,255,255,.05);--line:#262626;--line-2:#3a3a3a;
+  --ink:#ededed;--ink-2:#cfcfcf;--muted:#a0a0a0;--faint:#6e6e6e;--off:#2c2c2c;
+  --go:#ff7a33;--go-soft:#33200f;--btn:#ededed;--btn-ink:#111;--green:#4cc764;
+  --block:0 0 0 1px rgba(255,255,255,.06);--float:0 0 0 1px rgba(255,255,255,.07),0 18px 40px -12px rgba(0,0,0,.7);
+  --glass:rgba(28,28,28,.88);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+.review{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:0 0 8px;font-size:13px}
+.review button{padding:5px 11px;border-radius:999px;color:#777;border:1px solid transparent}
+.review button[aria-pressed="true"]{color:#111;border-color:#d6d6d3;background:#fff}
+.review .lbl{color:#999;margin:0 4px 0 8px}
+.review .sep{flex:1}
+.note{font-size:13px;color:#888;margin:4px 0 12px;max-width:860px;line-height:1.55}
+.note b{color:#333;font-weight:500}
+
+.stage{width:900px;height:430px;background:var(--ground);border-radius:14px;padding:8px;color:var(--ink);font-size:13px}
+.card{height:100%;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.04),0 8px 24px -10px rgba(0,0,0,.1);position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 24px 18px}
+[data-theme="dark"] .card{box-shadow:0 0 0 1px rgba(255,255,255,.05)}
+.composer{width:640px;border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);padding:4px;position:relative}
+.in{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 2px 6px -2px rgba(0,0,0,.06);padding:12px 10px 8px 14px}
+.ph{color:var(--faint);height:36px;font-size:14px}
+.ctl{display:flex;align-items:center;gap:4px}
+.ghost{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:999px;color:var(--muted);font-size:12.5px}
+.ghost:hover{background:var(--hover);color:var(--ink)}
+.mark{width:20px;height:20px;border-radius:50%;background:var(--card);box-shadow:var(--block);display:grid;place-items:center}
+.send{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:grid;place-items:center}
+.tray{display:flex;align-items:center;gap:4px;padding:6px 8px 3px;font-size:12px;color:var(--muted);white-space:nowrap}
+.tray .ghost,.seg button{white-space:nowrap}
+.tray .ctx{margin-left:auto;font:11px var(--mono);display:flex;align-items:center;gap:8px}
+.ticks{position:relative;display:inline-block;width:64px;height:8px;background:repeating-linear-gradient(90deg,var(--off) 0 2px,transparent 2px 4px)}
+.ticks::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:repeating-linear-gradient(90deg,var(--muted) 0 2px,transparent 2px 4px)}
+
+/* the reasoning glyph: rising bars, filled up to the level */
+.bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px}
+.bars i{width:3px;border-radius:1px;background:var(--off)}
+.bars i.on{background:var(--go)}
+.bars.auto i.on{background:var(--muted)}
+.trig{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 9px 0 8px;border-radius:999px;color:var(--ink-2);font-size:12.5px}
+.trig:hover,.trig[aria-expanded="true"]{background:var(--hover)}
+.trig .lv{font-weight:500;color:var(--ink)}
+.trig .bolt{color:var(--go)}
+
+/* popover */
+.pop{position:absolute;bottom:calc(100% + 8px);right:40px;width:300px;border-radius:16px;background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:var(--float);padding:4px;display:none;z-index:5}
+.pop.open{display:block}
+.pop-h{display:flex;align-items:baseline;gap:8px;padding:9px 10px 8px}
+.pop-h b{font-weight:500;font-size:13px}
+.pop-h span{font:11px var(--mono);color:var(--faint)}
+.pop-h .reset{margin-left:auto;font:500 11.5px var(--sans);color:var(--muted);padding:2px 8px;border-radius:999px}
+.pop-h .reset:hover{background:var(--hover);color:var(--ink)}
+.blk{background:var(--card);border-radius:12px;box-shadow:var(--block);padding:6px}
+.blk + .blk{margin-top:4px}
+
+/* A: bar columns */
+.cols{display:grid;gap:4px;padding:4px 2px 2px}
+.col{display:grid;justify-items:center;gap:7px;padding:10px 0 8px;border-radius:10px;color:var(--muted);font-size:11.5px}
+.col:hover{background:var(--hover);color:var(--ink)}
+.col .bar{width:16px;border-radius:4px;background:var(--off);align-self:end}
+.col.fill .bar{background:color-mix(in srgb,var(--go) 35%,var(--off))}
+.col.sel{background:var(--go-soft);color:var(--go);font-weight:500}
+.col.sel .bar{background:var(--go)}
+.col .barwrap{height:46px;display:flex;align-items:flex-end}
+.desc{padding:8px 8px 4px;font-size:11.5px;color:var(--muted);line-height:1.45;min-height:34px}
+.desc b{color:var(--ink);font-weight:500}
+
+/* B: inline segmented in the tray */
+.seg{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:999px;background:var(--card);box-shadow:var(--block)}
+.seg .lab{display:inline-flex;align-items:center;gap:5px;padding:0 6px 0 7px;color:var(--faint);font-size:11px}
+.seg button{height:22px;padding:0 9px;border-radius:999px;color:var(--muted);font-size:11.5px}
+.seg button:hover{color:var(--ink)}
+.seg button.sel{background:var(--go-soft);color:var(--go);font-weight:500}
+.seg button.auto.sel{background:var(--hover);color:var(--ink)}
+
+/* C: list */
+.row{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;width:100%;padding:8px 10px;border-radius:9px;color:var(--ink-2)}
+.row:hover{background:var(--hover)}
+.row.sel{background:var(--card);box-shadow:var(--block);color:var(--ink)}
+.blk.list{padding:4px;background:transparent;box-shadow:none}
+.row .t b{display:block;font-weight:500;font-size:12.5px}
+.row .t small{display:block;color:var(--faint);font-size:11px;margin-top:1px}
+.row .chk{color:var(--go);font-size:12px}
+.fast{display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:12.5px}
+.fast small{display:block;color:var(--faint);font-size:11px}
+.sw{margin-left:auto;width:32px;height:18px;border-radius:999px;background:var(--line-2);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.sw.on{background:var(--green)}
+.sw.on::after{transform:translateX(14px)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<nav class="review">
+  <span class="lbl">Design</span>
+  <button data-v="a" aria-pressed="true">A · Bar columns</button>
+  <button data-v="b">B · Inline pills</button>
+  <button data-v="c">C · List menu</button>
+  <span class="lbl">Agent</span>
+  <button data-a="claude" aria-pressed="true">Claude Code</button>
+  <button data-a="codex">Codex</button>
+  <button data-a="grok">Grok 4.5</button>
+  <button data-a="kimi">Kimi</button>
+  <span class="sep"></span>
+  <button data-theme-set="light" aria-pressed="true">Light</button>
+  <button data-theme-set="dark">Dark</button>
+</nav>
+<p class="note" id="note"></p>
+<div id="fit">
+<div class="stage" id="stage" data-theme="light">
+  <div class="card">
+    <div class="composer">
+      <div class="in">
+        <div class="ph">Ask Claude Code anything. @ files, $ skills, / commands</div>
+        <div class="ctl">
+          <span class="ghost">＋</span>
+          <span class="ghost"><span class="mark" id="mk"></span><span id="model">Opus 5.5</span></span>
+          <span id="slot-ctl"></span>
+          <span class="send">↑</span>
+        </div>
+      </div>
+      <div class="tray">
+        <span class="ghost" style="height:22px">⛉ Auto approve</span>
+        <span id="slot-tray"></span>
+        <span class="ctx">Context 34% <span class="ticks" style="--p:34%"></span></span>
+      </div>
+      <div class="pop" id="pop"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const AGENTS = {
+  claude: { noun: "Effort", model: "Opus 5.5", placeholder: "Ask Claude Code anything. @ files, $ skills, / commands",
+    levels: ["low", "medium", "high", "xhigh", "max"], def: "high", fast: true, mark: "#d97757" },
+  codex: { noun: "Reasoning", model: "GPT-5.1 Codex", placeholder: "Ask Codex anything. @ files, $ skills, / commands",
+    levels: ["minimal", "low", "medium", "high", "xhigh"], def: "medium", fast: false, mark: "#161616" },
+  grok: { noun: "Reasoning", model: "grok-4.5", placeholder: "Ask Grok anything. @ files, $ skills, / commands",
+    levels: ["low", "medium", "high"], def: "high", fast: false, mark: "#161616" },
+  kimi: { noun: "Thinking", model: "kimi-k2", placeholder: "Ask Kimi anything. @ files, $ skills, / commands",
+    levels: ["off", "on"], def: "on", fast: false, mark: "#3b6fd8" },
+};
+const LABEL = { minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max", off: "Off", on: "On" };
+const WHAT = {
+  minimal: "Answers right away, almost no thinking.",
+  low: "Quick answers for small, clear tasks.",
+  medium: "Thinks a little first. Good for most edits.",
+  high: "Thinks through the change before writing it.",
+  xhigh: "Works the problem longer. Slower, uses more of your limit.",
+  max: "Thinks as long as it needs. Slowest, uses the most.",
+  off: "Answers without thinking first.",
+  on: "Thinks before it answers.",
+};
+const NOTES = {
+  a: "<b>A · Bar columns.</b> The trigger is a small rising-bar glyph plus the level, like a signal meter. The popover shows one column per level, taller as it thinks more, so the scale reads at a glance. A line under it says what the hovered level does. Auto (no level sent) is the first column. Fast sits under it as a switch.",
+  b: "<b>B · Inline pills.</b> No popover: the levels sit as a small pill row in the composer's tray, so one click changes it and you always see where it is. Best when an agent has up to five levels; Fast becomes one more pill. Takes tray space.",
+  c: "<b>C · List menu.</b> Like the model picker: a glass list with each level's name, a one-line description, and its bar glyph. Easiest to understand for new users; one more click than B. Auto shows which level it means.",
+};
+let v = "a", agent = "claude", picked, fast = false, hover;
+const pop = document.getElementById("pop");
+const A = () => AGENTS[agent];
+const chosen = () => picked ?? A().def;
+const bars = (level, auto) => {
+  const n = A().levels.length, at = A().levels.indexOf(level);
+  return `<span class="bars ${auto ? "auto" : ""}">${A().levels.map((_, i) => `<i class="${i <= at ? "on" : ""}" style="height:${4 + Math.round((i + 1) / n * 8)}px"></i>`).join("")}</span>`;
+};
+function trigger() {
+  const auto = picked === undefined;
+  return `<button class="trig" id="trig" aria-expanded="${pop.classList.contains("open")}">${bars(chosen(), auto)}<span class="lv">${auto ? "Auto" : LABEL[chosen()]}</span>${fast ? '<span class="bolt">⚡</span>' : ""}</button>`;
+}
+function popA() {
+  const L = A().levels, n = L.length;
+  const show = hover ?? (picked ?? null);
+  const cols = [`<button class="col ${picked === undefined ? "sel" : ""}" data-pick="">
+      <span class="barwrap"><span class="bar" style="height:14px;background:repeating-linear-gradient(0deg,var(--muted) 0 2px,transparent 2px 4px)"></span></span>Auto</button>`]
+    .concat(L.map((level, i) => `<button class="col ${picked === level ? "sel" : ""} ${picked !== undefined && L.indexOf(picked) > i ? "fill" : ""}" data-pick="${level}" data-hover="${level}">
+      <span class="barwrap"><span class="bar" style="height:${10 + Math.round((i + 1) / n * 36)}px"></span></span>${LABEL[level]}</button>`));
+  return `<div class="pop-h"><b>${A().noun}</b><span>${A().model}</span><button class="reset" data-pick="">Reset</button></div>
+    <div class="blk"><div class="cols" style="grid-template-columns:repeat(${n + 1},1fr)">${cols.join("")}</div>
+    <div class="desc">${show ? `<b>${LABEL[show]}.</b> ${WHAT[show]}` : `<b>Auto.</b> Uses the model's own level (${LABEL[A().def]}).`}</div></div>
+    ${A().fast ? `<div class="blk"><div class="fast"><span>Fast<small>Same model, quicker replies, uses more of your limit</small></span><button class="sw ${fast ? "on" : ""}" data-fast></button></div></div>` : ""}`;
+}
+function popC() {
+  const rows = [`<button class="row ${picked === undefined ? "sel" : ""}" data-pick="">${bars(A().def, true)}<span class="t"><b>Auto</b><small>The model's own level · ${LABEL[A().def]}</small></span>${picked === undefined ? '<span class="chk">✓</span>' : "<span></span>"}</button>`]
+    .concat(A().levels.map((level) => `<button class="row ${picked === level ? "sel" : ""}" data-pick="${level}">${bars(level)}<span class="t"><b>${LABEL[level]}</b><small>${WHAT[level]}</small></span>${picked === level ? '<span class="chk">✓</span>' : "<span></span>"}</button>`));
+  return `<div class="pop-h"><b>${A().noun}</b><span>${A().model}</span></div><div class="blk list">${rows.join("")}</div>
+    ${A().fast ? `<div class="blk"><div class="fast"><span>Fast<small>Quicker replies, uses more of your limit</small></span><button class="sw ${fast ? "on" : ""}" data-fast></button></div></div>` : ""}`;
+}
+function inline() {
+  return `<span class="seg"><span class="lab">${bars(chosen(), picked === undefined)}${A().noun}</span>
+    <button class="auto ${picked === undefined ? "sel" : ""}" data-pick="">Auto</button>
+    ${A().levels.map((level) => `<button class="${picked === level ? "sel" : ""}" data-pick="${level}">${LABEL[level]}</button>`).join("")}
+    ${A().fast ? `<button class="${fast ? "sel" : ""}" data-fast>⚡ Fast</button>` : ""}</span>`;
+}
+function render() {
+  document.querySelector(".ph").textContent = A().placeholder;
+  document.getElementById("model").textContent = A().model;
+  document.getElementById("mk").innerHTML = `<i style="width:8px;height:8px;border-radius:50%;background:${A().mark};display:block"></i>`;
+  document.getElementById("slot-ctl").innerHTML = v === "b" ? "" : trigger();
+  document.getElementById("slot-tray").innerHTML = v === "b" ? inline() : "";
+  if (v === "b") pop.classList.remove("open");
+  pop.innerHTML = v === "a" ? popA() : v === "c" ? popC() : "";
+  pop.style.width = v === "a" ? `${Math.max(300, 64 * (A().levels.length + 1) + 12)}px` : "300px";
+  document.getElementById("note").innerHTML = NOTES[v];
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-v],[data-a],[data-theme-set],[data-pick],[data-fast],#trig");
+  if (!t) { pop.classList.remove("open"); return render(); }
+  if (t.dataset.v) { v = t.dataset.v; pop.classList.toggle("open", v !== "b"); document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b === t)); }
+  else if (t.dataset.a) { agent = t.dataset.a; picked = undefined; fast = false; document.querySelectorAll("[data-a]").forEach((b) => b.setAttribute("aria-pressed", b === t)); }
+  else if (t.dataset.themeSet) { document.getElementById("stage").dataset.theme = t.dataset.themeSet; document.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", b === t)); }
+  else if (t.id === "trig") pop.classList.toggle("open");
+  else if ("pick" in t.dataset) picked = t.dataset.pick || undefined;
+  else if ("fast" in t.dataset) fast = !fast;
+  render();
+});
+document.addEventListener("mouseover", (e) => {
+  const h = e.target.closest("[data-hover]");
+  const next = h ? h.dataset.hover : undefined;
+  if (next !== hover && v === "a") { hover = next; const d = pop.querySelector(".desc"); if (d) d.innerHTML = (hover ?? picked) ? `<b>${LABEL[hover ?? picked]}.</b> ${WHAT[hover ?? picked]}` : `<b>Auto.</b> Uses the model's own level (${LABEL[A().def]}).`; }
+});
+const fit = () => { document.getElementById("stage").style.zoom = Math.min(1, document.getElementById("fit").clientWidth / 900); };
+addEventListener("resize", fit); fit();
+const q = new URLSearchParams(location.search);
+v = q.get("v") || "a"; agent = q.get("a") || "claude"; if (q.get("pick")) picked = q.get("pick");
+if (q.get("theme")) document.getElementById("stage").dataset.theme = q.get("theme");
+document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+document.querySelectorAll("[data-a]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.a === agent));
+pop.classList.toggle("open", v !== "b");
+render();
+</script>
+</body>
+</html>

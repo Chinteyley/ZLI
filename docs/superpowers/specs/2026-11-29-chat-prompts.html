@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI chat prompts</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+ * The chat's in-turn prompts, two directions each: A refines today's card, B is a bolder take.
+ * Question, approval, queue + steer, and how a steered message reads afterwards. All clickable.
+ */
+:root{
+  --ground:#ececeb;--card:#fff;--well:#f5f5f4;--hover:rgba(0,0,0,.045);--line:#e7e7e5;--line-2:#d6d6d3;
+  --ink:#161616;--ink-2:#3b3b3a;--muted:#6b6b68;--faint:#9c9c98;--off:#e1e1de;
+  --go:#c2410c;--go-soft:#fdeee4;--go-line:rgba(194,65,12,.32);--btn:#161616;--btn-ink:#fff;
+  --amber:#b7791f;--amber-soft:#fcf2dc;--amber-line:rgba(183,121,31,.3);--green:#2f9e44;--green-soft:#e6f4ea;--red:#e03131;--red-soft:#fdeaea;
+  --term:#151515;--term-ink:#e9e9e7;
+  --block:0 0 0 1px rgba(0,0,0,.06);--float:0 0 0 1px rgba(0,0,0,.05),0 2px 4px rgba(0,0,0,.04),0 18px 40px -12px rgba(0,0,0,.18);
+  --sans:Geist,"Segoe UI Variable Text",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+[data-theme="dark"]{
+  --ground:#0f0f0f;--card:#1a1a1a;--well:#141414;--hover:rgba(255,255,255,.05);--line:#262626;--line-2:#3a3a3a;
+  --ink:#ededed;--ink-2:#cfcfcf;--muted:#a0a0a0;--faint:#6e6e6e;--off:#2e2e2e;
+  --go:#ff7a33;--go-soft:#33200f;--go-line:rgba(255,122,51,.35);--btn:#ededed;--btn-ink:#111;
+  --amber:#f0b23c;--amber-soft:#2e2510;--amber-line:rgba(240,178,60,.3);--green:#51cf66;--green-soft:#13291a;--red:#ff6b6b;--red-soft:#331616;
+  --term:#0b0b0b;--term-ink:#e9e9e7;
+  --block:0 0 0 1px rgba(255,255,255,.07);--float:0 0 0 1px rgba(255,255,255,.07),0 18px 40px -12px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ground)}
+body{font-family:var(--sans);color:var(--ink);font-size:13px;-webkit-font-smoothing:antialiased;padding:20px 16px 60px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:inherit}
+.top{max-width:1180px;margin:0 auto 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.top p{color:var(--muted);flex:1;min-width:240px}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--card);box-shadow:var(--block)}
+.seg button{height:26px;padding:0 12px;border-radius:999px;color:var(--muted);font-size:12.5px}
+.seg button[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink)}
+section{max-width:1180px;margin:0 auto 34px}
+section > h2{font-size:14px;font-weight:600;margin:0 0 4px}
+section > .why{color:var(--muted);margin:0 0 12px;max-width:820px;line-height:1.5}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:900px){.pair{grid-template-columns:1fr}}
+.frame{background:var(--card);border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,.04),0 8px 24px -10px rgba(0,0,0,.1);padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+[data-theme="dark"] .frame{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.tag{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.tag b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--btn);color:var(--btn-ink);font-size:11px;font-weight:600}
+.tag span{color:var(--ink);font-weight:500}
+.chat{display:flex;flex-direction:column;gap:10px;padding:6px 2px 0}
+.bubble{align-self:flex-end;max-width:78%;padding:8px 12px;border-radius:14px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);font-size:13px}
+.say{font-size:13px;color:var(--ink-2);line-height:1.5}
+.status{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--go);flex:0 0 auto}
+.dot.amber{background:var(--amber)}
+.dot.pulse{animation:pulse 1.4s var(--ease) infinite}
+@keyframes pulse{50%{opacity:.35}}
+.mono{font-family:var(--mono)}
+kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border:1px solid var(--line-2);border-bottom-width:2px;border-radius:5px;background:var(--card);color:var(--muted);font-family:var(--mono);font-size:10px;line-height:1}
+.mark{width:20px;height:20px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:inline-grid;place-items:center;flex:0 0 auto}
+.mark svg{width:11px;height:11px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:500;white-space:nowrap;transition:background .15s var(--ease),box-shadow .15s var(--ease),transform .15s var(--ease)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--btn);color:var(--btn-ink)}
+.btn.line{box-shadow:inset 0 0 0 1px var(--line-2)}
+.btn.line:hover,.btn.ghost:hover{background:var(--hover)}
+.btn.ghost{color:var(--muted)}
+.btn.go{background:var(--go);color:#fff}
+.btn kbd{background:transparent;border-color:currentColor;opacity:.55;color:inherit}
+.btn.primary kbd{border-color:rgba(255,255,255,.4);opacity:.75}
+[data-theme="dark"] .btn.primary kbd{border-color:rgba(0,0,0,.35)}
+.icon{width:14px;height:14px;flex:0 0 auto}
+
+/* composer */
+.composer{border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);padding:4px;position:relative}
+.composer .in{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 2px 6px -2px rgba(0,0,0,.06);padding:10px 10px 8px 14px}
+.composer .text{min-height:30px;font-size:13.5px}
+.composer .text.ph{color:var(--faint)}
+.ctl{display:flex;align-items:center;gap:6px}
+.ctl .grow{flex:1}
+.round{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center}
+.round.dark{background:var(--btn);color:var(--btn-ink)}
+.round.soft{box-shadow:inset 0 0 0 1px var(--line-2);color:var(--muted)}
+.hintline{display:flex;gap:10px;align-items:center;padding:6px 8px 2px;color:var(--faint);font-size:11.5px}
+.hintline span{display:inline-flex;gap:5px;align-items:center}
+
+/* ---------- Question A ---------- */
+.qa{border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);padding:4px}
+.qa-head{display:flex;align-items:center;gap:8px;padding:7px 10px 8px}
+.qa-head .t{font-weight:500;flex:1}
+.ticks{display:inline-flex;gap:3px;align-items:center}
+.ticks i{width:14px;height:4px;border-radius:2px;background:var(--off);transition:background .2s,width .2s var(--ease)}
+.ticks i.on{background:var(--go);width:20px}
+.ticks i.done{background:var(--ink-2)}
+.qa-body{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 2px 6px -2px rgba(0,0,0,.06);padding:14px}
+.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+.qtitle{font-size:15px;font-weight:600;letter-spacing:-.01em;margin:3px 0 12px}
+.opts{display:flex;flex-direction:column;gap:6px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:10px;text-align:left;box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s,background .15s}
+.opt:hover{background:var(--hover)}
+.opt .n{flex:0 0 auto}
+.opt .l{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.opt .l b{font-weight:500}
+.opt .l small{color:var(--muted);font-size:12px}
+.opt .tick{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line-2);display:grid;place-items:center;color:transparent;flex:0 0 auto;transition:all .15s}
+.opt[aria-checked="true"]{box-shadow:inset 0 0 0 1.5px var(--go);background:var(--go-soft)}
+.opt[aria-checked="true"] .tick{background:var(--go);box-shadow:none;color:#fff}
+.other{display:flex;align-items:center;gap:8px;margin-top:6px;padding:0 10px;height:38px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--line);color:var(--faint)}
+.other input{flex:1;border:0;background:transparent;outline:none;font-size:13px;color:var(--ink)}
+.other:focus-within{box-shadow:inset 0 0 0 1.5px var(--go)}
+.qfoot{display:flex;align-items:center;gap:8px;margin-top:12px}
+.qfoot .grow{flex:1;color:var(--faint);font-size:11.5px;display:inline-flex;gap:6px;align-items:center}
+
+/* ---------- Question B ---------- */
+.qb{border-radius:16px;background:var(--card);box-shadow:var(--float);overflow:hidden}
+.qb-tabs{display:flex;gap:4px;padding:8px;background:var(--well);border-bottom:1px solid var(--line)}
+.qb-tab{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;color:var(--muted);font-size:12px;white-space:nowrap}
+.qb-tab .c{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line-2);display:grid;place-items:center;color:transparent}
+.qb-tab.done .c{background:var(--green);box-shadow:none;color:#fff}
+.qb-tab[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:var(--block)}
+.qb-main{padding:14px}
+.grid2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{position:relative;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;text-align:left;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);min-height:96px;transition:all .15s var(--ease)}
+.tile:hover{box-shadow:inset 0 0 0 1px var(--line-2)}
+.tile b{font-weight:600;font-size:13px}
+.tile small{color:var(--muted);font-size:11.5px;line-height:1.4}
+.tile kbd{position:absolute;top:10px;right:10px}
+.tile[aria-checked="true"]{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--go),0 6px 16px -8px var(--go-line)}
+.tile[aria-checked="true"] kbd{background:var(--go);border-color:var(--go);color:#fff}
+.qb-foot{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.qb-foot .grow{flex:1}
+
+/* ---------- Approval A ---------- */
+.ap{border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--amber-line);padding:4px}
+.ap-head{display:flex;align-items:center;gap:8px;padding:7px 10px 8px}
+.ap-head .t{flex:1;font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:500}
+.pill.amber{background:var(--amber-soft);color:var(--amber)}
+.pill.go{background:var(--go-soft);color:var(--go)}
+.ap-body{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line);padding:12px}
+.term{border-radius:10px;background:var(--term);color:var(--term-ink);padding:10px 12px;font-family:var(--mono);font-size:12.5px;line-height:1.55;overflow:auto}
+.term .p{color:#8a8a86}
+.term .cwd{display:block;color:#7c7c78;font-size:11px;margin-top:2px}
+.ap-meta{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.ap-meta span{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:999px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted);font-size:11.5px}
+.ap-foot{display:flex;align-items:center;gap:6px;margin-top:12px}
+.ap-foot .grow{flex:1}
+.split{display:inline-flex;border-radius:999px;background:var(--btn);color:var(--btn-ink);position:relative}
+.split .btn{background:transparent;color:inherit}
+.split .more{width:28px;padding:0;justify-content:center;border-left:1px solid rgba(255,255,255,.18)}
+[data-theme="dark"] .split .more{border-left-color:rgba(0,0,0,.18)}
+.menu{position:absolute;right:0;bottom:36px;min-width:220px;padding:4px;border-radius:12px;background:var(--card);box-shadow:var(--float);color:var(--ink);display:none;z-index:2}
+.menu.open{display:block}
+.menu button{display:flex;width:100%;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;text-align:left;font-size:12.5px}
+.menu button:hover{background:var(--hover)}
+.menu small{display:block;color:var(--muted);font-size:11.5px}
+
+/* ---------- Approval B ---------- */
+.apb{border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);padding:4px}
+.apb-strip{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:12px;background:var(--amber-soft);box-shadow:inset 0 0 0 1px var(--amber-line)}
+.apb-strip .shield{width:30px;height:30px;border-radius:9px;background:var(--card);display:grid;place-items:center;color:var(--amber);box-shadow:var(--block);flex:0 0 auto}
+.apb-strip .q{flex:1;min-width:0}
+.apb-strip .q b{display:block;font-weight:500;font-size:13px}
+.apb-strip .q code{font-family:var(--mono);font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.apb-strip .acts{display:flex;gap:4px}
+.apb-strip .btn{height:28px;padding:0 10px}
+.apb .after{padding:8px 10px 4px;color:var(--faint);font-size:11.5px;display:flex;gap:10px}
+
+/* ---------- Queue A ---------- */
+.tray{border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);padding:4px}
+.tray-head{display:flex;align-items:center;gap:8px;padding:6px 10px 6px}
+.tray-head .t{font-weight:500;font-size:12.5px}
+.tray-head .c{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--btn);color:var(--btn-ink);font-size:10.5px;font-family:var(--mono)}
+.tray-head .grow{flex:1}
+.tray-head .h{color:var(--faint);font-size:11.5px;display:inline-flex;gap:5px;align-items:center}
+.qlist{display:flex;flex-direction:column;gap:3px;padding:0 0 4px}
+.qi{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 6px;border-radius:10px;background:var(--card);box-shadow:0 0 0 1px var(--line);transition:transform .2s var(--ease),opacity .2s}
+.qi .grip{color:var(--faint);cursor:grab;display:grid;place-items:center;width:16px}
+.qi .num{font-family:var(--mono);font-size:11px;color:var(--faint);width:12px}
+.qi .txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qi .ib{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--muted);opacity:.55;transition:opacity .15s,background .15s}
+.qi:hover .ib{opacity:1}
+.qi .ib:hover{background:var(--hover);color:var(--ink)}
+.steerbtn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 10px;border-radius:999px;background:var(--go);color:#fff;font-size:12.5px;font-weight:500}
+.stopbtn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink)}
+
+/* ---------- Queue B ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 2px 8px}
+.chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:28px;padding:0 6px 0 10px;border-radius:999px;background:var(--card);box-shadow:var(--block);font-size:12px}
+.chip .num{font-family:var(--mono);font-size:10.5px;color:var(--faint)}
+.chip .txt{max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip .x{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:var(--faint)}
+.chip .x:hover{background:var(--hover);color:var(--ink)}
+.chip .up{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;color:var(--muted)}
+.chip .up:hover{background:var(--go-soft);color:var(--go)}
+.mode{display:inline-flex;padding:2px;border-radius:999px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.mode button{height:26px;padding:0 10px;border-radius:999px;font-size:12px;color:var(--muted);display:inline-flex;gap:5px;align-items:center}
+.mode button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:var(--block)}
+.mode button[aria-pressed="true"].steer{color:var(--go)}
+
+/* ---------- Steered ---------- */
+.steered-a{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:78%}
+.steered-a .lab{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--go);font-weight:500}
+.steered-a .bubble{max-width:none;background:var(--go-soft);box-shadow:inset 0 0 0 1px var(--go-line)}
+.turn{border-radius:14px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);padding:4px}
+.turn-head{display:flex;align-items:center;gap:8px;padding:6px 10px 7px;font-size:12.5px}
+.turn-head .grow{flex:1}
+.turn-body{background:var(--card);border-radius:10px;box-shadow:0 0 0 1px var(--line);padding:6px}
+.step{display:flex;align-items:center;gap:8px;padding:6px 6px;font-size:12.5px}
+.step .ok{width:16px;height:16px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center}
+.step .spin{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--go);border-right-color:transparent;animation:spin .8s linear infinite;margin:1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.step .when{margin-left:auto;color:var(--faint);font-family:var(--mono);font-size:11px}
+.steer-in{display:flex;align-items:center;gap:8px;margin:4px 0;padding:7px 10px;border-radius:9px;background:var(--go-soft);box-shadow:inset 0 0 0 1px var(--go-line);font-size:12.5px}
+.steer-in .icon{color:var(--go)}
+.steer-in b{font-weight:500;color:var(--go)}
+.steer-in span{color:var(--ink-2);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast{align-self:center;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:var(--btn);color:var(--btn-ink);font-size:11.5px;opacity:0;transform:translateY(4px);transition:all .25s var(--ease)}
+.toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-codex" viewBox="0 0 24 24"><path fill="currentColor" d="M5 7l5 5-5 5-1.4-1.4L7.2 12 3.6 8.4zM11 16h9v2h-9z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M12 8v5M12 16v.01"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></g></symbol>
+  <symbol id="i-steer" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 19v-5a5 5 0 015-5h9M15 5l4 4-4 4"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M5 7h14M5 12h14M5 17h8"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
+</svg>
+
+<div class="top">
+  <h1>Chat prompts</h1>
+  <p>Two directions for each: <b>A</b> refines today's card in the new style, <b>B</b> is a bolder take. Everything here can be clicked.</p>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" aria-pressed="true" data-theme-set="light">Light</button>
+    <button type="button" aria-pressed="false" data-theme-set="dark">Dark</button>
+  </div>
+</div>
+
+<!-- ================= QUESTION ================= -->
+<section>
+  <h2>1 · The agent asks a question</h2>
+  <p class="why">Today: flat bordered rows and a gray Next. Both directions number the options so 1, 2, 3 pick them, and Enter moves on.</p>
+  <div class="pair">
+    <div class="frame">
+      <div class="tag"><b>A</b><span>Refined card</span> · one question at a time, tick pager, numbered rows</div>
+      <div class="chat">
+        <div class="bubble">Add sign-in to the app</div>
+        <div class="qa" data-q="a">
+          <div class="qa-head">
+            <span class="mark"><svg><use href="#i-codex"/></svg></span>
+            <span class="t">Codex has a question</span>
+            <span class="ticks" data-pager><i class="on"></i><i></i><i></i></span>
+          </div>
+          <div class="qa-body">
+            <div class="eyebrow" data-eyebrow>Sign-in · 1 of 3</div>
+            <div class="qtitle" data-title>How should people sign in?</div>
+            <div class="opts" role="radiogroup" data-opts></div>
+            <label class="other"><svg class="icon"><use href="#i-pen"/></svg><input placeholder="Or type your own answer"></label>
+            <div class="qfoot">
+              <span class="grow"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to pick</span>
+              <button class="btn ghost" type="button" data-back>Back</button>
+              <button class="btn primary" type="button" data-next>Next <kbd>↵</kbd></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="tag"><b>B</b><span>Tabs + tiles</span> · every question visible as a tab, options as tiles</div>
+      <div class="chat">
+        <div class="bubble">Add sign-in to the app</div>
+        <div class="qb" data-q="b">
+          <div class="qb-tabs" role="tablist" data-tabs></div>
+          <div class="qb-main">
+            <div class="qtitle" style="margin-top:0" data-title>How should people sign in?</div>
+            <div class="grid2" role="radiogroup" data-opts></div>
+            <label class="other" style="margin-top:8px"><svg class="icon"><use href="#i-pen"/></svg><input placeholder="Something else…"></label>
+          </div>
+          <div class="qb-foot">
+            <span class="mark"><svg><use href="#i-codex"/></svg></span>
+            <span class="grow" style="color:var(--muted);font-size:12px">Codex waits for your answers</span>
+            <button class="btn ghost" type="button">Skip all</button>
+            <button class="btn go" type="button" data-next>Next <kbd style="border-color:rgba(255,255,255,.5);color:#fff">↵</kbd></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= APPROVAL ================= -->
+<section>
+  <h2>2 · The agent asks to run something</h2>
+  <p class="why">Today: a plain card with three equal buttons. A puts the command in a terminal well and folds "for this chat" into the Approve menu. B is a slim strip that sits in the composer's place.</p>
+  <div class="pair">
+    <div class="frame">
+      <div class="tag"><b>A</b><span>Terminal well</span> · Approve with a menu, Y / N keys</div>
+      <div class="chat">
+        <div class="bubble">Clean the build folder</div>
+        <div class="ap">
+          <div class="ap-head">
+            <span class="mark"><svg><use href="#i-codex"/></svg></span>
+            <span class="t">Codex wants to run a command</span>
+            <span class="pill amber"><span class="dot amber pulse"></span>Waiting for you</span>
+          </div>
+          <div class="ap-body">
+            <div class="term"><span class="p">$</span> rm -rf dist &amp;&amp; npm run build<span class="cwd">in repo · main</span></div>
+            <div class="ap-meta"><span><svg class="icon"><use href="#i-folder"/></svg>Deletes files</span><span>Sandbox: workspace</span></div>
+            <div class="ap-foot">
+              <span class="grow"></span>
+              <button class="btn line" type="button">Decline <kbd>N</kbd></button>
+              <span class="split">
+                <button class="btn" type="button">Approve <kbd>Y</kbd></button>
+                <button class="btn more" type="button" aria-label="More ways to approve" data-menu><svg class="icon"><use href="#i-down"/></svg></button>
+                <span class="menu" data-menu-list>
+                  <button type="button"><span>Approve once<small>Ask again next time</small></span></button>
+                  <button type="button"><span>Approve for this chat<small>Commands like this run without asking</small></span></button>
+                  <button type="button"><span>Decline and tell Codex why<small>Opens the message box</small></span></button>
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="tag"><b>B</b><span>Composer strip</span> · the ask takes the message box's spot</div>
+      <div class="chat">
+        <div class="bubble">Clean the build folder</div>
+        <div class="status"><span class="dot amber pulse"></span>Codex is waiting for you</div>
+        <div class="apb">
+          <div class="apb-strip">
+            <span class="shield"><svg class="icon"><use href="#i-shield"/></svg></span>
+            <span class="q"><b>Run this command?</b><code>rm -rf dist &amp;&amp; npm run build</code></span>
+            <span class="acts">
+              <button class="btn ghost" type="button">No</button>
+              <button class="btn line" type="button">Always</button>
+              <button class="btn primary" type="button">Run <kbd>↵</kbd></button>
+            </span>
+          </div>
+          <div class="after"><span><kbd>Esc</kbd> no</span><span><kbd>A</kbd> always in this chat</span><span>Or type to tell Codex something else</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= QUEUE + STEER ================= -->
+<section>
+  <h2>3 · Steer and queue while the agent works</h2>
+  <p class="why">Today: a plain list and an unlabeled arrow beside Stop. Both say plainly what Enter does. Try typing and pressing Enter or Ctrl+Enter in either box.</p>
+  <div class="pair">
+    <div class="frame">
+      <div class="tag"><b>A</b><span>Up-next tray</span> · numbered cards you can drag, a labeled Steer button</div>
+      <div class="chat">
+        <div class="bubble">Refactor the cache layer</div>
+        <div class="status"><span class="dot pulse"></span>Working · 42s</div>
+        <div class="tray" data-tray="a">
+          <div class="tray-head">
+            <span class="t">Up next</span><span class="c" data-count>2</span><span class="grow"></span>
+            <span class="h">Runs after this turn</span>
+          </div>
+          <div class="qlist" data-list></div>
+          <div class="composer" style="background:transparent;box-shadow:none;padding:0">
+            <div class="in">
+              <input class="text" style="width:100%;border:0;outline:0;background:transparent" placeholder="Steer Codex, or queue a message" data-input value="Use the new name everywhere">
+              <div class="ctl">
+                <span class="grow"></span>
+                <button class="stopbtn" type="button" aria-label="Stop Codex"><svg class="icon"><use href="#i-stop"/></svg></button>
+                <button class="steerbtn" type="button" data-steer><svg class="icon"><use href="#i-steer"/></svg>Steer</button>
+              </div>
+            </div>
+          </div>
+          <div class="hintline"><span><kbd>↵</kbd> steer now</span><span><kbd>Ctrl</kbd><kbd>↵</kbd> queue</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="tag"><b>B</b><span>Chips + mode switch</span> · queued messages as chips, Steer / Queue toggle</div>
+      <div class="chat">
+        <div class="bubble">Refactor the cache layer</div>
+        <div class="status"><span class="dot pulse"></span>Working · 42s</div>
+        <div data-tray="b">
+          <div class="chips" data-list></div>
+          <div class="composer">
+            <div class="in">
+              <input class="text" style="width:100%;border:0;outline:0;background:transparent" placeholder="Message Codex" data-input value="Use the new name everywhere">
+              <div class="ctl">
+                <span class="mode" role="group" aria-label="When Enter sends">
+                  <button type="button" class="steer" aria-pressed="true" data-mode="steer"><svg class="icon"><use href="#i-steer"/></svg>Steer</button>
+                  <button type="button" aria-pressed="false" data-mode="queue"><svg class="icon"><use href="#i-queue"/></svg>Queue</button>
+                </span>
+                <span class="grow"></span>
+                <button class="stopbtn" type="button" aria-label="Stop Codex"><svg class="icon"><use href="#i-stop"/></svg></button>
+                <button class="round dark" type="button" aria-label="Send" data-steer><svg class="icon"><use href="#i-up"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= STEERED ================= -->
+<section>
+  <h2>4 · How a steered message reads afterwards</h2>
+  <p class="why">Today a steer looks like any other message. A tags your bubble; B shows it inside the agent's turn, at the moment it arrived.</p>
+  <div class="pair">
+    <div class="frame">
+      <div class="tag"><b>A</b><span>Tagged bubble</span></div>
+      <div class="chat">
+        <div class="bubble">Refactor the cache layer</div>
+        <div class="turn">
+          <div class="turn-head"><span class="mark"><svg><use href="#i-codex"/></svg></span><b style="font-weight:500">Codex</b><span style="color:var(--muted)">Edited 3 files</span><span class="grow"></span><span class="pill go"><span class="dot pulse"></span>Working</span></div>
+          <div class="turn-body">
+            <div class="step"><span class="ok"><svg style="width:10px;height:10px"><use href="#i-check"/></svg></span>Read cache.ts, store.ts<span class="when">2s</span></div>
+            <div class="step"><span class="ok"><svg style="width:10px;height:10px"><use href="#i-check"/></svg></span>Edit cache.ts <span class="mono" style="color:var(--green)">+18</span><span class="mono" style="color:var(--red)">−6</span><span class="when">4s</span></div>
+          </div>
+        </div>
+        <div class="steered-a">
+          <span class="lab"><svg class="icon" style="width:12px;height:12px"><use href="#i-steer"/></svg>Steered mid-turn</span>
+          <div class="bubble">Use the new name everywhere</div>
+        </div>
+        <div class="turn">
+          <div class="turn-body">
+            <div class="step"><span class="spin"></span>Rename CacheStore → Store in 12 files<span class="when">1s</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="frame">
+      <div class="tag"><b>B</b><span>Inside the turn</span></div>
+      <div class="chat">
+        <div class="bubble">Refactor the cache layer</div>
+        <div class="turn">
+          <div class="turn-head"><span class="mark"><svg><use href="#i-codex"/></svg></span><b style="font-weight:500">Codex</b><span style="color:var(--muted)">Edited 3 files</span><span class="grow"></span><span class="pill go"><span class="dot pulse"></span>Working</span></div>
+          <div class="turn-body">
+            <div class="step"><span class="ok"><svg style="width:10px;height:10px"><use href="#i-check"/></svg></span>Read cache.ts, store.ts<span class="when">2s</span></div>
+            <div class="step"><span class="ok"><svg style="width:10px;height:10px"><use href="#i-check"/></svg></span>Edit cache.ts <span class="mono" style="color:var(--green)">+18</span><span class="mono" style="color:var(--red)">−6</span><span class="when">4s</span></div>
+            <div class="steer-in"><svg class="icon"><use href="#i-steer"/></svg><b>You</b><span>Use the new name everywhere</span></div>
+            <div class="step"><span class="spin"></span>Rename CacheStore → Store in 12 files<span class="when">1s</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const svg = (id, cls = "icon", style = "") => `<svg class="${cls}" style="${style}"><use href="#${id}"/></svg>`;
+
+// theme
+$$("[data-theme-set]").forEach((b) => b.addEventListener("click", () => {
+  document.documentElement.dataset.theme = b.dataset.themeSet === "dark" ? "dark" : "";
+  $$("[data-theme-set]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+}));
+
+// questions
+const QS = [
+  { h: "Sign-in", q: "How should people sign in?", o: [["Email and password", "Simplest; we store hashed passwords."], ["Magic link", "No passwords; a link arrives by email."], ["GitHub OAuth", "One click for developers."]] },
+  { h: "Sessions", q: "How long should a session last?", o: [["1 day", "Safer on shared computers."], ["30 days", "Fewer sign-ins."], ["Until sign-out", "Never expires on its own."]] },
+  { h: "Anything else", q: "Anything else I should know?", o: [["Keep it minimal", "Ship the smallest working flow."], ["Add tests", "Cover the sign-in routes."], ["Ask me later", "Decide after the first pass."]] },
+];
+function setupQuestion(root, kind) {
+  let at = 0;
+  const picks = [0, -1, -1];
+  const render = () => {
+    const q = QS[at];
+    $("[data-title]", root).textContent = q.q;
+    if (kind === "a") {
+      $("[data-eyebrow]", root).textContent = `${q.h} · ${at + 1} of ${QS.length}`;
+      $$("[data-pager] i", root).forEach((i, n) => { i.className = n === at ? "on" : n < at ? "done" : ""; });
+      $("[data-opts]", root).innerHTML = q.o.map(([l, d], n) => `<button type="button" class="opt" role="radio" aria-checked="${picks[at] === n}" data-n="${n}"><kbd class="n">${n + 1}</kbd><span class="l"><b>${l}</b><small>${d}</small></span><span class="tick">${svg("i-check", "", "width:10px;height:10px")}</span></button>`).join("");
+      $("[data-back]", root).style.visibility = at ? "visible" : "hidden";
+    } else {
+      $("[data-tabs]", root).innerHTML = QS.map((x, n) => `<button type="button" role="tab" class="qb-tab${picks[n] >= 0 && n !== at ? " done" : ""}" aria-selected="${n === at}" data-tab="${n}"><span class="c">${svg("i-check", "", "width:8px;height:8px")}</span>${x.h}</button>`).join("");
+      $("[data-opts]", root).innerHTML = q.o.map(([l, d], n) => `<button type="button" class="tile" role="radio" aria-checked="${picks[at] === n}" data-n="${n}"><kbd>${n + 1}</kbd><b>${l}</b><small>${d}</small></button>`).join("");
+    }
+    $("[data-next]", root).firstChild.textContent = at === QS.length - 1 ? "Send answers " : "Next ";
+  };
+  root.addEventListener("click", (e) => {
+    const opt = e.target.closest("[data-n]");
+    if (opt) { picks[at] = Number(opt.dataset.n); render(); return; }
+    const tab = e.target.closest("[data-tab]");
+    if (tab) { at = Number(tab.dataset.tab); render(); return; }
+    if (e.target.closest("[data-next]")) { at = (at + 1) % QS.length; render(); return; }
+    if (e.target.closest("[data-back]")) { at = Math.max(0, at - 1); render(); }
+  });
+  render();
+}
+setupQuestion($('[data-q="a"]'), "a");
+setupQuestion($('[data-q="b"]'), "b");
+
+// approve menu
+const menuBtn = $("[data-menu]");
+menuBtn.addEventListener("click", (e) => { e.stopPropagation(); $("[data-menu-list]").classList.toggle("open"); });
+document.addEventListener("click", () => $("[data-menu-list]").classList.remove("open"));
+
+// queues
+function setupTray(root, kind) {
+  let items = ["Also keep the old API working", "Then update the docs"];
+  let mode = "steer";
+  const list = $("[data-list]", root);
+  const input = $("[data-input]", root);
+  const render = () => {
+    if (kind === "a") {
+      list.innerHTML = items.map((t, n) => `<div class="qi"><span class="grip">${svg("i-grip")}</span><span class="num">${n + 1}</span><span class="txt">${t}</span><button class="ib" type="button" title="Send now" data-now="${n}">${svg("i-up")}</button><button class="ib" type="button" title="Edit">${svg("i-pen")}</button><button class="ib" type="button" title="Remove" data-x="${n}">${svg("i-x")}</button></div>`).join("");
+      $("[data-count]", root).textContent = items.length;
+      root.querySelector(".tray-head").style.display = items.length ? "flex" : "none";
+    } else {
+      list.innerHTML = items.map((t, n) => `<span class="chip"><span class="num">${n + 1}</span><span class="txt">${t}</span><button class="up" type="button" title="Send now" data-now="${n}">${svg("i-up", "", "width:12px;height:12px")}</button><button class="x" type="button" title="Remove" data-x="${n}">${svg("i-x", "", "width:11px;height:11px")}</button></span>`).join("");
+      list.style.display = items.length ? "flex" : "none";
+    }
+  };
+  const toast = (text) => {
+    let t = root.parentElement.querySelector(".toast");
+    if (!t) { t = document.createElement("div"); t.className = "toast"; root.parentElement.append(t); }
+    t.innerHTML = `${svg("i-steer")}${text}`;
+    t.classList.add("show");
+    clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 1600);
+  };
+  const send = (queue) => {
+    const text = input.value.trim();
+    if (!text) return;
+    if (queue) { items.push(text); render(); } else toast(`Steered: ${text}`);
+    input.value = "";
+  };
+  root.addEventListener("click", (e) => {
+    const x = e.target.closest("[data-x]");
+    if (x) { items.splice(Number(x.dataset.x), 1); render(); return; }
+    const now = e.target.closest("[data-now]");
+    if (now) { const [t] = items.splice(Number(now.dataset.now), 1); render(); toast(`Sent now: ${t}`); return; }
+    const m = e.target.closest("[data-mode]");
+    if (m) { mode = m.dataset.mode; $$("[data-mode]", root).forEach((b) => b.setAttribute("aria-pressed", String(b === m))); return; }
+    if (e.target.closest("[data-steer]")) send(kind === "b" && mode === "queue");
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    send(e.ctrlKey || e.metaKey || (kind === "b" && mode === "queue"));
+  });
+  render();
+}
+setupTray($('[data-tray="a"]'), "a");
+setupTray($('[data-tray="b"]'), "b");
+</script>
+</body>
+</html>

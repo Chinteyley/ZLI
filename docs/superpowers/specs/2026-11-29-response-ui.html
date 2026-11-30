@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZLI agent replies</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/*
+ * Three ways to show an agent's reply, all with the same content: the work it did, the answer with a heading,
+ * list, code, a table and a note, the sources, the file it changed, and what to do next.
+ * A keeps today's shape and makes it read better. B puts the answer in a card. C runs the whole turn down one line.
+ */
+:root{
+  --ground:#ececeb;--card:#fff;--well:#f5f5f4;--hover:rgba(0,0,0,.045);--line:#e7e7e5;--line-2:#d6d6d3;
+  --ink:#161616;--ink-2:#3b3b3a;--muted:#6b6b68;--faint:#9c9c98;--off:#e1e1de;
+  --go:#c2410c;--go-soft:#fdeee4;--go-line:rgba(194,65,12,.3);--btn:#161616;--btn-ink:#fff;
+  --green:#2f9e44;--green-soft:#e6f4ea;--red:#e03131;--red-soft:#fdeaea;--blue:#1c7ed6;--blue-soft:#e7f1fb;
+  --code:#f7f7f6;--kw:#a626a4;--str:#50a14f;--fn:#4078f2;--com:#a0a1a7;
+  --block:0 0 0 1px rgba(0,0,0,.06);--float:0 0 0 1px rgba(0,0,0,.05),0 2px 4px rgba(0,0,0,.04),0 18px 40px -12px rgba(0,0,0,.18);
+  --sans:Geist,"Segoe UI Variable Text",system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+[data-theme="dark"]{
+  --ground:#0f0f0f;--card:#1a1a1a;--well:#141414;--hover:rgba(255,255,255,.05);--line:#262626;--line-2:#3a3a3a;
+  --ink:#ededed;--ink-2:#cfcfcf;--muted:#a0a0a0;--faint:#6e6e6e;--off:#2e2e2e;
+  --go:#ff7a33;--go-soft:#33200f;--go-line:rgba(255,122,51,.35);--btn:#ededed;--btn-ink:#111;
+  --green:#51cf66;--green-soft:#13291a;--red:#ff6b6b;--red-soft:#331616;--blue:#4dabf7;--blue-soft:#10243a;
+  --code:#121212;--kw:#c678dd;--str:#98c379;--fn:#61afef;--com:#7f848e;
+  --block:0 0 0 1px rgba(255,255,255,.07);--float:0 0 0 1px rgba(255,255,255,.07),0 18px 40px -12px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ground)}
+body{font-family:var(--sans);color:var(--ink);font-size:13px;-webkit-font-smoothing:antialiased;padding:20px 16px 60px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+[hidden]{display:none !important}
+a.src{text-decoration:none}
+.top{max-width:760px;margin:0 auto 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.top p{color:var(--muted);flex:1;min-width:220px}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--card);box-shadow:var(--block)}
+.seg button{height:26px;padding:0 12px;border-radius:999px;color:var(--muted);font-size:12.5px}
+.seg button[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink)}
+.tabs{max-width:760px;margin:0 auto 12px;display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px 0 6px;border-radius:999px;background:var(--card);box-shadow:var(--block);color:var(--muted);font-size:12.5px}
+.tabs button b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--well);color:var(--ink);font-size:11px}
+.tabs button[aria-selected="true"]{color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.tabs button[aria-selected="true"] b{background:var(--btn);color:var(--btn-ink)}
+.why{max-width:760px;margin:0 auto 12px;color:var(--muted);line-height:1.55}
+.why b{color:var(--ink);font-weight:500}
+.stage{max-width:760px;margin:0 auto;background:var(--card);border-radius:16px;box-shadow:0 0 0 1px rgba(0,0,0,.04),0 8px 24px -10px rgba(0,0,0,.1);padding:22px 24px 26px}
+[data-theme="dark"] .stage{box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.chat{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.ask{align-self:flex-end;max-width:78%;padding:9px 14px;border-radius:16px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);font-size:13.5px}
+.mono{font-family:var(--mono)}
+.icon{width:14px;height:14px;flex:0 0 auto}
+.mark{width:22px;height:22px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:inline-grid;place-items:center;flex:0 0 auto}
+.mark svg{width:12px;height:12px}
+.dot{width:6px;height:6px;border-radius:50%;flex:0 0 auto}
+.ok{width:16px;height:16px;border-radius:50%;background:var(--green);color:#fff;display:inline-grid;place-items:center;flex:0 0 auto}
+.ok svg{width:10px;height:10px}
+.bad{width:16px;height:16px;border-radius:50%;background:var(--red);color:#fff;display:inline-grid;place-items:center;flex:0 0 auto}
+.bad svg{width:9px;height:9px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.pill.soft{background:var(--well);box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.pill.green{background:var(--green-soft);color:var(--green)}
+.pill.red{background:var(--red-soft);color:var(--red)}
+.pill.go{background:var(--go-soft);color:var(--go)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:500;white-space:nowrap;transition:background .15s var(--ease)}
+.btn.line{box-shadow:inset 0 0 0 1px var(--line-2)}
+.btn.line:hover{background:var(--hover)}
+.btn.primary{background:var(--btn);color:var(--btn-ink)}
+.ib{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;color:var(--faint)}
+.ib:hover{background:var(--hover);color:var(--ink)}
+
+/* ---------- prose shared ---------- */
+.prose{font-size:14px;line-height:1.65;color:var(--ink-2)}
+.prose > * + *{margin-top:12px}
+.prose h3{font-size:15px;font-weight:600;color:var(--ink);letter-spacing:-.01em;margin-top:20px}
+.prose strong{color:var(--ink);font-weight:600}
+.prose code{font-family:var(--mono);font-size:12.5px;padding:1px 6px;border-radius:6px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.prose a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.prose a:hover{text-decoration-color:var(--go)}
+.prose ol,.prose ul{padding-left:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.prose ol{counter-reset:n}
+.prose ol li{counter-increment:n;display:flex;gap:10px}
+.prose ol li::before{content:counter(n);flex:0 0 auto;width:20px;height:20px;margin-top:2px;border-radius:6px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;font:500 11px var(--mono);color:var(--muted)}
+.prose ul li{display:flex;gap:10px}
+.prose ul li::before{content:"";flex:0 0 auto;width:5px;height:5px;margin-top:10px;border-radius:50%;background:var(--faint)}
+.cite{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;margin:0 1px;border-radius:5px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);font:500 10px var(--mono);color:var(--muted);vertical-align:2px;cursor:pointer}
+.cite:hover{background:var(--go-soft);color:var(--go);box-shadow:inset 0 0 0 1px var(--go-line)}
+
+.codeblock{border-radius:12px;background:var(--code);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.codehead{display:flex;align-items:center;gap:8px;height:34px;padding:0 6px 0 12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.codehead .f{font-family:var(--mono);color:var(--ink)}
+.codehead .grow{flex:1}
+.codeblock pre{margin:0;padding:10px 0;font-family:var(--mono);font-size:12.5px;line-height:1.65;overflow:auto;color:var(--ink)}
+.codeblock .ln{display:block;padding:0 14px}
+.codeblock .ln i{display:inline-block;width:22px;color:var(--faint);font-style:normal;user-select:none}
+.codeblock .ln.add{background:var(--green-soft)}
+.codeblock .ln.add i{color:var(--green)}
+.codeblock .ln.del{background:var(--red-soft)}
+.codeblock .ln.del i{color:var(--red)}
+.kw{color:var(--kw)}.str{color:var(--str)}.fn{color:var(--fn)}.com{color:var(--com)}
+
+.table{width:100%;border-collapse:separate;border-spacing:0;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden;font-size:13px}
+.table th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:8px 12px;background:var(--well);border-bottom:1px solid var(--line)}
+.table td{padding:9px 12px;border-bottom:1px solid var(--line);color:var(--ink-2)}
+.table tr:last-child td{border-bottom:0}
+.table td:first-child{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
+
+.note{display:flex;gap:10px;padding:10px 12px;border-radius:12px;background:var(--blue-soft);color:var(--ink-2);font-size:13px;line-height:1.55}
+.note .icon{color:var(--blue);margin-top:2px}
+.note.warn{background:var(--go-soft)}
+.note.warn .icon{color:var(--go)}
+
+.sources{display:flex;flex-wrap:wrap;gap:6px}
+.src{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:26px;padding:0 10px 0 4px;border-radius:999px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);font-size:12px;color:var(--ink-2)}
+.src .n{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--card);box-shadow:var(--block);font:500 10px var(--mono);color:var(--muted)}
+.src .h{color:var(--faint)}
+.src:hover{box-shadow:inset 0 0 0 1px var(--line-2)}
+
+.actions{display:flex;align-items:center;gap:2px;color:var(--faint);font-size:12px}
+.actions .grow{flex:1}
+.actions .meta{display:inline-flex;align-items:center;gap:8px;padding-left:6px}
+.actions .meta span + span::before{content:"·";margin-right:8px;color:var(--line-2)}
+
+.follow{display:flex;flex-wrap:wrap;gap:6px}
+.follow button{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:12.5px;color:var(--ink-2);transition:all .15s var(--ease)}
+.follow button:hover{box-shadow:inset 0 0 0 1px var(--go);color:var(--go);background:var(--go-soft)}
+.follow button .icon{color:var(--faint)}
+.follow button:hover .icon{color:var(--go)}
+
+/* ---------- A ---------- */
+.a-work{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px 8px 8px;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);text-align:left;font-size:12.5px;color:var(--muted)}
+.a-work:hover{box-shadow:inset 0 0 0 1px var(--line-2)}
+.a-work b{color:var(--ink);font-weight:500}
+.a-work .grow{flex:1}
+.a-work .chev{transition:transform .2s var(--ease)}
+.a-work[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.a-steps{display:none;margin-top:-8px;padding:6px 8px;border-radius:0 0 12px 12px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.a-steps.open{display:block}
+.step{display:flex;align-items:center;gap:9px;padding:5px 4px;font-size:12.5px;color:var(--ink-2)}
+.step .when{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.lead{font-size:15.5px;line-height:1.6;color:var(--ink)}
+.filecard{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);background:var(--card)}
+.filecard .ficon{width:30px;height:30px;border-radius:9px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;color:var(--muted)}
+.filecard .fn2{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.filecard .fn2 b{font-family:var(--mono);font-size:12.5px;font-weight:500}
+.filecard .fn2 small{color:var(--faint);font-size:11.5px}
+
+/* ---------- B ---------- */
+.b-strip{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.b-strip .grow{flex:1}
+.b-card{border-radius:16px;background:var(--card);box-shadow:var(--float);overflow:hidden}
+.b-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.b-head b{font-weight:600;font-size:13px}
+.b-head .grow{flex:1}
+.b-tldr{margin:14px 16px 0;padding:12px 14px;border-radius:12px;background:var(--go-soft);box-shadow:inset 0 0 0 1px var(--go-line)}
+.b-tldr .eyebrow{font:500 10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--go);margin-bottom:4px}
+.b-tldr p{font-size:14px;line-height:1.55;color:var(--ink)}
+.b-body{padding:4px 16px 16px}
+.b-foot{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 16px;border-top:1px solid var(--line);background:var(--well)}
+.b-foot .grow{flex:1}
+.b-files{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.b-files b{font-family:var(--mono);font-weight:500;color:var(--ink)}
+.add{color:var(--green);font-family:var(--mono);font-size:12px}
+.del{color:var(--red);font-family:var(--mono);font-size:12px}
+.b-sec{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font:500 10.5px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+.b-sec::after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* ---------- C ---------- */
+.c-turn{position:relative;padding-left:30px}
+.c-turn::before{content:"";position:absolute;left:10px;top:12px;bottom:12px;width:1.5px;background:linear-gradient(var(--line-2),var(--line-2) 70%,transparent)}
+.c-node{position:relative}
+.c-node + .c-node{margin-top:14px}
+.c-node > .pin{position:absolute;left:-30px;top:0;width:22px;height:22px;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line-2);display:grid;place-items:center;color:var(--muted)}
+.c-node > .pin svg{width:11px;height:11px}
+.c-node > .pin.done{background:var(--green);box-shadow:none;color:#fff}
+.c-node > .pin.fail{background:var(--red);box-shadow:none;color:#fff}
+.c-node > .pin.ans{background:var(--btn);box-shadow:none;color:var(--btn-ink)}
+.c-label{display:flex;align-items:center;gap:8px;min-height:22px;font-size:12.5px;color:var(--muted)}
+.c-label b{color:var(--ink);font-weight:500}
+.c-label .when{margin-left:auto;font:11px var(--mono);color:var(--faint)}
+.c-sub{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+.c-think{margin-top:6px;padding:8px 12px;border-left:2px solid var(--line-2);color:var(--muted);font-size:12.5px;line-height:1.55;font-style:italic}
+.c-err{margin-top:6px;border-radius:10px;background:var(--code);box-shadow:inset 0 0 0 1px var(--line);padding:8px 12px;font:12px/1.55 var(--mono);color:var(--red)}
+.c-ans{margin-top:8px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-codex" viewBox="0 0 24 24"><path fill="currentColor" d="M5 7l5 5-5 5-1.4-1.4L7.2 12 3.6 8.4zM11 16h9v2h-9z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11 7"/></g></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M7 10v10M7 10l4-7c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 012 2.3l-1.2 7A2 2 0 0117.3 20H7"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M6 3h8l5 5v13H6zM14 3v5h5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M12 11v6M12 7.5v.01"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M16 16l4 4"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 8l4 4-4 4M12 17h7"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17"/></symbol>
+</svg>
+
+<div class="top">
+  <h1>Agent replies</h1>
+  <p>The same reply, three ways. Click through A, B and C. Anything with a hover state can be tried.</p>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" aria-pressed="true" data-theme-set="light">Light</button>
+    <button type="button" aria-pressed="false" data-theme-set="dark">Dark</button>
+  </div>
+</div>
+<div class="tabs" role="tablist">
+  <button type="button" role="tab" aria-selected="true" data-tab="a"><b>A</b>Reading first</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="b"><b>B</b>Answer card</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="c"><b>C</b>One line down the turn</button>
+</div>
+<p class="why" data-why></p>
+
+<div class="stage">
+  <!-- ============ A ============ -->
+  <div class="chat" data-variant="a">
+    <div class="ask">Why are the blog pages stale after I publish?</div>
+    <button type="button" class="a-work" aria-expanded="false" data-toggle>
+      <span class="mark"><svg><use href="#i-codex"/></svg></span>
+      <b>Worked for 13s</b><span>8 steps · 1 file edited · 1 test failed</span>
+      <span class="grow"></span>
+      <span class="pill red" style="height:20px">1 failed</span>
+      <svg class="icon chev"><use href="#i-right"/></svg>
+    </button>
+    <div class="a-steps" data-steps>
+      <div class="step"><span class="ok"><svg><use href="#i-check"/></svg></span>Read <span class="mono">cache.ts</span>, <span class="mono">posts.ts</span><span class="when">1s</span></div>
+      <div class="step"><span class="ok"><svg><use href="#i-check"/></svg></span>Searched for <span class="mono">revalidateTag</span><span class="when">1s</span></div>
+      <div class="step"><span class="ok"><svg><use href="#i-check"/></svg></span>Read 3 pages on nextjs.org, github.com, mdn<span class="when">2s</span></div>
+      <div class="step"><span class="ok"><svg><use href="#i-check"/></svg></span>Ran <span class="mono">npm run build</span><span class="when">4s</span></div>
+      <div class="step"><span class="ok"><svg><use href="#i-check"/></svg></span>Edited <span class="mono">src/lib/cache.ts</span> <span class="add">+6</span> <span class="del">−2</span><span class="when">1s</span></div>
+      <div class="step"><span class="bad"><svg><use href="#i-x"/></svg></span>Ran <span class="mono">npm test -- cache</span><span class="when">2s</span></div>
+    </div>
+
+    <div class="prose">
+      <p class="lead">The pages stay stale because <code>getPosts</code> fetches without a tag, so <code>revalidateTag('posts')</code> has nothing to clear.</p>
+      <p>Next.js only drops cached fetches that carry the tag you revalidate <span class="cite">1</span>. Your publish action calls it correctly; the fetch it should clear was never tagged.</p>
+      <h3>What I changed</h3>
+      <div class="codeblock">
+        <div class="codehead"><svg class="icon"><use href="#i-file"/></svg><span class="f">src/lib/cache.ts</span><span class="add">+6</span><span class="del">−2</span><span class="grow"></span><button class="ib" type="button" title="Copy"><svg class="icon"><use href="#i-copy"/></svg></button></div>
+<pre><span class="ln"><i>12</i><span class="kw">export async function</span> <span class="fn">getPosts</span>() {</span><span class="ln del"><i>−</i>  <span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(API_URL);</span><span class="ln add"><i>+</i>  <span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(API_URL, {</span><span class="ln add"><i>+</i>    next: { tags: [<span class="str">'posts'</span>] },</span><span class="ln add"><i>+</i>  });</span><span class="ln"><i>16</i>  <span class="kw">return</span> res.<span class="fn">json</span>();</span><span class="ln"><i>17</i>}</span></pre>
+      </div>
+      <h3>Where it stands</h3>
+      <table class="table">
+        <thead><tr><th>Check</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>npm run build</td><td><span class="pill green">Passed</span></td></tr>
+          <tr><td>npm test -- cache</td><td><span class="pill red">1 failing</span> &nbsp;<code class="mono" style="font-size:12px">tags</code> is undefined in the test's mock</td></tr>
+        </tbody>
+      </table>
+      <div class="note warn"><svg class="icon"><use href="#i-info"/></svg><span>The failing test mocks <code>fetch</code> without the new options. I'll update the mock next unless you want to look first.</span></div>
+    </div>
+
+    <div class="sources">
+      <a class="src" href="#"><span class="n">1</span>Functions: revalidateTag <span class="h">nextjs.org</span></a>
+      <a class="src" href="#"><span class="n">2</span>revalidateTag does not clear the cache <span class="h">github.com</span></a>
+      <a class="src" href="#"><span class="n">3</span>HTTP caching <span class="h">mdn</span></a>
+    </div>
+    <div class="actions">
+      <button class="ib" type="button" title="Copy"><svg class="icon"><use href="#i-copy"/></svg></button>
+      <button class="ib" type="button" title="Branch from here"><svg class="icon"><use href="#i-branch"/></svg></button>
+      <button class="ib" type="button" title="Retry"><svg class="icon"><use href="#i-retry"/></svg></button>
+      <span class="meta"><span>Opus 5.5</span><span>13s</span><span>$0.61</span></span>
+      <span class="grow"></span>
+      <button class="btn line" type="button"><svg class="icon"><use href="#i-file"/></svg>Open diff</button>
+    </div>
+    <div class="follow">
+      <button type="button"><svg class="icon"><use href="#i-arrow"/></svg>Fix the failing test</button>
+      <button type="button"><svg class="icon"><use href="#i-arrow"/></svg>Explain revalidatePath vs revalidateTag</button>
+      <button type="button"><svg class="icon"><use href="#i-arrow"/></svg>Commit this</button>
+    </div>
+  </div>
+
+  <!-- ============ B ============ -->
+  <div class="chat" data-variant="b" hidden>
+    <div class="ask">Why are the blog pages stale after I publish?</div>
+    <div class="b-strip">
+      <span class="mark"><svg><use href="#i-codex"/></svg></span>
+      <span>Codex worked for <b style="color:var(--ink);font-weight:500">13s</b></span>
+      <span class="pill soft"><svg class="icon" style="width:12px;height:12px"><use href="#i-search"/></svg>3 reads</span>
+      <span class="pill soft"><svg class="icon" style="width:12px;height:12px"><use href="#i-globe"/></svg>3 pages</span>
+      <span class="pill soft"><svg class="icon" style="width:12px;height:12px"><use href="#i-term"/></svg>2 commands</span>
+      <span class="pill soft"><svg class="icon" style="width:12px;height:12px"><use href="#i-pen"/></svg>1 edit</span>
+      <span class="grow"></span>
+      <button class="ib" type="button" title="Show steps"><svg class="icon"><use href="#i-right"/></svg></button>
+    </div>
+    <article class="b-card">
+      <div class="b-head">
+        <b>Stale blog pages</b><span class="pill go">Fixed, 1 test left</span><span class="grow"></span>
+        <button class="ib" type="button" title="Copy"><svg class="icon"><use href="#i-copy"/></svg></button>
+      </div>
+      <div class="b-tldr">
+        <div class="eyebrow">In short</div>
+        <p><code class="mono" style="font-size:12.5px">getPosts</code> fetched without a tag, so publishing had nothing to clear. I tagged it; one test needs its mock updated.</p>
+      </div>
+      <div class="b-body prose">
+        <div class="b-sec">Why</div>
+        <p>Next.js only drops cached fetches that carry the tag you revalidate <span class="cite">1</span>. Your publish action calls <code>revalidateTag('posts')</code>, but the fetch it should clear was never tagged.</p>
+        <div class="b-sec">Fix</div>
+        <div class="codeblock">
+          <div class="codehead"><svg class="icon"><use href="#i-file"/></svg><span class="f">src/lib/cache.ts</span><span class="add">+6</span><span class="del">−2</span><span class="grow"></span><button class="ib" type="button" title="Copy"><svg class="icon"><use href="#i-copy"/></svg></button></div>
+<pre><span class="ln del"><i>−</i>  <span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(API_URL);</span><span class="ln add"><i>+</i>  <span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(API_URL, {</span><span class="ln add"><i>+</i>    next: { tags: [<span class="str">'posts'</span>] },</span><span class="ln add"><i>+</i>  });</span></pre>
+        </div>
+        <div class="b-sec">Checks</div>
+        <ol>
+          <li><span><code>npm run build</code> passes.</span></li>
+          <li><span><code>npm test -- cache</code> fails: the test mocks <code>fetch</code> without the new options.</span></li>
+        </ol>
+        <div class="b-sec">Sources</div>
+        <div class="sources">
+          <a class="src" href="#"><span class="n">1</span>Functions: revalidateTag <span class="h">nextjs.org</span></a>
+          <a class="src" href="#"><span class="n">2</span>revalidateTag does not clear… <span class="h">github.com</span></a>
+          <a class="src" href="#"><span class="n">3</span>HTTP caching <span class="h">mdn</span></a>
+        </div>
+      </div>
+      <div class="b-foot">
+        <span class="b-files"><svg class="icon"><use href="#i-file"/></svg><b>cache.ts</b><span class="add">+6</span><span class="del">−2</span></span>
+        <span class="grow"></span>
+        <button class="btn line" type="button">Open diff</button>
+        <button class="btn primary" type="button">Fix the test</button>
+      </div>
+    </article>
+    <div class="actions">
+      <button class="ib" type="button" title="Branch from here"><svg class="icon"><use href="#i-branch"/></svg></button>
+      <button class="ib" type="button" title="Retry"><svg class="icon"><use href="#i-retry"/></svg></button>
+      <span class="meta"><span>Opus 5.5</span><span>$0.61</span></span>
+    </div>
+  </div>
+
+  <!-- ============ C ============ -->
+  <div class="chat" data-variant="c" hidden>
+    <div class="ask">Why are the blog pages stale after I publish?</div>
+    <div class="c-turn">
+      <div class="c-node">
+        <span class="pin"><svg><use href="#i-codex"/></svg></span>
+        <div class="c-label"><b>Codex</b><span>thought for 2s</span><span class="when">0:00</span></div>
+        <div class="c-think">The publish action already calls revalidateTag. If pages stay stale, the fetch is probably untagged.</div>
+      </div>
+      <div class="c-node">
+        <span class="pin done"><svg><use href="#i-check"/></svg></span>
+        <div class="c-label"><b>Explored</b><span>2 files, 1 search, 3 pages</span><span class="when">0:02</span></div>
+        <div class="c-sub">
+          <span class="pill soft mono">cache.ts</span><span class="pill soft mono">posts.ts</span>
+          <span class="pill soft">nextjs.org</span><span class="pill soft">github.com</span><span class="pill soft">mdn</span>
+        </div>
+      </div>
+      <div class="c-node">
+        <span class="pin done"><svg><use href="#i-check"/></svg></span>
+        <div class="c-label"><b>Edited</b><span class="mono">src/lib/cache.ts</span><span class="add">+6</span><span class="del">−2</span><span class="when">0:07</span></div>
+      </div>
+      <div class="c-node">
+        <span class="pin fail"><svg><use href="#i-x"/></svg></span>
+        <div class="c-label"><b>Ran</b><span class="mono">npm test -- cache</span><span class="pill red" style="height:20px">1 failed</span><span class="when">0:11</span></div>
+        <div class="c-err">TypeError: Cannot read properties of undefined (reading 'tags')<br>&nbsp;&nbsp;at revalidateAll (src/lib/cache.ts:42:18)</div>
+      </div>
+      <div class="c-node">
+        <span class="pin ans"><svg><use href="#i-arrow"/></svg></span>
+        <div class="c-label"><b>Answer</b><span class="when">0:13</span></div>
+        <div class="c-ans prose">
+          <p class="lead">The pages stay stale because <code>getPosts</code> fetches without a tag, so <code>revalidateTag('posts')</code> has nothing to clear <span class="cite">1</span>.</p>
+          <div class="codeblock">
+            <div class="codehead"><svg class="icon"><use href="#i-file"/></svg><span class="f">src/lib/cache.ts</span><span class="grow"></span><button class="ib" type="button" title="Copy"><svg class="icon"><use href="#i-copy"/></svg></button></div>
+<pre><span class="ln add"><i>+</i>  <span class="kw">const</span> res = <span class="kw">await</span> <span class="fn">fetch</span>(API_URL, {</span><span class="ln add"><i>+</i>    next: { tags: [<span class="str">'posts'</span>] },</span><span class="ln add"><i>+</i>  });</span></pre>
+          </div>
+          <div class="note"><svg class="icon"><use href="#i-info"/></svg><span>The cache test fails because its <code>fetch</code> mock has no options. That's the next fix.</span></div>
+          <div class="sources">
+            <a class="src" href="#"><span class="n">1</span>Functions: revalidateTag <span class="h">nextjs.org</span></a>
+            <a class="src" href="#"><span class="n">2</span>revalidateTag does not clear… <span class="h">github.com</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="ib" type="button" title="Copy"><svg class="icon"><use href="#i-copy"/></svg></button>
+      <button class="ib" type="button" title="Branch from here"><svg class="icon"><use href="#i-branch"/></svg></button>
+      <button class="ib" type="button" title="Retry"><svg class="icon"><use href="#i-retry"/></svg></button>
+      <span class="meta"><span>Opus 5.5</span><span>13s</span><span>$0.61</span></span>
+    </div>
+    <div class="follow">
+      <button type="button"><svg class="icon"><use href="#i-arrow"/></svg>Fix the failing test</button>
+      <button type="button"><svg class="icon"><use href="#i-arrow"/></svg>Commit this</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const WHY = {
+  a: "<b>A · Reading first.</b> Today's shape, cleaned up. All the work folds into one line you can open. The answer starts with a larger lead sentence, then headings, numbered lists, a code block with the file name and the diff, a table for results, a note for what's left, numbered sources you can hover, and suggested next steps.",
+  b: "<b>B · Answer card.</b> The work becomes a row of counts. The answer sits in its own card with a title, a status pill and an \"In short\" box at the top, then labeled sections. The changed file and the next action sit in the card's footer.",
+  c: "<b>C · One line down the turn.</b> Thinking, each step and the answer hang off one line in the order they happened, with times. An error shows its first lines right where it happened, and the answer is the last stop on the line.",
+};
+const $$ = (s) => [...document.querySelectorAll(s)];
+function pick(v) {
+  $$("[data-tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === v)));
+  $$("[data-variant]").forEach((n) => (n.hidden = n.dataset.variant !== v));
+  document.querySelector("[data-why]").innerHTML = WHY[v];
+}
+$$("[data-tab]").forEach((t) => t.addEventListener("click", () => pick(t.dataset.tab)));
+pick("a");
+$$("[data-theme-set]").forEach((b) => b.addEventListener("click", () => {
+  document.documentElement.dataset.theme = b.dataset.themeSet === "dark" ? "dark" : "";
+  $$("[data-theme-set]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+}));
+const toggle = document.querySelector("[data-toggle]");
+toggle.addEventListener("click", () => {
+  const open = toggle.getAttribute("aria-expanded") !== "true";
+  toggle.setAttribute("aria-expanded", String(open));
+  document.querySelector("[data-steps]").classList.toggle("open", open);
+});
+</script>
+</body>
+</html>
