@@ -1,15 +1,18 @@
 import {
   type BuddyCommand,
+  type BuddyGroup,
   type BuddyProjection,
   buddyNamed,
   findBuddy,
   firstSentence,
   type GoalProjection,
+  groupTargets,
   isBuddyHome,
   isOpenTask,
   isTeam,
   MAX_BUDDIES,
   MAX_GOAL,
+  MAX_GROUPS,
   MAX_HANDOFF_DEPTH,
   MAX_OPEN_JOBS,
   MAX_TEAM_TASKS,
@@ -99,6 +102,7 @@ export function decideBuddy(projection: RuntimeProjection, command: BuddyCommand
           ...(command.to ? { to: command.to } : {}),
           ...(command.unanswered ? { unanswered: true } : {}),
           ...(command.progress ? { progress: true } : {}),
+          ...(command.team ? { team: command.team } : {}),
           ...(command.asks ? { asks: command.asks } : {}),
         },
       ];
@@ -106,8 +110,13 @@ export function decideBuddy(projection: RuntimeProjection, command: BuddyCommand
     case "buddies.team.send": {
       // Each buddy it reaches gets its own copy, answered in its own 1:1 chat and shown back in the team chat.
       const known = new Set((projection.buddyMessages ?? []).map((message) => message.messageId));
-      const targets = teamTargets(projection, command.text);
-      if (targets.length === 0) throw new DomainError("buddy_missing", "There is nobody on the team to read this.");
+      const group = command.groupId ? requireGroup(projection, command.groupId) : undefined;
+      const targets = group ? groupTargets(projection, group, command.text) : teamTargets(projection, command.text);
+      if (targets.length === 0)
+        throw new DomainError(
+          "buddy_missing",
+          group ? "This group has nobody in it. Add a buddy first." : "There is nobody on the team to read this.",
+        );
       return targets
         .map((buddy) => ({ buddy, messageId: teamCopyId(command.messageId, buddy.buddyId) }))
         .filter(({ messageId }) => !known.has(messageId))
@@ -117,8 +126,35 @@ export function decideBuddy(projection: RuntimeProjection, command: BuddyCommand
           messageId,
           text: command.text,
           team: command.messageId,
+          ...(group ? { group: group.groupId } : {}),
         }));
     }
+    case "buddies.group.create": {
+      const { group } = command;
+      if ((projection.buddyGroups ?? []).some((entry) => entry.groupId === group.groupId)) return [];
+      if ((projection.buddyGroups ?? []).length >= MAX_GROUPS)
+        throw new DomainError("group_limit", `You can have at most ${MAX_GROUPS} groups.`);
+      checkGroup(projection, group);
+      return [{ type: "buddies.group.created", group: { ...group, buddyIds: [...new Set(group.buddyIds)] } }];
+    }
+    case "buddies.group.update": {
+      const group = requireGroup(projection, command.groupId);
+      const { projectId, buddyIds, leadId: askedLead } = command.changes;
+      const members = buddyIds ?? group.buddyIds;
+      // A lead who leaves the group hands it to the next member.
+      const leadId = askedLead ?? (members.includes(group.leadId) ? group.leadId : (members[0] ?? group.leadId));
+      const place = projectId === null ? undefined : (projectId ?? group.projectId);
+      checkGroup(projection, { buddyIds: members, leadId, ...(place ? { projectId: place } : {}) });
+      const changes = {
+        ...command.changes,
+        ...(command.changes.buddyIds ? { buddyIds: [...new Set(command.changes.buddyIds)] } : {}),
+        ...(leadId !== group.leadId ? { leadId } : {}),
+      };
+      return [{ type: "buddies.group.updated", groupId: group.groupId, changes }];
+    }
+    case "buddies.group.remove":
+      if (!(projection.buddyGroups ?? []).some((entry) => entry.groupId === command.groupId)) return [];
+      return [{ type: "buddies.group.removed", groupId: command.groupId }];
     case "buddy.chat.thread": {
       const buddy = requireBuddy(projection, command.buddyId);
       if (buddy.chatThreadId === command.threadId) return [];
@@ -431,6 +467,7 @@ export function decideBuddy(projection: RuntimeProjection, command: BuddyCommand
       const lead = requireBuddy(projection, command.goal.buddyId);
       if (lead.archived) throw new DomainError("buddy_missing", `${lead.name} was removed from the team.`);
       if (findGoal(projection, command.goal.goalId)) return [];
+      if (command.goal.groupId) requireGroup(projection, command.goal.groupId);
       const projectId =
         command.goal.projectId ?? projection.projects.find((project) => isBuddyHome(project))?.projectId;
       if (!projectId || !projection.projects.some((project) => project.projectId === projectId))
@@ -731,6 +768,23 @@ function teamJob(
     },
     handoffDepth: 0,
   };
+}
+
+function requireGroup(projection: RuntimeProjection, groupId: string): BuddyGroup {
+  const group = (projection.buddyGroups ?? []).find((entry) => entry.groupId === groupId);
+  if (!group) throw new DomainError("group_missing", "That group was deleted.");
+  return group;
+}
+
+/** A group's members are buddies still on the team, it is led by one of them, and its project is in ZLI. */
+function checkGroup(projection: RuntimeProjection, group: Pick<BuddyGroup, "buddyIds" | "leadId" | "projectId">): void {
+  for (const buddyId of group.buddyIds) {
+    const member = requireBuddy(projection, buddyId);
+    if (member.archived) throw new DomainError("buddy_missing", `${member.name} was removed from the team.`);
+  }
+  if (!group.buddyIds.includes(group.leadId)) throw new DomainError("group_lead", "The lead has to be in the group.");
+  if (group.projectId && !projection.projects.some((project) => project.projectId === group.projectId))
+    throw new DomainError("project_missing", "That project is not in ZLI.");
 }
 
 function requireBuddy(projection: RuntimeProjection, buddyId: string): BuddyProjection {

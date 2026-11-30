@@ -63,6 +63,21 @@ describe("appendThreadMessage", () => {
     const second = { messageId: "m2", threadId: busy, turnId: "t1", role: "assistant" as const, text: "lo" };
     expect(appendThreadMessage([first], second)).toEqual([{ ...first, text: "Hello" }]);
   });
+
+  it("keeps a shown page apart from the reply text around it", () => {
+    const before = { messageId: "m1", threadId: busy, turnId: "t1", role: "assistant" as const, text: "Here:" };
+    const shown = {
+      messageId: "m2",
+      threadId: busy,
+      turnId: "t1",
+      role: "assistant" as const,
+      text: "",
+      visual: { kind: "html" as const, title: "Card", html: "<p>hi</p>", shownAt: "2026-11-29T10:00:00.000Z" },
+    };
+    const after = { messageId: "m3", threadId: busy, turnId: "t1", role: "assistant" as const, text: "Done." };
+    const messages = appendThreadMessage(appendThreadMessage([before], shown), after);
+    expect(messages).toEqual([before, shown, after]);
+  });
 });
 
 describe("deliverAgentMessage", () => {

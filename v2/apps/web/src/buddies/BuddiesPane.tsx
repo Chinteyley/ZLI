@@ -2,23 +2,26 @@ import {
   type BuddyProjection,
   type BuddyQuality,
   buddiesInOrder,
+  firstSentence,
   isOpenTask,
   needsYou,
   openQuestion,
   type ProviderKind,
   type RoutineProjection,
   type RuntimeProjection,
+  spentThisWeek,
   type TaskProjection,
   taskLine,
 } from "@zli-v2/contracts";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { useSavedAccounts } from "../accounts/accounts.js";
+import { pickableDiscoveries, useOffList } from "../agent/agentsOff.js";
 import { listedDiscoveries, providerDisplayName } from "../agent/providers.js";
 import { makeCommandId } from "../runtime/commandId.js";
-import { relativeTime } from "../sessions/sessions.js";
 import { updateAppSettings, useAppSettings } from "../settings/appSettings.js";
 import { type AvatarMood, BuddyAvatar } from "../teammates/BuddyAvatar.js";
-import { BUDDY_COLOR_NAMES } from "../teammates/buddies.js";
+import { BUDDY_COLOR_NAMES, buddyHex } from "../teammates/buddies.js";
 import { lookOf } from "../teammates/pixelBuddies.js";
 import { Button, IconButton } from "../ui/Button.js";
 import { Dialog } from "../ui/Dialog.js";
@@ -30,11 +33,21 @@ import { BuddyChat } from "./BuddyChat.js";
 import { BuddyList } from "./BuddyList.js";
 import { BuddyLookEditor } from "./BuddyLookEditor.js";
 import { QUALITY_LEVELS } from "./BuddyModelPicker.js";
-import { LibraryTab, SettingsTab } from "./BuddyTabs.js";
-import { GoalComposer, GoalList, isPlanTurn, isWebTask } from "./Goals.js";
-import { TEAM_CHAT_ID, TeamChat } from "./TeamChat.js";
-import { NewTeam, TeamView, teamFromPageId, teamPageId } from "./TeamView.js";
-import { buddyStats, duration, freeName, money, parseBuddyFile, SCHEDULES, starterTeam, triggerLabel } from "./team.js";
+import { accessLabel, LibraryTab, SettingsTab } from "./BuddyTabs.js";
+import { isWebTask } from "./Goals.js";
+import { GroupDialog, GroupPage, groupFromPageId, groupPageId } from "./Groups.js";
+import { TeamView, teamFromPageId } from "./TeamView.js";
+import {
+  buddyStats,
+  duration,
+  freeName,
+  money,
+  parseBuddyFile,
+  SCHEDULES,
+  starterTeam,
+  triggerLabel,
+  triggerParts,
+} from "./team.js";
 import { type Run, useRun } from "./useRun.js";
 import "./buddies.css";
 
@@ -48,9 +61,60 @@ export function buddyMood(buddy: BuddyProjection, tasks: readonly TaskProjection
   return "idle";
 }
 
+/** How long a finished job keeps its buddy marked Done before it reads as Idle again. */
+const DONE_FOR_MS = 60 * 60_000;
+
+export type BuddyStatus = { label: string; tone: "" | "is-working" | "is-warn" | "is-ok" | "is-bad" };
+
+/**
+ * A buddy's state as one word for its status pill. Needs you covers questions and results waiting for a look, the
+ * same tasks the sidebar's badge counts; Working includes a reply in its own chat.
+ */
+export function buddyStatus(buddy: BuddyProjection, projection: RuntimeProjection, now = Date.now()): BuddyStatus {
+  const tasks = projection.tasks ?? [];
+  if (needsYou(projection).some((task) => task.buddyId === buddy.buddyId))
+    return { label: "Needs you", tone: "is-warn" };
+  const mood = buddyMood(buddy, tasks);
+  const chatting = projection.threads.some(
+    (thread) => thread.threadId === buddy.chatThreadId && (thread.status === "working" || thread.status === "starting"),
+  );
+  if (mood === "working" || chatting) return { label: "Working", tone: "is-working" };
+  if (mood === "failed") return { label: "Failed", tone: "is-bad" };
+  const latest = tasks.filter((task) => task.buddyId === buddy.buddyId).at(-1);
+  const ended = latest?.endedAt ? Date.parse(latest.endedAt) : Number.NaN;
+  if ((latest?.status === "shipped" || latest?.status === "closed") && !latest.undone && now - ended < DONE_FOR_MS)
+    return { label: "Done", tone: "is-ok" };
+  return { label: "Idle", tone: "" };
+}
+
+/** How its face moves for a status: the animation says working or done; only Needs you also gets words. */
+export function statusMood(status: BuddyStatus): AvatarMood {
+  if (status.tone === "is-warn") return "waiting";
+  if (status.tone === "is-working") return "working";
+  if (status.tone === "is-bad") return "failed";
+  if (status.tone === "is-ok") return "done";
+  return "idle";
+}
+
+/** The model a buddy runs, short enough for a pill: Auto's level, or the agent's model. */
+function engineLabel(buddy: BuddyProjection, projection: RuntimeProjection): string {
+  const engine = buddy.engine;
+  if (engine.mode === "auto") {
+    const quality = engine.quality ?? projection.buddySettings?.quality ?? "balanced";
+    return QUALITY_LEVELS.find((level) => level.value === quality)?.label ?? "Auto";
+  }
+  if (engine.mode === "locked" && engine.model) return engine.model;
+  return providerDisplayName(engine.provider, projection.providers);
+}
+
+/** Its color as CSS variables, for the tinted tiles, shadows and cards around its face. */
+export function buddyStyle(buddy: BuddyProjection): CSSProperties {
+  return { "--buddy": buddyHex(buddy.color) } as CSSProperties;
+}
+
 export type BuddiesPaneProps = {
   projection: RuntimeProjection;
-  /** The buddy whose page is open; none shows the team. */
+  /** The buddy, group or team page that is open; none opens the first group, or the Primary's chat. */
   selectedId: string | undefined;
   onSelect(buddyId: string | undefined): void;
   /** Opens a job's chat. */
@@ -62,13 +126,22 @@ export type BuddiesPaneProps = {
 };
 
 export function BuddiesPane(props: BuddiesPaneProps) {
-  const { projection, selectedId } = props;
+  const { projection } = props;
+  // "group:new" opens the New group dialog over the page underneath.
+  const creating = props.selectedId === groupPageId("new");
+  const selectedId = creating ? undefined : props.selectedId;
   const [error, setError] = useState<string>();
   const run = useRun(setError);
   const team = buddiesInOrder(projection);
-  const selected = team.find((buddy) => buddy.buddyId === selectedId);
   const teamId = teamFromPageId(selectedId);
-  const paused = projection.buddySettings?.paused ?? false;
+  const groups = projection.buddyGroups ?? [];
+  const groupId = groupFromPageId(selectedId);
+  // Nothing picked: the first group, or with none yet, the Primary's chat.
+  const group = groups.find((entry) => entry.groupId === groupId) ?? (selectedId === undefined ? groups[0] : undefined);
+  const selected =
+    team.find((buddy) => buddy.buddyId === selectedId) ??
+    (selectedId === undefined && !group ? (team.find((buddy) => buddy.role === "primary") ?? team[0]) : undefined);
+  const shownId = group ? groupPageId(group.groupId) : (selected?.buddyId ?? selectedId);
 
   const errorLine = error ? (
     <p className="inline-error buddies-error" role="alert">
@@ -87,35 +160,20 @@ export function BuddiesPane(props: BuddiesPaneProps) {
         </div>
       </section>
     );
-  // Like a messenger: the team on the left, the chosen buddy's chat (or the team board) on the right.
+  // Like a messenger: groups and buddies on the left, the open chat on the right.
   return (
     <section className="buddies-main is-split" aria-label="Buddies">
-      <BuddyList
-        projection={projection}
-        team={team}
-        selectedId={selected?.buddyId ?? (selectedId === TEAM_CHAT_ID ? TEAM_CHAT_ID : undefined)}
-        run={run}
-        onSelect={props.onSelect}
-      />
+      <BuddyList projection={projection} team={team} selectedId={shownId} run={run} onSelect={props.onSelect} />
       <div className="buddies-detail">
-        {selectedId === TEAM_CHAT_ID ? (
-          <div className="buddies-home">
-            <header className="buddies-home-head">
-              <h2>Team chat</h2>
-            </header>
-            {errorLine}
-            <TeamChat projection={projection} run={run} />
-          </div>
-        ) : teamId === "new" ? (
-          <div className="buddies-home">
-            {errorLine}
-            <NewTeam
-              projection={projection}
-              run={run}
-              projectId={props.projectId}
-              onCreated={(goalId) => props.onSelect(teamPageId(goalId))}
-            />
-          </div>
+        {group ? (
+          <GroupPage
+            key={group.groupId}
+            projection={projection}
+            group={group}
+            run={run}
+            error={errorLine}
+            onSelect={props.onSelect}
+          />
         ) : teamId ? (
           <div className="buddies-home">
             {errorLine}
@@ -133,17 +191,18 @@ export function BuddiesPane(props: BuddiesPaneProps) {
           <BuddyPage key={selected.buddyId} {...props} buddy={selected} run={run} error={errorLine} />
         ) : (
           <div className="buddies-home">
-            <header className="buddies-home-head">
-              <h2>Team board</h2>
-            </header>
             {errorLine}
-            {paused ? <p className="buddies-paused">Paused. Running jobs finish; nothing new starts.</p> : null}
-            <div className="buddies-body">
-              <TeamPage {...props} run={run} />
-            </div>
+            <p className="team-empty">This page is gone. Pick a group or a buddy on the left.</p>
           </div>
         )}
       </div>
+      {creating ? (
+        <GroupDialog
+          projection={projection}
+          onClose={() => props.onSelect(undefined)}
+          onSaved={(groupId) => props.onSelect(groupPageId(groupId))}
+        />
+      ) : null}
     </section>
   );
 }
@@ -280,173 +339,6 @@ const QUALITY: readonly { value: BuddyQuality; label: string; tooltip: string }[
   label: level.label,
   tooltip: level.description,
 }));
-
-/** Finished jobs, as the board's last lane names them. */
-const DONE_STATUSES = new Set<TaskProjection["status"]>([
-  "ready",
-  "shipped",
-  "closed",
-  "failed",
-  "stopped",
-  "cancelled",
-]);
-/** How many finished jobs the board keeps in view. */
-const DONE_SHOWN = 8;
-
-/**
- * The team board: what needs the person, what each buddy is doing right now, and every job in three lanes
- * (up next, doing, done), each card with the buddy's face. A card opens that buddy's chat.
- */
-function TeamPage({
-  projection,
-  run,
-  onSelect,
-  onOpenThread,
-  onOpenPullRequest,
-  projectId,
-}: BuddiesPaneProps & { run: Run }) {
-  const tasks = projection.tasks ?? [];
-  const team = buddiesInOrder(projection);
-  const byId = new Map(team.map((buddy) => [buddy.buddyId, buddy]));
-  // A lead's planning turns show on its goal's card, not as jobs of their own.
-  const ours = tasks.filter((task) => byId.has(task.buddyId) && !task.undone && !isPlanTurn(task, projection.goals));
-  const waiting = needsYou(projection);
-  const latest = (task: TaskProjection) => task.endedAt ?? task.updatedAt;
-  const lanes: { key: string; label: string; tasks: TaskProjection[] }[] = [
-    { key: "queued", label: "Up next", tasks: ours.filter((task) => task.status === "queued") },
-    {
-      key: "doing",
-      label: "Doing",
-      tasks: ours.filter((task) => task.status === "preparing" || task.status === "working"),
-    },
-    {
-      key: "done",
-      label: "Done",
-      tasks: ours
-        .filter((task) => DONE_STATUSES.has(task.status))
-        .sort((left, right) => latest(right).localeCompare(latest(left)))
-        .slice(0, DONE_SHOWN),
-    },
-  ];
-  const anyJobs = lanes.some((lane) => lane.tasks.length > 0);
-  return (
-    <>
-      <section className="buddies-section" aria-label="Goals">
-        <GoalComposer
-          projection={projection}
-          run={run}
-          projectId={projectId}
-          onCreated={(goalId) => onSelect(teamPageId(goalId))}
-        />
-        <GoalList projection={projection} run={run} onSelect={onSelect} />
-      </section>
-
-      {waiting.length > 0 ? (
-        <section className="buddies-section" aria-label="Needs you">
-          <h3 className="buddies-heading">
-            Needs you <span className="buddies-count">{waiting.length}</span>
-          </h3>
-          <div className="buddies-cards">
-            {waiting.map((task) => (
-              <JobCard
-                key={task.taskId}
-                task={task}
-                projection={projection}
-                run={run}
-                showBuddy
-                onOpenThread={onOpenThread}
-                onOpenPullRequest={onOpenPullRequest}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="buddies-section" aria-label="Right now">
-        <h3 className="buddies-heading">Right now</h3>
-        <ul className="board-crew">
-          {team.map((buddy) => {
-            const working = tasks.find(
-              (task) => task.buddyId === buddy.buddyId && (task.status === "working" || task.status === "preparing"),
-            );
-            const planning = working ? isPlanTurn(working, projection.goals) : false;
-            const mood = buddyMood(buddy, tasks);
-            return (
-              <li key={buddy.buddyId}>
-                <button type="button" className={`board-crew-item is-${mood}`} onClick={() => onSelect(buddy.buddyId)}>
-                  <BuddyAvatar buddy={buddy.color} look={lookOf(buddy)} image={buddy.image} size={28} mood={mood} />
-                  <span className="board-crew-text">
-                    <span className="board-crew-name">{buddy.name}</span>
-                    <span className="board-crew-line">
-                      {working
-                        ? `${planning ? "Planning: " : ""}${working.goal}`
-                        : mood === "waiting"
-                          ? "Needs you"
-                          : "Free"}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="buddies-section" aria-label="Jobs">
-        <h3 className="buddies-heading">Jobs</h3>
-        {anyJobs ? (
-          <div className="board-lanes">
-            {lanes.map((lane) => (
-              <section key={lane.key} className={`board-lane is-${lane.key}`} aria-label={lane.label}>
-                <h4 className="board-lane-head">
-                  {lane.label}
-                  <span>{lane.tasks.length}</span>
-                </h4>
-                {lane.tasks.length === 0 ? <p className="board-lane-empty">Nothing here</p> : null}
-                {lane.tasks.map((task) => {
-                  const buddy = byId.get(task.buddyId);
-                  if (!buddy) return null;
-                  const project = isWebTask(task, projection)
-                    ? { name: "Web" }
-                    : projection.projects.find((entry) => entry.projectId === task.projectId);
-                  return (
-                    <button
-                      key={task.taskId}
-                      type="button"
-                      className={`board-card is-${task.status}`}
-                      title={task.goal}
-                      onClick={() => onSelect(buddy.buddyId)}
-                    >
-                      <span className="board-card-goal">{task.goal}</span>
-                      <span className="board-card-meta">
-                        <BuddyAvatar
-                          buddy={buddy.color}
-                          look={lookOf(buddy)}
-                          image={buddy.image}
-                          size={16}
-                          mood={buddyMood(buddy, tasks)}
-                        />
-                        <span className="board-card-who">{buddy.name}</span>
-                        {project ? <span className="board-card-project">{project.name}</span> : null}
-                        <span className="board-card-state">
-                          {lane.key === "done" ? STATUS_LABEL[task.status] : relativeTime(latest(task))}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </section>
-            ))}
-          </div>
-        ) : (
-          <p className="board-empty">
-            No jobs yet. Give the team a goal above, or ask any buddy in its chat, and the jobs show up here.
-          </p>
-        )}
-      </section>
-    </>
-  );
-}
 
 /** Below this width a buddy's details slide over its chat; matches buddyChat.css. */
 const NARROW_VIEW = 700;
@@ -723,11 +615,13 @@ function BuddyPage({
     return () => observer.disconnect();
   }, []);
   const [tab, setTab] = useState<InfoTab>("activity");
-  const mood = buddyMood(buddy, projection.tasks ?? []);
+  const status = buddyStatus(buddy, projection);
+  const faceMood = statusMood(status);
   const title =
     buddy.role === "primary" ? "Primary buddy" : buddy.title && buddy.title !== buddy.name ? buddy.title : "";
+  const focus = title || firstSentence(buddy.instructions ?? "", 80);
   return (
-    <div className="buddy-view" ref={viewRef}>
+    <div className="buddy-view" ref={viewRef} style={buddyStyle(buddy)}>
       <div className="buddy-view-main">
         {/* The chat runs under a floating name tag, like a message thread. */}
         <header className="buddy-view-top">
@@ -739,8 +633,11 @@ function BuddyPage({
             title={info ? "Hide details" : "Show details"}
             onClick={() => setInfo((open) => !open)}
           >
-            <BuddyAvatar buddy={buddy.color} look={lookOf(buddy)} image={buddy.image} size={52} mood={mood} />
-            <h2 className="buddy-view-name">{buddy.name}</h2>
+            <BuddyAvatar buddy={buddy.color} look={lookOf(buddy)} image={buddy.image} size={52} mood={faceMood} />
+            <span className="buddy-view-chip">
+              <h2 className="buddy-view-name">{buddy.name}</h2>
+              {status.tone === "is-warn" ? <span className="buddy-needs">Needs you</span> : null}
+            </span>
           </button>
         </header>
         {error}
@@ -769,13 +666,25 @@ function BuddyPage({
         inert={!info}
       >
         <div className="buddy-view-info-inner">
-          <div className="buddy-info-close">
-            <IconButton label="Hide details" icon="x" onClick={() => setInfo(false)} />
-          </div>
           <div className="buddy-info-hero">
-            <BuddyLookEditor buddy={buddy} mood={mood} run={run} />
+            <IconButton
+              className="buddy-info-close"
+              label="Hide details"
+              icon="x"
+              size="sm"
+              onClick={() => setInfo(false)}
+            />
+            <BuddyLookEditor buddy={buddy} mood={faceMood} run={run} />
             <BuddyNameEdit buddy={buddy} run={run} />
-            {title ? <span>{title}</span> : null}
+            {focus ? <span className="buddy-info-focus">{focus}</span> : null}
+            <span className="buddy-info-pills">
+              <span className="buddy-info-pill" title="Model">
+                {engineLabel(buddy, projection)}
+              </span>
+              <span className="buddy-info-pill" title="Most it may do">
+                {accessLabel(buddy.permissionMode)}
+              </span>
+            </span>
           </div>
           <Segmented<InfoTab>
             className="buddy-tabs"
@@ -839,7 +748,11 @@ export function JobCard({
   const project = projection.projects.find((entry) => entry.projectId === task.projectId);
   const parent = task.parentTaskId ? projection.tasks?.find((entry) => entry.taskId === task.parentTaskId) : undefined;
   const parentBuddy = parent ? projection.buddies?.find((entry) => entry.buddyId === parent.buddyId) : undefined;
-  const providers = listedDiscoveries(projection.providers ?? []).filter((entry) => entry.status === "found");
+  const savedAccounts = useSavedAccounts();
+  const off = useOffList();
+  const providers = listedDiscoveries(pickableDiscoveries(projection.providers, off, savedAccounts)).filter(
+    (entry) => entry.status === "found",
+  );
   const result = task.result;
   const tone =
     task.status === "needs_you"
@@ -868,9 +781,15 @@ export function JobCard({
   return (
     <article
       className={`job-card ${tone}${inline ? " is-inline" : ""}`}
+      data-status={task.status}
       aria-label={`${buddy?.name ?? "Buddy"}: ${task.goal}`}
     >
-      {inline ? null : (
+      {inline ? (
+        <header className="job-card-head">
+          <strong className="job-card-title">{task.goal.split("\n")[0]}</strong>
+          <span className="job-card-status">{STATUS_LABEL[task.status]}</span>
+        </header>
+      ) : (
         <>
           <header className="job-card-head">
             {showBuddy && buddy ? (
@@ -984,9 +903,17 @@ export function JobCard({
       {result ? (
         <div className="job-card-result">
           {inline ? null : <p>{result.summary}</p>}
-          <p className="job-card-meta">
-            {result.files} file{result.files === 1 ? "" : "s"} · +{result.insertions} −{result.deletions}
+          <p className="job-card-meta job-card-diff">
+            <span>
+              {result.files} file{result.files === 1 ? "" : "s"}
+            </span>
+            {" · "}
+            <span className="is-added">+{result.insertions}</span>{" "}
+            <span className="is-removed">−{result.deletions}</span>
             {result.costUsd !== undefined ? ` · ${money(result.costUsd)}` : ""} · {duration(result.durationMs)}
+            {inline ? (
+              <span className="zli-ticks zli-ticks-sm job-card-ticks" style={ticks(1)} aria-hidden="true" />
+            ) : null}
           </p>
           {result.overlaps.length > 0 ? (
             <p className="job-card-needs">
@@ -1119,51 +1046,58 @@ export function JobCard({
 
 /* ---------- Profile ---------- */
 
-/** What is coming up and how its jobs went. */
+/** A share from 0 to 1 as a tick bar's fill. */
+function ticks(share: number, color = "var(--zli-accent)"): CSSProperties {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(share) ? share : 0));
+  return { "--p": `${Math.round(clamped * 100)}%`, "--c": color } as CSSProperties;
+}
+
+/** How its jobs went, what is coming up, and its browser. */
 function ActivityTab({ buddy, projection, run }: { buddy: BuddyProjection; projection: RuntimeProjection; run: Run }) {
   const stats = useMemo(() => buddyStats(buddy.buddyId, projection.tasks ?? []), [buddy.buddyId, projection.tasks]);
   const routines = (projection.routines ?? []).filter((routine) => routine.buddyId === buddy.buddyId);
+  const finished = stats.done + stats.failed;
+  const budget = buddy.budgetUsd ?? 0;
+  const spent = budget > 0 ? spentThisWeek(projection, buddy.buddyId, new Date()) : 0;
+  const tiles: { label: string; value: string; fill: CSSProperties; title?: string }[] = [
+    { label: "Jobs done", value: String(stats.done), fill: ticks(stats.done / (finished + stats.open)) },
+    {
+      label: "Went well",
+      value: stats.successRate === undefined ? "—" : `${Math.round(stats.successRate * 100)}%`,
+      fill: ticks(stats.successRate ?? 0, "var(--zli-green)"),
+    },
+    {
+      label: "Changes asked",
+      value: String(stats.revisions),
+      fill: ticks(stats.done > 0 ? stats.revisions / stats.done : 0, "var(--zli-amber)"),
+    },
+    {
+      label: "Spent",
+      value: money(stats.costUsd),
+      // With a weekly budget, the bar is this week's share of it.
+      fill: ticks(budget > 0 ? spent / budget : 0),
+      ...(budget > 0 ? { title: `${money(spent)} of ${money(budget)} this week` } : {}),
+    },
+  ];
   return (
     <div className="buddy-profile">
-      <section className="buddies-section" aria-label="Upcoming">
-        <h3 className="buddies-heading">Upcoming</h3>
-        {routines.map((routine) => (
-          <RoutineRow key={routine.routineId} routine={routine} run={run} />
-        ))}
-        {projection.projects.length > 0 ? <AddRoutine buddy={buddy} projection={projection} run={run} /> : null}
-      </section>
-
-      <section className="buddies-section" aria-label="Browser">
-        <h3 className="buddies-heading">Browser</h3>
-        <BuddyScreen buddy={buddy} projection={projection} run={run} />
-      </section>
-
       <section className="buddies-section" aria-label="Track record">
-        <h3 className="buddies-heading">Track record</h3>
+        <h3 className="buddy-label">Track record</h3>
         {stats.done === 0 && stats.successRate === undefined ? (
           <p className="buddies-hint">No jobs yet. How its jobs go shows up here.</p>
         ) : (
-          <dl className="buddy-card buddy-stats">
-            <div>
-              <dt>Jobs done</dt>
-              <dd>{stats.done}</dd>
-            </div>
-            <div>
-              <dt>Went well</dt>
-              <dd>{stats.successRate === undefined ? "—" : `${Math.round(stats.successRate * 100)}%`}</dd>
-            </div>
-            <div>
-              <dt>Changes asked</dt>
-              <dd>{stats.revisions}</dd>
-            </div>
-            <div>
-              <dt>Spent</dt>
-              <dd>{money(stats.costUsd)}</dd>
-            </div>
+          <dl className="buddy-stats">
+            {tiles.map((tile) => (
+              <div key={tile.label} className="buddy-stat" title={tile.title}>
+                <dt className="buddy-label">{tile.label}</dt>
+                <dd>{tile.value}</dd>
+                <span className="zli-ticks zli-ticks-sm" style={tile.fill} aria-hidden="true" />
+              </div>
+            ))}
           </dl>
         )}
         {stats.models.length > 0 ? (
-          <ul className="buddy-card buddy-models">
+          <ul className="buddy-models">
             {stats.models.map((entry) => (
               <li key={entry.model}>
                 <span>{entry.model}</span>
@@ -1175,24 +1109,46 @@ function ActivityTab({ buddy, projection, run }: { buddy: BuddyProjection; proje
           </ul>
         ) : null}
       </section>
+
+      <section className="buddies-section" aria-label="Upcoming">
+        <h3 className="buddy-label">Upcoming</h3>
+        {routines.length > 0 ? (
+          <ul className="buddy-routines">
+            {routines.map((routine) => (
+              <RoutineRow key={routine.routineId} routine={routine} run={run} />
+            ))}
+          </ul>
+        ) : null}
+        {projection.projects.length > 0 ? <AddRoutine buddy={buddy} projection={projection} run={run} /> : null}
+      </section>
+
+      <section className="buddies-section" aria-label="Browser">
+        <h3 className="buddy-label">Browser</h3>
+        <BuddyScreen buddy={buddy} projection={projection} run={run} />
+      </section>
     </div>
   );
 }
 
 function RoutineRow({ routine, run }: { routine: RoutineProjection; run: Run }) {
   const goal = routine.goal.split("\n")[0] ?? "";
+  const { tag, time } = triggerParts(routine.trigger);
+  const stalled = routine.paused && routine.failuresInRow >= 3;
   return (
-    <div className={`buddy-card buddy-routine${routine.paused ? " is-paused" : ""}`}>
-      <Icon name="history" size={15} />
+    <li className={`buddy-routine${routine.paused ? " is-paused" : ""}`}>
+      <span
+        className={`zli-pill buddy-routine-tag${routine.paused ? "" : " is-working"}`}
+        title={triggerLabel(routine.trigger)}
+      >
+        {tag}
+      </span>
       <span className="buddy-card-text">
         <span className="buddy-card-title" title={goal}>
           {goal}
         </span>
-        <span className="buddy-card-sub">
-          {triggerLabel(routine.trigger)}
-          {routine.paused && routine.failuresInRow >= 3 ? " · paused after 3 failed runs" : ""}
-        </span>
+        {stalled ? <span className="buddy-card-sub">Paused after 3 failed runs</span> : null}
       </span>
+      {time ? <span className="buddy-routine-time">{time}</span> : null}
       <IconButton
         className="buddy-routine-remove"
         label="Remove routine"
@@ -1211,7 +1167,7 @@ function RoutineRow({ routine, run }: { routine: RoutineProjection; run: Run }) 
           void run({ type: "routine.setPaused", routineId: routine.routineId, paused: !event.target.checked })
         }
       />
-    </div>
+    </li>
   );
 }
 
