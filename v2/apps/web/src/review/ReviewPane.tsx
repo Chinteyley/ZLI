@@ -24,9 +24,10 @@ import { DiffView } from "./DiffView.js";
 import { MergeBranchDialog } from "./MergeBranchDialog.js";
 import { PullRequestSection } from "./PullRequestSection.js";
 import { applyHunk, discardFile, pullBranch, pushBranch, stageFiles, unstageFiles } from "./pullRequestClient.js";
-import { refreshPullRequest } from "./pullRequestStore.js";
+import { refreshPullRequest, usePullRequestEntry } from "./pullRequestStore.js";
 import { ReviewCommentList } from "./ReviewCommentList.js";
 import type { SentNotice } from "./SendToAgentButton.js";
+import { ShipPipeline, shipSteps } from "./ShipPipeline.js";
 import { StashSection } from "./StashSection.js";
 import "./review.css";
 
@@ -298,6 +299,20 @@ export function ReviewPane({
 
   const shownError = error ?? branchState.error;
   const conflicted = review?.state === "conflicted";
+  // Commit, push, pull request, checks: shown once the branch has anything on its way out.
+  const prStatus = usePullRequestEntry(worktree?.worktreeId)?.status;
+  const localFiles = stageStates.filter((state) => state !== "committed").length;
+  const steps =
+    review &&
+    !conflicted &&
+    (localFiles > 0 || (prStatus?.commitsAhead ?? 0) > 0 || toPush > 0 || prStatus?.pullRequest)
+      ? shipSteps({
+          localFiles,
+          commitsAhead: prStatus?.commitsAhead,
+          upstream: upstream ?? prStatus?.upstream,
+          pullRequest: prStatus?.pullRequest,
+        })
+      : undefined;
 
   // Opening the panel loads the changes once, without a click.
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads once per worktree.
@@ -498,6 +513,7 @@ export function ReviewPane({
         </div>
       ) : (
         <div className="review-body">
+          {steps ? <ShipPipeline steps={steps} /> : null}
           <div className="review-summary-row">
             <div className={`review-summary${conflicted ? " is-conflicted" : ""}`} role="status">
               {conflicted
@@ -615,6 +631,7 @@ export function ReviewPane({
       )}
       {worktree && review && review.files.length === 0 && !conflicted ? (
         <div className="review-clean">
+          {steps ? <ShipPipeline steps={steps} /> : null}
           <EmptyState
             icon="check"
             title="Nothing to review"
