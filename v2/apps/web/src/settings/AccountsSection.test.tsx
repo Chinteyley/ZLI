@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 
-import type { ProviderDiscovery } from "@zli-v2/contracts";
+import type { Account, ListedProviderKind, PlanLimitReading, ProviderDiscovery } from "@zli-v2/contracts";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { resetAccountsStore } from "../accounts/accounts.js";
+import { resetPlanLimitsStore } from "../limits/limits.js";
 import type { ZliBridge } from "../runtime/bridge.js";
 import { RuntimeProvider } from "../runtime/RuntimeProvider.js";
 import { AccountsSection } from "./AccountsSection.js";
+import { DEFAULT_SETTINGS, readAppSettings, updateAppSettings } from "./appSettings.js";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -19,6 +21,8 @@ afterEach(() => {
   root = undefined;
   document.body.replaceChildren();
   resetAccountsStore();
+  resetPlanLimitsStore();
+  updateAppSettings(() => structuredClone(DEFAULT_SETTINGS));
 });
 
 const at = "2026-11-12T10:00:00.000Z";
@@ -42,12 +46,16 @@ const PROVIDERS: ProviderDiscovery[] = [
 
 type Command = { type: string; clearProblem?: string };
 
-async function render(answer: (command: Command) => unknown) {
+async function render(
+  answer: (command: Command) => unknown,
+  props: { selected?: ListedProviderKind; onSelect?(provider: ListedProviderKind): void } = {},
+  accounts: Account[] = [],
+) {
   const commands: Command[] = [];
   const dispatch = vi.fn(async (request: { commandId: string; command: Command }) => {
     commands.push(request.command);
     if (request.command.type === "accounts.list") {
-      return { commandId: request.commandId, accepted: true, result: { accounts: [] } };
+      return { commandId: request.commandId, accepted: true, result: { accounts } };
     }
     const result = await answer(request.command);
     return result instanceof Error
@@ -63,51 +71,143 @@ async function render(answer: (command: Command) => unknown) {
   await act(async () => {
     root?.render(
       <RuntimeProvider bridge={bridge}>
-        <AccountsSection projection={undefined} />
+        <AccountsSection projection={undefined} {...props} />
       </RuntimeProvider>,
     );
   });
   return { container, commands };
 }
 
-function group(container: HTMLElement, name: string): HTMLElement | undefined {
-  return [...container.querySelectorAll<HTMLElement>("section.settings-group")].find((section) =>
-    section.querySelector(".settings-group-title")?.textContent?.includes(name),
+/** The agent tabs on the left, by name and short status. */
+function agentTabs(container: HTMLElement): { name: string; status: string; selected: boolean }[] {
+  return [...container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Agents"] [role="tab"]')].map(
+    (tab) => ({
+      name: tab.querySelector(".providers-tab-name")?.textContent ?? "",
+      status: tab.querySelector(".providers-tab-status")?.textContent ?? "",
+      selected: tab.getAttribute("aria-selected") === "true",
+    }),
   );
 }
 
+function agentTab(container: HTMLElement, name: string): HTMLButtonElement | undefined {
+  return [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+    (tab) => tab.querySelector(".providers-tab-name")?.textContent === name,
+  );
+}
+
+/** The detail on the right, after picking the agent in the list. Only one agent's detail shows at a time. */
+async function detailOf(container: HTMLElement, name: string): Promise<HTMLElement | null> {
+  await act(async () => agentTab(container, name)?.click());
+  return container.querySelector<HTMLElement>('[role="tabpanel"].providers-detail');
+}
+
 describe("AccountsSection", () => {
-  it("checks every agent when it opens and says what each one is signed in as", async () => {
+  it("lists every agent, ready ones first, and opens on the first one ready to run", async () => {
     const { container, commands } = await render(() => ({ providers: PROVIDERS }));
     expect(commands.filter((command) => command.type === "providers.discover")).toHaveLength(1);
+    expect(agentTabs(container)).toEqual([
+      { name: "Codex", status: "Signed in · Plus", selected: true },
+      { name: "Droid", status: "API key", selected: false },
+      { name: "OpenCode", status: "Sign-in unknown", selected: false },
+      { name: "Claude Code", status: "Not signed in", selected: false },
+      { name: "Cursor", status: "No active plan", selected: false },
+      { name: "Gemini", status: "Not installed", selected: false },
+      { name: "Goose", status: "Not installed", selected: false },
+    ]);
+    // Only the open agent's detail is on the page, labelled by its tab.
+    const panel = container.querySelector('[role="tabpanel"].providers-detail');
+    expect(panel?.getAttribute("aria-labelledby")).toBe(agentTab(container, "Codex")?.id);
+    expect(panel?.querySelector(".providers-head-name")?.textContent).toBe("Codex");
+    expect(panel?.querySelector(".providers-head-where")?.textContent).toBe("/bin/codex");
+    expect(container.querySelectorAll('[aria-label$=" accounts"]')).toHaveLength(1);
+  });
 
-    const status = (name: string) => group(container, name)?.querySelector(".accounts-status")?.textContent;
-    expect(status("Codex")).toBe("Signed in as kim@example.com · Plus");
-    expect(status("Claude Code")).toBe("Not signed in");
-    expect(status("Cursor")).toBe("Signed in as kim@example.com · No active plan");
-    expect(status("Droid")).toBe("Signed in with an API key");
-    expect(status("OpenCode")).toBe("Sign-in unknown");
+  it("says what each agent is signed in as, in its own detail", async () => {
+    const { container } = await render(() => ({ providers: PROVIDERS }));
+    // The usual login's block: its state on a pill, how it signs in, and the email and plan in the line under it.
+    const usual = async (name: string) => {
+      const row = (await detailOf(container, name))?.querySelector(".account-row.accounts-usual");
+      return {
+        name: row?.querySelector(".account-row-name")?.textContent,
+        kind: row?.querySelector(".account-row-kind")?.textContent,
+        status: row?.querySelector(".account-row-status")?.textContent,
+        detail: row?.querySelector(".account-row-detail")?.textContent,
+      };
+    };
+    const signIn = { name: "Your sign-in", kind: "Sign-in" };
+    expect(await usual("Codex")).toEqual({ ...signIn, status: "Signed in", detail: "kim@example.com · Plus" });
+    expect(await usual("Claude Code")).toEqual({ ...signIn, status: "Not signed in", detail: undefined });
+    expect(await usual("Cursor")).toEqual({ ...signIn, status: "No active plan", detail: "kim@example.com" });
+    expect(await usual("Droid")).toEqual({
+      name: "Your sign-in",
+      kind: "API key",
+      status: "Signed in",
+      detail: undefined,
+    });
+    expect(await usual("OpenCode")).toEqual({ ...signIn, status: "Sign-in unknown", detail: undefined });
+    // The long explanation sits behind the info mark, read aloud in place.
+    const opencodeInfo = (await detailOf(container, "OpenCode"))?.querySelector<HTMLElement>(".account-row-info");
+    expect(opencodeInfo?.dataset.tooltip).toContain("keeps its sign-in where ZLI cannot read it");
+    expect(opencodeInfo?.textContent).toBe(opencodeInfo?.dataset.tooltip);
 
     // The signed-out agent says what to run and offers to copy it; a subscription needs no action.
-    expect(group(container, "Claude Code")?.textContent).toContain("Run claude in a terminal to sign in");
-    expect(
-      group(container, "Claude Code")?.querySelector('[aria-label="Copy the sign-in command for Claude Code"]'),
-    ).not.toBeNull();
-    expect(group(container, "Codex")?.querySelector('[aria-label^="Check again"]')).toBeNull();
+    const claude = await detailOf(container, "Claude Code");
+    expect(claude?.textContent).toContain("Run claude in a terminal to sign in");
+    expect(claude?.querySelector('[aria-label="Copy the sign-in command for Claude Code"]')).not.toBeNull();
+    // Claude's own setting sits with Claude Code.
+    expect(claude?.textContent).toContain("Summarize older context at");
+    expect((await detailOf(container, "Codex"))?.querySelector('[aria-label^="Check again"]')).toBeNull();
     // The failed run is quoted in the agent's own words.
-    expect(group(container, "Cursor")?.textContent).toContain("“Upgrade required to use this model”");
-    expect(group(container, "Droid")?.textContent).toContain("does not read or show the key");
+    expect((await detailOf(container, "Cursor"))?.textContent).toContain("“Upgrade required to use this model”");
+    expect((await detailOf(container, "Droid"))?.textContent).toContain("does not read or show the key");
 
-    // Agents that are not installed share one group, with the install command when there is one.
-    const missing = group(container, "Not installed");
-    expect(missing?.textContent).toContain("Gemini");
-    expect(missing?.textContent).toContain("npm install -g @google/gemini-cli");
-    expect(missing?.textContent).toContain("Goose CLI was not found.");
+    // An agent that is not installed shows how to install it, with the command when there is one.
+    const gemini = await detailOf(container, "Gemini");
+    expect(gemini?.querySelector(".zli-pill")?.textContent).toBe("Not installed");
+    expect(gemini?.textContent).toContain("npm install -g @google/gemini-cli");
+    expect(gemini?.querySelector('[aria-label="Copy the install command for Gemini"]')).not.toBeNull();
+    expect((await detailOf(container, "Goose"))?.textContent).toContain("Goose CLI was not found.");
+  });
+
+  it("moves through the list with the arrow keys, Home, and End", async () => {
+    const { container } = await render(() => ({ providers: PROVIDERS }));
+    const press = async (key: string) => {
+      await act(async () => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+    };
+    const selected = () => agentTabs(container).find((tab) => tab.selected)?.name;
+    agentTab(container, "Codex")?.focus();
+    await press("ArrowDown");
+    expect(selected()).toBe("Droid");
+    // Focus follows, and only the selected tab is in the tab order.
+    expect(document.activeElement).toBe(agentTab(container, "Droid"));
+    expect(agentTab(container, "Droid")?.tabIndex).toBe(0);
+    expect(agentTab(container, "Codex")?.tabIndex).toBe(-1);
+    expect(container.querySelector(".providers-head-name")?.textContent).toBe("Droid");
+    await press("ArrowUp");
+    await press("ArrowUp");
+    expect(selected()).toBe("Goose");
+    await press("Home");
+    expect(selected()).toBe("Codex");
+    await press("End");
+    expect(selected()).toBe("Goose");
+    await press("ArrowDown");
+    expect(selected()).toBe("Codex");
+  });
+
+  it("opens on the agent it is given, and tells the owner when another is picked", async () => {
+    const onSelect = vi.fn();
+    const { container } = await render(() => ({ providers: PROVIDERS }), { selected: "cursor-agent", onSelect });
+    expect(agentTabs(container).find((tab) => tab.selected)?.name).toBe("Cursor");
+    await act(async () => agentTab(container, "Gemini")?.click());
+    expect(onSelect).toHaveBeenCalledWith("gemini");
   });
 
   it("clears the recorded failure when the person tries an agent with no plan again", async () => {
     const { container, commands } = await render(() => ({ providers: PROVIDERS }));
-    const retry = group(container, "Cursor")?.querySelector<HTMLButtonElement>('[aria-label="Try again with Cursor"]');
+    const cursor = await detailOf(container, "Cursor");
+    const retry = cursor?.querySelector<HTMLButtonElement>('[aria-label="Try again with Cursor"]');
     await act(async () => retry?.click());
     expect(commands.at(-1)).toEqual({ type: "providers.discover", clearProblem: "cursor-agent" });
   });
@@ -125,14 +225,124 @@ describe("AccountsSection", () => {
       fail ? new Error("ZLI could not look for agents. Try again.") : { providers: PROVIDERS },
     );
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("ZLI could not look for agents");
+    expect(agentTabs(container)).toEqual([]);
     fail = false;
     const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "Try again");
     await act(async () => retry?.click());
-    expect(group(container, "Codex")).toBeDefined();
+    expect(agentTab(container, "Codex")).toBeDefined();
   });
 
   it("shows that it is checking until the runtime answers", async () => {
     const { container } = await render(() => new Promise(() => undefined));
     expect(container.textContent).toContain("Checking each agent's sign-in");
+  });
+  it("switches an agent off for ZLI and back on, and the list shows it off", async () => {
+    const { container } = await render(() => ({ providers: PROVIDERS }));
+    const toggle = () =>
+      container.querySelector<HTMLInputElement>('input[role="switch"][aria-label="Use Codex in ZLI"]');
+    expect(toggle()?.checked).toBe(true);
+    await act(async () => toggle()?.click());
+    expect(readAppSettings().agentsOff).toEqual(["codex"]);
+    expect(toggle()?.checked).toBe(false);
+    expect(agentTabs(container)[0]).toEqual({ name: "Codex", status: "Off", selected: true });
+    expect(agentTab(container, "Codex")?.classList.contains("is-off")).toBe(true);
+    expect(container.querySelector(".providers-head")?.textContent).toContain("Off in ZLI");
+    await act(async () => toggle()?.click());
+    expect(readAppSettings().agentsOff).toEqual([]);
+    expect(agentTabs(container)[0]?.status).toBe("Signed in · Plus");
+  });
+
+  it("shows each login as a compact block with its limits, a switch, and its actions in a menu", async () => {
+    const readings: PlanLimitReading[] = [
+      {
+        provider: "codex",
+        accountId: "work",
+        state: "ok",
+        plan: "pro",
+        windows: [
+          { durationMinutes: 300, usedPercent: 34, resetsAt: new Date(Date.now() + 47 * 60_000).toISOString() },
+          { durationMinutes: 10080, usedPercent: 12 },
+        ],
+      },
+    ];
+    const account: Account = { id: "work", provider: "codex", label: "Work key", kind: "api-key", keyHint: "…9876" };
+    const { container } = await render(
+      (command) => (command.type === "limits.read" ? { readings } : { providers: PROVIDERS }),
+      {},
+      [account],
+    );
+    const region = container.querySelector('[aria-label="Codex accounts"]');
+    const rows = [...(region?.querySelectorAll<HTMLElement>(".account-row") ?? [])];
+    expect(rows.map((row) => row.querySelector(".account-row-name")?.textContent)).toEqual([
+      "Your sign-in",
+      "Work key",
+    ]);
+    const work = rows[1] as HTMLElement;
+    expect(work.querySelector(".account-row-avatar")?.textContent).toBe("WK");
+    expect(work.querySelector(".account-row-kind")?.textContent).toBe("API key");
+    expect(work.querySelector(".account-row-status")?.textContent).toBe("Key saved");
+    expect(work.querySelector(".account-row-detail")?.textContent).toBe("•••• 9876 · Pro");
+    // Its plan limits sit on its own block now; the separate Plan limits group is gone.
+    const limits = [...work.querySelectorAll(".account-limit")].map((limit) => ({
+      label: limit.querySelector(".account-limit-label")?.textContent,
+      percent: limit.querySelector(".account-limit-percent")?.textContent,
+      ticks: limit.querySelector(".zli-ticks") !== null,
+    }));
+    expect(limits).toEqual([
+      { label: "5h", percent: "34%", ticks: true },
+      { label: "Week", percent: "12%", ticks: true },
+    ]);
+    expect(work.querySelector(".account-limit-reset")?.textContent).toMatch(/^Resets in /u);
+    expect(container.querySelector('[aria-label="Codex plan limits"]')).toBeNull();
+    // The usual login is the default while no saved account is.
+    expect(rows[0]?.querySelector(".account-row-default")?.textContent).toBe("Default");
+    expect(work.querySelector(".account-row-default")).toBeNull();
+
+    // The actions keep their names, in the "…" menu.
+    await act(async () => work.querySelector<HTMLButtonElement>('[aria-label="More for Work key"]')?.click());
+    const items = [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((item) =>
+      item.getAttribute("aria-label"),
+    );
+    expect(items).toEqual(["Edit Work key", "Use Work key for Codex by default", "Delete Work key"]);
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('[role="menuitem"][aria-label="Delete Work key"]')?.click(),
+    );
+    expect(work.querySelector(".account-row-ask")?.textContent).toBe("Delete Work key?");
+
+    // Add account is one slim row at the bottom, opening the same form.
+    const add = region?.querySelector<HTMLButtonElement>('[aria-label="Add Codex account"]');
+    expect(add?.textContent).toBe("Add accountSign in, or paste an API key");
+    await act(async () => add?.click());
+    expect(region?.querySelector('form[aria-label="New Codex account"]')).not.toBeNull();
+    expect(region?.querySelector('[aria-label="Add Codex account"]')).toBeNull();
+  });
+
+  it("switches a login off: it reads Off and new chats start on the next login still on", async () => {
+    const accounts: Account[] = [
+      { id: "work", provider: "codex", label: "Work", kind: "sign-in", status: "signed-in", default: true },
+    ];
+    const { container } = await render(() => ({ providers: PROVIDERS }), {}, accounts);
+    const rowOf = (name: string) =>
+      [...container.querySelectorAll<HTMLElement>(".account-row")].find(
+        (row) => row.querySelector(".account-row-name")?.textContent === name,
+      );
+    const switchOf = (name: string) => rowOf(name)?.querySelector<HTMLInputElement>('input[role="switch"]');
+    expect(rowOf("Work")?.querySelector(".account-row-default")).not.toBeNull();
+    expect(switchOf("Work")?.getAttribute("aria-label")).toBe("Use Work for new chats");
+    expect(switchOf("Work")?.dataset.tooltip).toBe("Use this account");
+    await act(async () => switchOf("Work")?.click());
+    expect(readAppSettings().accountsOff).toEqual(["codex:work"]);
+    expect(rowOf("Work")?.classList.contains("is-off")).toBe(true);
+    expect(rowOf("Work")?.querySelector(".account-row-status")?.textContent).toBe("Off");
+    // The default is off, so the usual login is the one new chats get.
+    expect(rowOf("Work")?.querySelector(".account-row-default")).toBeNull();
+    expect(rowOf("Your sign-in")?.querySelector(".account-row-default")).not.toBeNull();
+    // With every login off the agent is off too, though its own switch is still on.
+    await act(async () => switchOf("Your sign-in")?.click());
+    expect(readAppSettings().accountsOff).toEqual(["codex:work", "codex:usual"]);
+    expect(agentTabs(container).find((tab) => tab.name === "Codex")?.status).toBe("Off");
+    await act(async () => switchOf("Work")?.click());
+    expect(readAppSettings().accountsOff).toEqual(["codex:usual"]);
+    expect(agentTabs(container).find((tab) => tab.name === "Codex")?.status).toBe("Signed in · Plus");
   });
 });
