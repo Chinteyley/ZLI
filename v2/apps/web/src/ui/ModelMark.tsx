@@ -45,22 +45,25 @@ export function modelOptions(
   agent?: string | undefined,
 ): PickerOption<string>[] {
   const listed = models ?? [];
-  // The agent says which model it runs when none is picked; the Default row names it.
-  const runs = listed.find((option) => option.isDefault)?.label;
+  // The agent says which model it runs when none is picked; the first row takes that model's name, or Auto when
+  // the agent does not say. That model is then not listed twice, unless it was picked by name.
+  const runsOption = listed.find((option) => option.isDefault);
   const options: PickerOption<string>[] = [
     {
       value: DEFAULT_MODEL,
-      label: runs ? `Default · ${runs}` : "Default model",
-      icon: <ModelMark id={undefined} agent={agent} size={15} />,
+      label: runsOption?.label ?? "Auto",
+      icon: <ModelMark id={runsOption?.id} label={runsOption?.label} agent={agent} size={15} />,
     },
   ];
   if (current && !listed.some((option) => option.id === current))
     options.push({ value: current, label: current, icon: <ModelMark id={current} agent={agent} size={15} /> });
-  for (const option of listed)
+  for (const option of listed) {
+    if (option === runsOption && option.id !== current) continue;
     options.push({
       value: option.id,
       label: option.label,
       icon: <ModelMark id={option.id} label={option.label} agent={agent} size={15} />,
     });
+  }
   return options;
 }

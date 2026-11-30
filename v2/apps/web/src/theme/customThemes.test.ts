@@ -107,7 +107,7 @@ describe("themes people make", () => {
   });
 
   it("falls back to the default when a chosen theme was deleted", () => {
-    expect(resolveTheme("custom-gone1", [rose]).id).toBe("midnight");
+    expect(resolveTheme("custom-gone1", [rose]).id).toBe("daylight");
     expect(resolveTheme(rose.id, [rose]).name).toBe("Rose");
   });
 

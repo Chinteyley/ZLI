@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-export type BadgeTone = "neutral" | "info" | "warning" | "danger" | "success" | "quiet";
+export type BadgeTone = "neutral" | "info" | "warning" | "danger" | "success" | "working" | "new" | "quiet";
 
-/** A short status label. Only for real state, never for decoration. */
+/** A short status pill: an optional dot and a word on a soft fill. Only for real state, never for decoration. */
 export function Badge({
   tone = "neutral",
   dot = false,

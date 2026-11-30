@@ -1,6 +1,10 @@
 /*
  * Shared primitives. Components compose these classes; feature stylesheets only handle layout.
  * Requires tokens.css.
+ *
+ * The language: a white work card on the gray canvas, groups as a light well holding white blocks, small
+ * 12-13px type with mono for numbers, status as dot pills, one ink pill for the primary action, and orange
+ * only for focus and running work. Floating layers (menus, pickers, popovers, the palette) are frosted glass.
  */
 
 /* ---------- Buttons ---------- */
@@ -10,7 +14,7 @@
   border: 1px solid transparent; border-radius: var(--zli-radius-md);
   background: transparent; color: var(--zli-text); cursor: default;
   font-size: var(--zli-text-base); font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none;
-  transition: background-color var(--zli-duration-fast) var(--zli-ease), border-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease), transform var(--zli-duration-fast) var(--zli-ease);
+  transition: background-color var(--zli-duration-fast) var(--zli-ease), border-color var(--zli-duration-fast) var(--zli-ease), box-shadow var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease), transform var(--zli-duration-fast) var(--zli-ease);
 }
 /* A slight press confirms the click before the action's result arrives. */
 .btn:active:not(:disabled) { transform: scale(.97); }
@@ -20,20 +24,25 @@
 .btn-xs { height: var(--zli-control-xs); padding: 0 var(--zli-space-1-5); gap: var(--zli-space-1); border-radius: var(--zli-radius-xs); font-size: var(--zli-text-xs); }
 .btn-lg { height: var(--zli-control-lg); padding: 0 var(--zli-space-4); }
 
-.btn-primary { background: var(--zli-accent); color: var(--zli-accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 2px rgba(0, 0, 0, .4); }
-.btn-primary:hover:not(:disabled) { background: var(--zli-accent-hover); }
-.btn-primary:active:not(:disabled) { background: var(--zli-accent-pressed); }
-.btn-primary kbd { border-color: transparent; background: color-mix(in srgb, var(--zli-accent-ink) 16%, transparent); color: color-mix(in srgb, var(--zli-accent-ink) 90%, transparent); }
+/*
+ * Primary is the small ink pill: the one loud control in a view. The accent is not a button fill; it marks
+ * focus and running work. Secondary is a white chip on a hairline ring.
+ */
+.btn-primary { border-radius: var(--zli-radius-pill); background: var(--zli-primary); color: var(--zli-primary-ink); }
+.btn-primary:hover:not(:disabled) { background: var(--zli-primary-hover); }
+.btn-primary:active:not(:disabled) { background: var(--zli-primary-hover); }
+.btn-primary kbd { color: color-mix(in srgb, var(--zli-primary-ink) 70%, transparent); }
 
-.btn-secondary { border-color: var(--zli-border-strong); background: var(--zli-raised); box-shadow: var(--zli-highlight); }
-.btn-secondary:hover:not(:disabled) { border-color: var(--zli-border-hover); background: var(--zli-overlay); }
-.btn-secondary:active:not(:disabled) { background: var(--zli-pressed); }
+.btn-secondary { border-radius: var(--zli-radius-md); background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border-strong); }
+.btn-secondary:hover:not(:disabled) { background: var(--zli-raised); box-shadow: 0 0 0 1px var(--zli-border-hover); }
+.btn-secondary:active:not(:disabled) { background: var(--zli-raised); }
+.btn-secondary.btn-xs { border-radius: var(--zli-radius-sm); }
 
 .btn-ghost { color: var(--zli-muted); }
 .btn-ghost:hover:not(:disabled) { background: var(--zli-hover); color: var(--zli-text); }
 .btn-ghost:active:not(:disabled), .btn-ghost[aria-pressed="true"], .btn-ghost.is-active { background: var(--zli-active); color: var(--zli-text); }
 
-.btn-danger { background: var(--zli-danger); color: #ffffff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); }
+.btn-danger { border-radius: var(--zli-radius-pill); background: var(--zli-danger); color: #ffffff; }
 .btn-danger:hover:not(:disabled) { background: var(--zli-danger-hover); }
 .btn-ghost.is-danger { color: var(--zli-red); }
 .btn-ghost.is-danger:hover:not(:disabled) { background: var(--zli-red-soft); color: var(--zli-red); }
@@ -45,11 +54,12 @@
 .btn-icon.btn-lg { width: var(--zli-control-lg); }
 
 /* ---------- Keyboard hints ---------- */
-.kbd-group { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 2px; }
+/* Shortcuts are dim mono text, not drawn key caps: they inform without competing with the label. */
+.kbd-group { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; }
 kbd {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px;
-  border: 0; border-radius: var(--zli-radius-xs); background: var(--zli-hover);
-  color: var(--zli-muted); font-family: var(--zli-font); font-size: var(--zli-text-2xs); font-weight: 500; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center; min-width: 0; height: 16px; padding: 0;
+  border: 0; border-radius: 0; background: none;
+  color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); font-weight: 400; line-height: 1;
 }
 
 /* ---------- Fields ---------- */
@@ -60,15 +70,17 @@ kbd {
 .field-hint.is-warning { color: var(--zli-amber); }
 .input, .select, .textarea {
   width: 100%; min-width: 0; height: var(--zli-control-lg); padding: 0 var(--zli-space-3);
-  border: 1px solid var(--zli-border-strong); border-radius: var(--zli-radius-md); outline: none;
-  background: var(--zli-well); color: var(--zli-text); font-size: var(--zli-text-base);
+  border: 0; border-radius: var(--zli-radius-md); outline: none;
+  background: var(--zli-card); box-shadow: 0 0 0 1px var(--zli-border-strong); color: var(--zli-text); font-size: var(--zli-text-base);
   transition: border-color var(--zli-duration-fast) var(--zli-ease), box-shadow var(--zli-duration-fast) var(--zli-ease);
 }
 .input-sm { height: var(--zli-control-md); padding: 0 var(--zli-space-2); font-size: var(--zli-text-sm); }
 .input.is-mono { font-family: var(--zli-mono); font-size: var(--zli-text-sm); }
 .textarea { height: auto; padding: var(--zli-space-2) var(--zli-space-3); line-height: var(--zli-leading-normal); resize: vertical; }
-.input:hover:not(:disabled), .select:hover:not(:disabled), .textarea:hover:not(:disabled) { border-color: var(--zli-border-hover); }
-.input:focus-visible, .select:focus-visible, .textarea:focus-visible { outline: none; border-color: var(--zli-accent-line); box-shadow: 0 0 0 3px var(--zli-accent-soft); }
+/* Fields draw their edge as a ring, so focus can darken it to ink without the box shifting. */
+.input:hover:not(:disabled), .select:hover:not(:disabled), .textarea:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--zli-border-hover); }
+.input:focus-visible, .select:focus-visible, .textarea:focus-visible,
+.input:focus, .textarea:focus { outline: none; box-shadow: 0 0 0 1px var(--zli-text); }
 .input:disabled, .select:disabled, .textarea:disabled { cursor: not-allowed; opacity: .5; }
 .select { padding-right: var(--zli-space-8); appearance: none; cursor: default; }
 
@@ -77,7 +89,7 @@ kbd {
 .select-ghost:hover:not(.is-disabled) { background: var(--zli-hover); color: var(--zli-text); }
 .select-ghost.is-disabled { cursor: not-allowed; opacity: .55; }
 
-/* ---------- Picker: a toolbar trigger with a dark list of choices ---------- */
+/* ---------- Picker: a toolbar trigger with a frosted list of choices ---------- */
 .picker-trigger { flex: 0 1 auto; line-height: 1; white-space: nowrap; }
 .select-ghost.picker-trigger { border: 0; background: transparent; }
 .select-ghost.picker-trigger:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 1px; }
@@ -86,18 +98,22 @@ kbd {
 .picker-chevron { color: var(--zli-dim); }
 .picker-field { display: flex; align-items: center; gap: var(--zli-space-2); padding-right: var(--zli-space-3); color: var(--zli-text); text-align: left; }
 .picker-field:focus-visible { outline: none; }
-.picker-field[aria-expanded="true"] { border-color: var(--zli-border-hover); background: var(--zli-raised); }
+.picker-field[aria-expanded="true"] { box-shadow: 0 0 0 1px var(--zli-text); }
 .picker-field .picker-trigger-label { flex: 1; max-width: none; }
 .picker-field > svg:not(.picker-chevron) { color: var(--zli-muted); }
 .picker-field .picker-chevron { margin-left: auto; }
 .picker-field.is-disabled { cursor: not-allowed; opacity: .5; }
-.picker-field.is-disabled:hover { border-color: var(--zli-border-strong); }
+.picker-field.is-disabled:hover { box-shadow: 0 0 0 1px var(--zli-border-strong); }
+/*
+ * Floating layers (pickers, menus, popovers, long lists) are frosted glass over what they cover, with a light
+ * top edge. Items are 8px rounded rows: hover tints them, the highlighted one becomes a white block chip.
+ */
 .picker-menu {
   position: fixed; z-index: calc(var(--zli-z-dialog) + 1); display: flex; flex-direction: column;
-  min-width: 232px; max-width: min(340px, calc(100vw - 16px)); padding: 5px;
-  border: 1px solid color-mix(in srgb, var(--zli-border-strong) 70%, transparent); border-radius: var(--zli-radius-lg);
-  background: var(--zli-overlay); -webkit-backdrop-filter: none;
-  backdrop-filter: none; box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 4%, transparent), var(--zli-shadow-pop);
+  min-width: 232px; max-width: min(340px, calc(100vw - 16px)); padding: 4px;
+  border: 0; border-radius: var(--zli-radius-lg);
+  background: var(--zli-glass-strong); -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4);
+  backdrop-filter: blur(var(--zli-blur)) saturate(1.4); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge);
   color: var(--zli-text); transform-origin: bottom left;
   animation: picker-in var(--zli-duration-base) var(--zli-ease) both;
 }
@@ -106,15 +122,16 @@ kbd {
 /* Separators reach past the list's edges, which would otherwise give the list a horizontal scrollbar. */
 .picker-list { display: flex; min-height: 0; flex-direction: column; gap: 1px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .picker-group { display: flex; flex: 0 0 auto; flex-direction: column; gap: 1px; }
-.picker-group + .picker-group { margin-top: 5px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, var(--zli-border) 70%, transparent); }
-.picker-group-label { padding: 6px var(--zli-space-2) 3px; color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: 16px; }
+.picker-group + .picker-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--zli-border); }
+.picker-group-label { padding: 6px var(--zli-space-2) 3px; color: var(--zli-dim); font-size: 11.5px; line-height: 16px; }
 .picker-option {
   position: relative; display: flex; width: 100%; flex: 0 0 auto; align-items: flex-start; gap: var(--zli-space-2-5); padding: 6px var(--zli-space-2);
   border: 0; border-radius: var(--zli-radius-md); background: transparent; color: var(--zli-text); cursor: default;
   font-size: var(--zli-text-sm); line-height: 18px; text-align: left; transition: background-color var(--zli-duration-fast) var(--zli-ease);
 }
-.picker-option:hover:not([aria-disabled="true"]), .picker-option:focus { background: var(--zli-hover); outline: none; }
-.picker-option:focus-visible { box-shadow: inset 0 0 0 1px var(--zli-accent-line); }
+.picker-option:hover:not([aria-disabled="true"]) { background: var(--zli-hover); }
+.picker-option:focus { background: var(--zli-card); box-shadow: var(--zli-shadow-block); outline: none; }
+.picker-option:focus-visible { box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-focus); }
 .picker-option-icon { display: grid; width: 16px; height: 18px; flex: 0 0 auto; place-items: center; color: var(--zli-dim); }
 .picker-option[aria-selected="true"] .picker-option-icon { color: var(--zli-text); }
 .picker-option-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
@@ -124,9 +141,9 @@ kbd {
 .picker-option[aria-disabled="true"] { color: var(--zli-muted); cursor: default; }
 .picker-option[aria-disabled="true"] .picker-option-icon { opacity: 0.55; }
 .picker-option-check { display: grid; width: 14px; height: 18px; flex: 0 0 auto; place-items: center; color: var(--zli-text); }
-.picker-footer { margin: 5px -5px -5px; padding: var(--zli-space-2) var(--zli-space-3); border-top: 1px solid color-mix(in srgb, var(--zli-border) 70%, transparent); color: var(--zli-dim); font-size: var(--zli-text-xs); }
+.picker-footer { margin: 4px -4px -4px; padding: var(--zli-space-2) var(--zli-space-3); border-top: 1px solid var(--zli-border); color: var(--zli-dim); font-size: var(--zli-text-xs); }
 
-/* ---------- Menu: a short list of actions behind an icon button, on the picker's surface ---------- */
+/* ---------- Menu: a short list of actions behind an icon button, on the picker's glass ---------- */
 .menu { min-width: 200px; transform-origin: bottom right; }
 .menu[data-side="bottom"] { transform-origin: top right; }
 .menu[data-align="start"] { transform-origin: bottom left; }
@@ -135,32 +152,33 @@ kbd {
 .menu-item > svg { flex: 0 0 auto; color: var(--zli-dim); }
 .menu-item > .menu-item-check { color: var(--zli-text); }
 .menu-item-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.menu-item:focus { background: var(--zli-hover); outline: none; }
-.menu-item:focus-visible { box-shadow: inset 0 0 0 1px var(--zli-accent-line); }
+.menu-item:hover { background: var(--zli-hover); }
+.menu-item:focus { background: var(--zli-card); box-shadow: var(--zli-shadow-block); outline: none; }
+.menu-item:focus-visible { box-shadow: var(--zli-shadow-block), 0 0 0 1px var(--zli-focus); }
 .menu-item[aria-disabled="true"] { color: var(--zli-dim); cursor: default; }
 .menu-item[aria-disabled="true"] > svg { color: var(--zli-disabled); }
-.menu-separator { height: 1px; flex: 0 0 auto; margin: 5px -5px; border: 0; background: color-mix(in srgb, var(--zli-border) 70%, transparent); }
+.menu-separator { height: 1px; flex: 0 0 auto; margin: 4px -4px; border: 0; background: var(--zli-border); }
 /* A right-click or Changes menu. The phone menu keeps .picker-menu and must not become a fixed popup. */
-.menu:not(.picker-menu) { position: fixed; z-index: calc(var(--zli-z-dialog) + 1); max-width: 320px; padding: 5px; border: 1px solid color-mix(in srgb, var(--zli-border-strong) 70%, transparent); border-radius: var(--zli-radius-lg); background: var(--zli-overlay); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 4%, transparent), var(--zli-shadow-pop); }
+.menu:not(.picker-menu) { position: fixed; z-index: calc(var(--zli-z-dialog) + 1); max-width: 320px; padding: 4px; border: 0; border-radius: var(--zli-radius-lg); background: var(--zli-glass-strong); -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge); }
 .menu:not(.picker-menu) .menu-item { height: 28px; }
-.menu:not(.picker-menu) .menu-item:hover { background: var(--zli-hover); }
 .menu-item-icon { display: grid; width: 14px; flex: 0 0 auto; place-items: center; color: var(--zli-dim); }
 .menu-item.is-danger, .menu-item.is-danger .menu-item-icon { color: var(--zli-red); }
-.menu-item[aria-disabled="true"]:hover, .menu-item[aria-disabled="true"]:focus { background: transparent; }
+.menu-item[aria-disabled="true"]:hover, .menu-item[aria-disabled="true"]:focus { background: transparent; box-shadow: none; }
 .menu-item.has-detail { height: auto; min-height: var(--zli-control-md); padding-block: var(--zli-space-1-5); }
 .menu-item-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 1px; }
 .menu-item-detail { overflow: hidden; color: var(--zli-dim); font-size: var(--zli-text-xs); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
-.menu-shortcut { flex: 0 0 auto; color: var(--zli-dim); font-size: var(--zli-text-xs); }
+.menu-shortcut { flex: 0 0 auto; color: var(--zli-dim); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); }
 
 /* ---------- Popovers ---------- */
 /* A small non-modal panel anchored to a button, for content a menu cannot hold, such as a field. */
 .popover {
   position: fixed; z-index: var(--zli-z-dialog); display: flex; flex-direction: column; width: min(300px, calc(100vw - 16px));
-  overflow-y: auto; padding: var(--zli-space-1); border: 1px solid var(--zli-border-strong); border-radius: var(--zli-radius-lg);
-  background: var(--zli-overlay); box-shadow: var(--zli-shadow-pop); color: var(--zli-text); transform-origin: top right;
+  overflow-y: auto; padding: 4px; border: 0; border-radius: var(--zli-radius-lg);
+  background: var(--zli-glass-strong); -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4);
+  box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge); color: var(--zli-text); transform-origin: top right;
   animation: picker-in var(--zli-duration-base) var(--zli-ease) both;
 }
-.popover-title { margin: 0; padding: var(--zli-space-1-5) var(--zli-space-2) var(--zli-space-1); color: var(--zli-muted); font-size: var(--zli-text-xs); font-weight: 600; }
+.popover-title { margin: 0; padding: var(--zli-space-1-5) var(--zli-space-2) var(--zli-space-1); color: var(--zli-dim); font-size: 11.5px; font-weight: 500; }
 
 /*
  * Menus, pickers, and popovers render into <body>, outside the title bar's own no-drag rules. In the desktop app
@@ -169,38 +187,42 @@ kbd {
 .picker-menu, .menu, .popover { -webkit-app-region: no-drag; }
 
 /* ---------- Badges and dots ---------- */
+/* A badge is a status pill, like .zli-pill: an optional dot and a word on the tone's soft fill. */
 .badge {
-  display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; height: var(--zli-control-xs); padding: 0 var(--zli-space-1-5);
-  border-radius: var(--zli-radius-xs); background: var(--zli-hover); color: var(--zli-muted);
-  font-size: var(--zli-text-xs); font-weight: 500; line-height: 1; white-space: nowrap;
+  display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; height: var(--zli-control-xs); padding: 0 var(--zli-space-2);
+  border-radius: var(--zli-radius-pill); background: var(--zli-hover); color: var(--zli-muted);
+  font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap;
 }
 .badge-info { background: var(--zli-blue-soft); color: var(--zli-blue); }
 .badge-warning { background: var(--zli-amber-soft); color: var(--zli-amber); }
 .badge-danger { background: var(--zli-red-soft); color: var(--zli-red); }
-.badge-success { background: transparent; color: var(--zli-muted); padding-left: 0; }
-.badge-success .dot { background: var(--zli-green); }
+.badge-success { background: var(--zli-green-soft); color: var(--zli-green); }
+.badge-working { background: var(--zli-working-soft); color: var(--zli-working); }
+/* New and Beta labels: a tiny green pill with no dot. */
+.badge-new { height: 16px; padding: 0 6px; background: var(--zli-green-soft); color: var(--zli-green); font-size: 10px; font-weight: 600; }
 .badge-quiet { background: transparent; color: var(--zli-dim); padding-left: 0; }
 .dot { display: inline-block; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: currentColor; }
 .badge-quiet .dot { background: var(--zli-disabled); }
-.count { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-width: 18px; height: 16px; padding: 0 5px; border-radius: var(--zli-radius-pill); background: var(--zli-hover); color: var(--zli-muted); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; line-height: 1; }
+.count { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; min-width: 18px; height: 16px; padding: 0 5px; border-radius: var(--zli-radius-pill); background: var(--zli-hover); color: var(--zli-muted); font-family: var(--zli-mono); font-size: var(--zli-text-2xs); font-variant-numeric: tabular-nums; line-height: 1; }
 
 /* ---------- Segmented control and tabs ---------- */
-.segmented { min-width: 0; margin: 0; border: 0; display: inline-flex; flex: 0 0 auto; gap: 2px; padding: 2px; border-radius: var(--zli-radius-md); background: var(--zli-well); box-shadow: inset 0 0 0 1px var(--zli-border); }
+/* A pill track sunk in a well; the chosen segment is a white chip lifted out of it. */
+.segmented { min-width: 0; margin: 0; border: 0; display: inline-flex; flex: 0 0 auto; gap: 2px; padding: 3px; border-radius: var(--zli-radius-pill); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
 .segmented-item {
-  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 var(--zli-space-2); border: 0; border-radius: var(--zli-radius-sm);
-  background: transparent; color: var(--zli-dim); cursor: default; font-size: var(--zli-text-sm); font-weight: 500; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 var(--zli-space-2-5); border: 0; border-radius: var(--zli-radius-pill);
+  background: transparent; color: var(--zli-muted); cursor: default; font-size: var(--zli-text-xs); font-weight: 500; white-space: nowrap;
   transition: background-color var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease);
 }
 .segmented-item:hover { color: var(--zli-text); }
-.segmented-item[aria-pressed="true"], .segmented-item[aria-selected="true"] { background: var(--zli-overlay); color: var(--zli-text); box-shadow: var(--zli-highlight), 0 1px 2px rgba(0, 0, 0, .35); }
+.segmented-item[aria-pressed="true"], .segmented-item[aria-selected="true"] { background: var(--zli-card); color: var(--zli-text); box-shadow: var(--zli-shadow-block), 0 1px 2px rgba(0, 0, 0, .05); }
 .segmented-item:focus-visible { outline-offset: -1px; }
 
 /* ---------- Range: a slider on a thin track ---------- */
 .range { width: 100%; height: 16px; margin: 0; background: transparent; cursor: default; appearance: none; -webkit-appearance: none; }
 .range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--zli-radius-pill); background: var(--zli-active); }
 .range::-webkit-slider-thumb {
-  width: 14px; height: 14px; margin-top: -5px; border: 2px solid var(--zli-text); border-radius: 50%;
-  background: var(--zli-accent); box-shadow: 0 1px 3px rgba(0, 0, 0, .4); appearance: none; -webkit-appearance: none;
+  width: 14px; height: 14px; margin-top: -5px; border: 0; border-radius: 50%;
+  background: #ffffff; box-shadow: 0 0 0 1px var(--zli-border-strong), 0 1px 3px rgba(0, 0, 0, .2); appearance: none; -webkit-appearance: none;
 }
 .range:focus-visible { outline: none; }
 .range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
@@ -211,49 +233,48 @@ kbd {
 .switch-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 .switch-label { color: var(--zli-text); font-size: var(--zli-text-base); }
 .switch-hint { color: var(--zli-dim); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); }
-/* A pill track with a round knob: grey when off, the accent when on. */
+/* A pill track with a white knob: grey when off, green when on. */
 .switch {
   position: relative; flex: 0 0 32px; width: 32px; height: 18px; margin: 0; border: 0; border-radius: var(--zli-radius-pill);
-  appearance: none; background: var(--zli-pressed); box-shadow: inset 0 0 0 1px var(--zli-border-strong); cursor: inherit;
-  transition: background-color var(--zli-duration-base) var(--zli-ease), box-shadow var(--zli-duration-base) var(--zli-ease);
+  appearance: none; background: var(--zli-pressed); box-shadow: none; cursor: inherit;
+  transition: background-color var(--zli-duration-base) var(--zli-ease);
 }
 .switch::before {
-  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--zli-muted);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, .3); content: "";
-  transition: transform var(--zli-duration-base) var(--zli-ease), background-color var(--zli-duration-base) var(--zli-ease);
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .2); content: "";
+  transition: transform var(--zli-duration-base) var(--zli-ease);
 }
-.switch:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--zli-border-hover); }
-.switch:hover:not(:disabled)::before { background: var(--zli-text); }
-.switch:checked { background: var(--zli-accent); box-shadow: none; }
-.switch:checked::before { transform: translateX(14px); background: var(--zli-accent-ink); }
-.switch:checked:hover:not(:disabled) { background: var(--zli-accent-hover); box-shadow: none; }
-.switch:checked:hover:not(:disabled)::before { background: var(--zli-accent-ink); }
+.switch:hover:not(:disabled) { background: var(--zli-border-hover); }
+.switch:checked { background: var(--zli-green); }
+.switch:checked::before { transform: translateX(14px); }
+.switch:checked:hover:not(:disabled) { background: color-mix(in srgb, var(--zli-green) 88%, var(--zli-text)); }
 .switch:focus-visible { outline: 2px solid var(--zli-focus); outline-offset: 2px; }
 
 /* ---------- Tooltip ---------- */
+/* A small ink label, the inverse of the page so it reads over anything. Its shortcut is dim mono beside it. */
 .tooltip {
   position: fixed; z-index: var(--zli-z-tooltip); display: inline-flex; max-width: 280px; align-items: center; gap: var(--zli-space-2);
-  padding: 5px var(--zli-space-2); border: 1px solid var(--zli-border); border-radius: var(--zli-radius-md);
-  background: var(--zli-overlay); box-shadow: var(--zli-highlight), var(--zli-shadow-pop); color: var(--zli-text);
-  font-size: var(--zli-text-sm); line-height: var(--zli-leading-tight); pointer-events: none;
+  padding: 5px var(--zli-space-2); border: 0; border-radius: var(--zli-radius-md);
+  background: var(--zli-primary); box-shadow: var(--zli-shadow-float); color: var(--zli-primary-ink);
+  font-size: var(--zli-text-xs); line-height: var(--zli-leading-tight); pointer-events: none;
 }
-.tooltip kbd { height: 16px; min-width: 16px; }
+.tooltip kbd { color: color-mix(in srgb, var(--zli-primary-ink) 60%, transparent); }
 
 /* ---------- Dialogs ---------- */
 /*
- * The backdrop is the one blurred surface: it pushes live terminal output out of focus behind a modal.
- * no-drag keeps the desktop title bar region under it clickable.
+ * A light scrim with a soft blur pushes live output out of focus behind a modal; the dialog itself is a
+ * white card. no-drag keeps the desktop title bar region under it clickable.
  */
 .dialog-backdrop {
   position: fixed; z-index: var(--zli-z-dialog); inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: 12vh var(--zli-space-4) var(--zli-space-4);
-  background: rgba(0, 0, 0, .48); -webkit-app-region: no-drag;
+  background: var(--zli-scrim); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); -webkit-app-region: no-drag;
   animation: zli-fade-in var(--zli-duration-enter) var(--zli-ease) both;
 }
 .dialog-scrim { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: default; }
 .dialog-scrim:focus-visible { outline: none; }
 .dialog {
   position: relative; z-index: 1; display: flex; width: min(480px, 100%); max-height: calc(100vh - 12vh - var(--zli-space-6)); flex-direction: column;
-  border: 1px solid var(--zli-border-strong); border-radius: var(--zli-radius-xl); background: var(--zli-raised); box-shadow: var(--zli-highlight), var(--zli-shadow-dialog); overflow: hidden;
+  border: 0; border-radius: var(--zli-radius-xl); background: var(--zli-card); box-shadow: var(--zli-shadow-float); color: var(--zli-text); overflow: hidden;
   animation: zli-pop-in var(--zli-duration-enter) var(--zli-ease) both;
 }
 /*
@@ -265,11 +286,11 @@ kbd {
 .dialog-sm { width: min(420px, 100%); }
 .dialog-lg { width: min(600px, 100%); }
 .dialog-header { display: flex; flex: 0 0 auto; align-items: flex-start; justify-content: space-between; gap: var(--zli-space-4); padding: var(--zli-space-5) var(--zli-space-4) var(--zli-space-2) var(--zli-space-6); }
-.dialog-title { margin: 0; color: var(--zli-text); font-size: var(--zli-text-md); font-weight: 600; line-height: var(--zli-leading-tight); letter-spacing: -.005em; }
-.dialog-subtitle { margin: var(--zli-space-1-5) 0 0; color: var(--zli-muted); font-size: var(--zli-text-sm); line-height: var(--zli-leading-normal); overflow-wrap: anywhere; }
+.dialog-title { margin: 0; color: var(--zli-text); font-size: var(--zli-text-md); font-weight: 500; line-height: var(--zli-leading-tight); letter-spacing: -.01em; }
+.dialog-subtitle { margin: var(--zli-space-1) 0 0; color: var(--zli-muted); font-size: var(--zli-text-xs); line-height: var(--zli-leading-normal); overflow-wrap: anywhere; }
 .dialog-header .btn-icon { margin: -4px 0 0; }
 .dialog-body { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: var(--zli-space-4); padding: var(--zli-space-3) var(--zli-space-6) var(--zli-space-5); overflow: auto; }
-.dialog-footer { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: var(--zli-space-2); padding: var(--zli-space-3) var(--zli-space-4) var(--zli-space-4) var(--zli-space-6); border-top: 1px solid var(--zli-border); }
+.dialog-footer { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: var(--zli-space-2); padding: var(--zli-space-3) var(--zli-space-4) var(--zli-space-3) var(--zli-space-6); border-top: 1px solid var(--zli-border); }
 .dialog-footer-note { min-width: 0; flex: 1; color: var(--zli-dim); font-size: var(--zli-text-xs); }
 
 /* ---------- Pane chrome ---------- */
@@ -305,19 +326,20 @@ kbd {
 
 .loading-line { display: inline-flex; align-items: center; gap: var(--zli-space-2); margin: 0; color: var(--zli-muted); font-size: var(--zli-text-base); }
 
-.spinner { display: inline-block; width: 12px; height: 12px; flex: 0 0 12px; border: 1.5px solid color-mix(in srgb, currentColor 20%, transparent); border-top-color: currentColor; border-radius: 50%; animation: zli-spin 700ms linear infinite; }
+/* A thin orange ring: orange always means work is running. */
+.spinner { display: inline-block; width: 12px; height: 12px; flex: 0 0 12px; border: 1.5px solid var(--zli-working-soft); border-top-color: var(--zli-working); border-radius: 50%; animation: zli-spin 800ms linear infinite; }
 @keyframes zli-spin { to { transform: rotate(360deg); } }
 
 /* ---------- Stop: the one control that ends running work ---------- */
-/* At rest a blue ring turns around the stop square, the same blue as Working. Pointing at it turns it red. */
-.stop-btn { --stop-size: var(--zli-control-sm); --stop-glyph: 14px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; height: var(--stop-size); padding: 0; border: 0; border-radius: var(--zli-radius-pill); background: var(--zli-raised); box-shadow: var(--zli-highlight), inset 0 0 0 1px var(--zli-border-strong); color: var(--zli-text); cursor: default; font: inherit; font-size: var(--zli-text-xs); font-weight: 500; line-height: 1; white-space: nowrap; transition: background-color var(--zli-duration-fast) var(--zli-ease), box-shadow var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease), transform var(--zli-duration-fast) var(--zli-ease); }
+/* At rest an orange ring turns around the stop square, the same orange as Working. Pointing at it turns it red. */
+.stop-btn { --stop-size: var(--zli-control-sm); --stop-glyph: 14px; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 6px; height: var(--stop-size); padding: 0; border: 0; border-radius: var(--zli-radius-pill); background: var(--zli-card); box-shadow: inset 0 0 0 1px var(--zli-border-strong); color: var(--zli-text); cursor: default; font: inherit; font-size: var(--zli-text-xs); font-weight: 500; line-height: 1; white-space: nowrap; transition: background-color var(--zli-duration-fast) var(--zli-ease), box-shadow var(--zli-duration-fast) var(--zli-ease), color var(--zli-duration-fast) var(--zli-ease), transform var(--zli-duration-fast) var(--zli-ease); }
 .stop-btn.is-icon { width: var(--stop-size); }
 .stop-btn.has-label { padding: 0 var(--zli-space-2-5) 0 5px; }
 .stop-btn-xs { --stop-size: var(--zli-control-xs); --stop-glyph: 12px; }
 .stop-btn-xs.has-label { padding: 0 var(--zli-space-2) 0 4px; gap: 5px; }
 .stop-btn-md { --stop-size: var(--zli-control-md); --stop-glyph: 20px; }
 .stop-btn-glyph { position: relative; display: grid; width: var(--stop-glyph); height: var(--stop-glyph); flex: 0 0 auto; place-items: center; }
-.stop-btn-glyph::before { content: ""; position: absolute; inset: 0; border: 1.5px solid color-mix(in srgb, var(--zli-blue) 22%, transparent); border-top-color: var(--zli-blue); border-radius: 50%; animation: zli-spin 1.1s linear infinite; }
+.stop-btn-glyph::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--zli-working-soft); border-top-color: var(--zli-working); border-radius: 50%; animation: zli-spin 1.1s linear infinite; }
 .stop-btn-square { width: calc(var(--stop-glyph) * .36); height: calc(var(--stop-glyph) * .36); border-radius: 1.5px; background: currentColor; }
 .stop-btn:hover:not(:disabled) { background: var(--zli-red-soft); box-shadow: inset 0 0 0 1px var(--zli-red-line); color: var(--zli-red-ink); }
 .stop-btn:hover:not(:disabled) .stop-btn-glyph::before { border-color: var(--zli-red-line); border-top-color: var(--zli-red); }
@@ -360,21 +382,73 @@ kbd {
 .banner-info > svg { color: var(--zli-muted); }
 
 /* A dropdown for long lists such as branches: a filter on top, a list of fixed height that scrolls, then actions. */
-.search-list { position: fixed; z-index: calc(var(--zli-z-dialog) + 1); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--zli-border-strong); border-radius: var(--zli-radius-lg); background: var(--zli-overlay); box-shadow: var(--zli-shadow-pop); color: var(--zli-text); animation: picker-in var(--zli-duration-base) var(--zli-ease) both; transform-origin: top center; }
-.search-list-filter { display: flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2); padding: 0 var(--zli-space-3); border-bottom: 1px solid var(--zli-border); color: var(--zli-dim); }
-.search-list-filter input { min-width: 0; height: 36px; flex: 1; padding: 0; border: 0; outline: none; background: transparent; color: var(--zli-text); font: inherit; font-size: var(--zli-text-sm); }
-.search-list-items { display: flex; height: 264px; flex-direction: column; gap: 1px; padding: var(--zli-space-1); overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--zli-border-strong) transparent; scrollbar-width: thin; }
-.search-list-item { display: flex; min-height: 30px; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2-5); padding: 4px var(--zli-space-2); border-radius: var(--zli-radius-sm); color: var(--zli-text); cursor: default; font-size: var(--zli-text-sm); }
+/* On the same glass as menus: the filter is a white block at the top, rows below it. */
+.search-list { position: fixed; z-index: calc(var(--zli-z-dialog) + 1); display: flex; flex-direction: column; overflow: hidden; padding: 4px; border: 0; border-radius: var(--zli-radius-lg); background: var(--zli-glass-strong); -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge); color: var(--zli-text); animation: picker-in var(--zli-duration-base) var(--zli-ease) both; transform-origin: top center; }
+.search-list-filter { display: flex; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2); padding: 0 var(--zli-space-2-5); border-radius: var(--zli-radius-md); background: var(--zli-card); box-shadow: var(--zli-shadow-block); color: var(--zli-dim); }
+.search-list-filter input { min-width: 0; height: 32px; flex: 1; padding: 0; border: 0; outline: none; background: transparent; color: var(--zli-text); font: inherit; font-size: var(--zli-text-sm); }
+.search-list-items { display: flex; height: 264px; flex-direction: column; gap: 1px; padding: var(--zli-space-1) 0 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--zli-border-strong) transparent; scrollbar-width: thin; }
+.search-list-item { display: flex; min-height: 30px; flex: 0 0 auto; align-items: center; gap: var(--zli-space-2-5); padding: 4px var(--zli-space-2); border-radius: var(--zli-radius-md); color: var(--zli-text); cursor: default; font-size: var(--zli-text-sm); }
 .search-list-item > svg { flex: 0 0 auto; color: var(--zli-dim); }
-.search-list-item.is-active { background: var(--zli-hover); }
+.search-list-item.is-active { background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
 .search-list-item[aria-selected="true"] .search-list-label { font-weight: 500; }
 .search-list-item[aria-disabled="true"] { color: var(--zli-dim); cursor: default; }
 .search-list-item[aria-disabled="true"] > svg { opacity: .6; }
 .search-list-text { display: flex; min-width: 0; flex: 1; flex-direction: column; }
 .search-list-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.search-list-detail { overflow: hidden; color: var(--zli-dim); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.search-list-detail { overflow: hidden; color: var(--zli-dim); font-family: var(--zli-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .search-list-item > .search-list-check { color: var(--zli-text); }
 .search-list-empty { margin: 0; padding: var(--zli-space-3); color: var(--zli-dim); font-size: var(--zli-text-xs); text-align: center; }
-.search-list-actions { display: flex; flex: 0 0 auto; flex-direction: column; padding: var(--zli-space-1); border-top: 1px solid var(--zli-border); }
-.search-list-action { display: flex; height: 30px; align-items: center; gap: var(--zli-space-2-5); padding: 0 var(--zli-space-2); border: 0; border-radius: var(--zli-radius-sm); background: transparent; color: var(--zli-muted); cursor: default; font: inherit; font-size: var(--zli-text-sm); text-align: left; }
+.search-list-actions { display: flex; flex: 0 0 auto; flex-direction: column; margin: var(--zli-space-1) -4px 0; padding: var(--zli-space-1) 4px 0; border-top: 1px solid var(--zli-border); }
+.search-list-action { display: flex; height: 30px; align-items: center; gap: var(--zli-space-2-5); padding: 0 var(--zli-space-2); border: 0; border-radius: var(--zli-radius-md); background: transparent; color: var(--zli-muted); cursor: default; font: inherit; font-size: var(--zli-text-sm); text-align: left; }
 .search-list-action:hover, .search-list-action:focus-visible { background: var(--zli-hover); color: var(--zli-text); outline: none; }
+
+/* ---------- Cards, wells, glass ---------- */
+/*
+ * The design language: a white work card floats on the gray canvas; inside it, groups sit in a light
+ * well with white blocks nested in it (card > well > block). Floating layers (menus, popovers, the
+ * palette, toasts) are frosted glass over what they cover.
+ */
+.zli-card { background: var(--zli-card); border-radius: var(--zli-radius-card); box-shadow: var(--zli-shadow-card); }
+.zli-well { padding: 4px; border-radius: var(--zli-radius-card); background: var(--zli-raised); box-shadow: inset 0 0 0 1px var(--zli-border); }
+.zli-block { border-radius: 10px; background: var(--zli-card); box-shadow: var(--zli-shadow-block); }
+.zli-well > .zli-block + .zli-block { margin-top: 4px; }
+.zli-glass {
+  background: var(--zli-glass); box-shadow: var(--zli-shadow-float), inset 0 1px 0 var(--zli-glass-edge);
+  -webkit-backdrop-filter: blur(var(--zli-blur)) saturate(1.4); backdrop-filter: blur(var(--zli-blur)) saturate(1.4);
+}
+
+/* ---------- Ticks: segmented progress, the app's one bar style ---------- */
+/* Set --p (0% to 100%) for the filled share and --c for its color. */
+.zli-ticks {
+  --c: var(--zli-green); --p: 0%;
+  position: relative; display: block; height: 10px; min-width: 24px;
+  background: repeating-linear-gradient(90deg, var(--zli-tick-off) 0 2px, transparent 2px 4px);
+}
+.zli-ticks::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p);
+  background: repeating-linear-gradient(90deg, var(--c) 0 2px, transparent 2px 4px);
+  transition: width var(--zli-duration-base) var(--zli-ease);
+}
+.zli-ticks-sm { height: 8px; }
+/* A pixel grid for small status glyphs (toasts, summaries): --c fills, --p of the width. */
+.zli-pixels {
+  --c: var(--zli-green); --p: 100%;
+  display: block; width: 40px; height: 18px;
+  background: linear-gradient(90deg, var(--c) 0 var(--p), var(--zli-tick-off) var(--p));
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px), repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 4px);
+  -webkit-mask-composite: source-in;
+  mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px), repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 4px);
+  mask-composite: intersect;
+}
+
+/* ---------- Status pills: a dot and a word on a soft fill ---------- */
+.zli-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: var(--zli-radius-pill);
+  background: var(--zli-hover); color: var(--zli-muted); font-size: var(--zli-text-xs); font-weight: 500; white-space: nowrap;
+}
+.zli-pill::before { content: ""; width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: currentColor; }
+.zli-pill.is-working { background: var(--zli-working-soft); color: var(--zli-working); }
+.zli-pill.is-ok { background: var(--zli-green-soft); color: var(--zli-green); }
+.zli-pill.is-warn { background: var(--zli-amber-soft); color: var(--zli-amber); }
+.zli-pill.is-bad { background: var(--zli-red-soft); color: var(--zli-red); }
+.zli-pill.is-info { background: var(--zli-blue-soft); color: var(--zli-blue); }
